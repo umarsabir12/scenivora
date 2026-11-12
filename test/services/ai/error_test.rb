@@ -40,4 +40,11 @@ class Ai::ErrorTest < ActiveSupport::TestCase
 
     assert_equal "Speech generation failed: the server responded with status 400", Ai::Error.from(error, "Speech generation failed").message
   end
+
+  test "the request's address is left out of the message" do
+    error = Faraday::BadRequestError.new("the server responded with status 400 for POST https://api.example.com/v1/images/generations",
+                                         { status: 400, body: "" })
+
+    assert_equal "Image generation failed: the server responded with status 400", Ai::Error.from(error, "Image generation failed").message
+  end
 end

@@ -19,7 +19,7 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "h1", "Text to speech"
-    assert_select "select[name=?] option", "creation[model_key]", text: /OpenAI tts-1 · 1 credit per 1,000 characters/
+    assert_select "select[name=?] option", "creation[model_key]", text: /Standard voice · 1 credit per 1,000 characters/
     assert_select "input[type=radio][name=?]", "creation[options][voice]", count: Ai::SpeechGenerator::VOICES.size
     assert_select "li", text: /An older one/
   end
@@ -90,7 +90,7 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     get creations_url("image")
 
     assert_select "h1", "Create image"
-    assert_select "select[name=?] option", "creation[model_key]", text: /gpt-image-1-mini · 5 credits per image/
+    assert_select "select[name=?] option", "creation[model_key]", text: /Standard image · 5 credits per image/
     assert_select "input[type=radio][name=?]", "creation[options][style]", count: Creation::IMAGE_STYLES.size
     assert_select "input[type=radio][name=?]", "creation[options][size]", count: Creation::IMAGE_SIZES.size
   end

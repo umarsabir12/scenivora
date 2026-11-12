@@ -115,13 +115,14 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action=?]", project_scenes_path(@project), count: 0
   end
 
-  test "after confirmation the button says Create scene and shows its estimated cost" do
+  test "after confirmation the button says Create scene, with no cost shown" do
     confirmed_track
 
     get project_scenes_url(@project)
 
     assert_select "form[action=?] input[type=submit]", project_scenes_path(@project)
-    assert_select "input[type=submit][value*=?]", "Create scene · est. $"
+    assert_select "input[type=submit][value=?]", "Create scene"
+    assert_no_match(/\$\d/, response.body)
     assert_select "input[type=radio][name=image_mode][value=real_first][checked]"
     assert_select "input[type=radio][name=image_mode][value=ai_all]"
   end
@@ -226,7 +227,7 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
 
     get project_scenes_url(@project)
 
-    assert_select "form[action=?] button", project_scenes_path(@project), text: /\ARetry planning · est\./
+    assert_select "form[action=?] button", project_scenes_path(@project), text: /\ARetry planning\z/
   end
 
   test "retry re-runs the job for scenes that already exist" do

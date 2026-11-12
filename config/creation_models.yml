@@ -2,7 +2,7 @@
 # Add a model here to offer it; a tool with no models shows "Models coming soon".
 #
 #   key:      stable id stored on each creation; don't rename one that's been used
-#   name:     shown in the model picker
+#   name:     shown in the model picker; keep providers' names out of it
 #   provider: who is called (also recorded in api_usages)
 #   model:    the provider's model name
 #   price:    the provider's price, for docs/COSTS.md and the picker's note
@@ -15,7 +15,7 @@ video: []
 
 image:
   - key: openai-gpt-image-1-mini
-    name: OpenAI gpt-image-1-mini
+    name: Standard image
     provider: openai
     model: gpt-image-1-mini
     price: "about $0.013 per image (medium quality)"
@@ -23,7 +23,7 @@ image:
 
 speech:
   - key: openai-tts-1
-    name: OpenAI tts-1
+    name: Standard voice
     provider: openai
     model: tts-1
     price: "$15 per 1M characters"

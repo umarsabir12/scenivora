@@ -10,10 +10,13 @@ module Ai
     def self.from(error, prefix)
       body = error.respond_to?(:response) && error.response.is_a?(Hash) ? error.response[:body] : nil
       details = provider_details(body)
-      return OutOfCredits.new("#{prefix}: #{error.message}") if body.to_s.include?("insufficient_quota")
+      # Faraday ends its message with " for POST https://..."; users see these messages, so the
+      # provider's address is left out.
+      message = error.message.sub(/ for [A-Z]+ \S+\z/, "")
+      return OutOfCredits.new("#{prefix}: #{message}") if body.to_s.include?("insufficient_quota")
       return new("#{prefix}: #{MODERATION_BLOCKED}") if details["code"] == "moderation_blocked"
 
-      new("#{prefix}: #{details['message'].presence || error.message}")
+      new("#{prefix}: #{details['message'].presence || message}")
     end
 
     def self.provider_details(body)

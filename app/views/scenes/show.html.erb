@@ -70,7 +70,7 @@
         </label>
       </div>
       <div class="flex justify-end">
-        <%= form.submit "Create scene · est. #{planner_estimate_label(@project, @track)}", class: button_classes %>
+        <%= form.submit "Create scene", class: button_classes %>
       </div>
     <% end %>
   <% end %>
@@ -78,7 +78,7 @@
   <% if planning_failed && !searching && !@project.producing? %>
     <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-5">
       <p class="text-sm text-red-300">Scene planning failed, so no images were searched.</p>
-      <%= button_to "Retry planning · est. #{planner_estimate_label(@project, @track)}", project_scenes_path(@project),
+      <%= button_to "Retry planning", project_scenes_path(@project),
             method: :post, class: button_classes %>
     </section>
   <% end %>

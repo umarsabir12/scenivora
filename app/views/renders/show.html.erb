@@ -24,7 +24,7 @@
   <section class="min-w-0 space-y-5 rounded-2xl border border-white/5 bg-[#161920] p-6" aria-labelledby="render-heading">
     <div>
       <h2 id="render-heading" class="text-lg font-semibold">Render video</h2>
-      <p class="mt-1 text-sm text-zinc-400">1080p MP4, rendered on this machine with ffmpeg. Rendering costs no credits.</p>
+      <p class="mt-1 text-sm text-zinc-400">1080p MP4 with narration, music and smooth motion. Rendering costs no credits.</p>
     </div>
 
     <% voice = @project.voice_track %>
@@ -68,7 +68,7 @@
             <span class="block text-xs text-zinc-500">
               Large words at the bottom, names and numbers in yellow.
               <% unless @captions_supported %>
-                <span class="text-amber-300">This machine's ffmpeg can't draw text, so captions would be skipped. Install `ffmpeg-full` with Homebrew.</span>
+                <span class="text-amber-300">Captions aren't available right now, so this render would skip them.</span>
               <% end %>
             </span>
           </span>
