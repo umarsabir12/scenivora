@@ -75,13 +75,11 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, @user.creations.count
   end
 
-  test "the sidebar links the tools that have models and hides the rest" do
+  test "the sidebar links each tool and marks the ones without models" do
     get creations_url("speech")
 
     assert_select "a[href=?][aria-current=page]", creations_path("speech"), text: /Text to speech/
-    assert_select "a[href=?]", creations_path("image")
-    assert_select "a[href=?]", creations_path("video"), count: 0
-    assert_select "#sidebar", text: /Soon/, count: 0
+    assert_select "a[href=?]", creations_path("video"), text: /Soon/
   end
 
   def image_params(style: "photo", size: "1024x1024")

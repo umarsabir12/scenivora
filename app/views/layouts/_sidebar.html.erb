@@ -16,20 +16,27 @@
     <% end %>
 
     <%# Single tools, separate from YouTube projects: each makes one thing (a clip, a picture, a
-        voice-over, a text) with a model the user picks, charged in credits by that model. A tool
-        appears once it has a model in config/creation_models.yml. %>
+        voice-over, a text) with a model the user picks, charged in credits by that model. %>
     <p class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Create</p>
     <% CreationsController::TITLES.each do |kind, label| %>
-      <% next if CreationModels.for(kind).empty? %>
       <% current = controller_name == "creations" && params[:kind] == kind %>
-      <%= link_to label, creations_path(kind),
-            class: "block rounded-lg px-3 py-2 #{current ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'}",
-            aria: { current: (current ? "page" : nil) } %>
+      <%= link_to creations_path(kind),
+            class: "flex items-center justify-between rounded-lg px-3 py-2 #{current ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'}",
+            aria: { current: (current ? "page" : nil) } do %>
+        <span><%= label %></span>
+        <% if CreationModels.for(kind).empty? %>
+          <span class="rounded-full border border-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Soon</span>
+        <% end %>
+      <% end %>
     <% end %>
 
     <p class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Account</p>
-    <%= link_to "Settings", edit_user_registration_path,
-          class: "block rounded-lg px-3 py-2 text-zinc-400 hover:bg-white/5 hover:text-zinc-200" %>
+    <% [ "Music library", "Credits & billing", "Analytics", "Settings" ].each do |label| %>
+      <span class="flex cursor-not-allowed items-center justify-between rounded-lg px-3 py-2 text-zinc-600" aria-disabled="true">
+        <span><%= label %></span>
+        <span class="rounded-full border border-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Soon</span>
+      </span>
+    <% end %>
   </nav>
 
   <div class="m-3 rounded-xl border border-white/5 bg-white/[0.03] p-4">
