@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Shows an image full size in a dialog on the same page. Escape, the close button or a click
-// anywhere on the dialog closes it.
+// anywhere on the dialog outside a [data-lightbox-keep] panel closes it.
 export default class extends Controller {
   static targets = ["dialog"]
 
@@ -10,7 +10,13 @@ export default class extends Controller {
     this.dialogTarget.showModal()
   }
 
-  close() {
+  close(event) {
+    if (event?.target.closest("[data-lightbox-keep]")) return
+
+    this.hide()
+  }
+
+  hide() {
     this.dialogTarget.close()
   }
 }

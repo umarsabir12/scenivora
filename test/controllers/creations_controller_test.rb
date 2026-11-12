@@ -121,4 +121,28 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "li", text: "Painted illustration"
     assert_select "li", text: "Portrait · 1024x1536"
   end
+
+  test "a failed image offers to try again with the same settings" do
+    creation = @user.creations.create!(kind: "image", model_key: "openai-gpt-image-1-mini", prompt: "A lighthouse at dusk",
+                                       status: "failed", error: "Image generation failed: busy",
+                                       options: { "style" => "illustration", "size" => "1024x1024" })
+
+    get creations_url("image")
+    assert_select "a[href=?]", creations_path("image", from: creation.id, anchor: "creation_form"), text: "Try again"
+
+    get creations_url("image", from: creation.id)
+    assert_select "form#creation_form textarea[name=?]", "creation[prompt]", text: "A lighthouse at dusk"
+    assert_select "input[type=radio][name=?][value=illustration][checked]", "creation[options][style]"
+    assert_select "input[type=radio][name=?][value='1024x1024'][checked]", "creation[options][size]"
+  end
+
+  test "another user's result can't fill the form" do
+    other = users(:two).creations.create!(kind: "image", model_key: "openai-gpt-image-1-mini", prompt: "Someone else's idea",
+                                          status: "ready", options: { "style" => "photo", "size" => "1024x1024" })
+
+    get creations_url("image", from: other.id)
+
+    assert_response :success
+    assert_select "textarea[name=?]", "creation[prompt]", text: ""
+  end
 end

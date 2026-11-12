@@ -450,6 +450,9 @@ credits by that model. The tabs are **Create video**, **Create image**, **Text t
     (placeholder). Style photo or painted illustration, size landscape, portrait or square, a
     description up to 1,000 characters. `Ai::ImageGenerator`'s safety rules apply: no real faces,
     text or logos.
+    Results show as a gallery (3 columns on desktop, 1 on a phone) in each image's own shape. A
+    click opens a viewer with the whole prompt, details, download and "Use this prompt again"; a
+    failed image has "Try again". Both open the form filled in from that result (`?from=<id>`).
 - A `Creation` row holds the tool, model, prompt, options (voice, speed), status and the file.
   `Creation.start!` charges the credits and queues `GenerateCreationJob`, which refunds them if it
   fails. Speech: up to 10,000 characters, voiced in parts with `NarrationParts`, joined with

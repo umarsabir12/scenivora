@@ -14,6 +14,7 @@ class CreationsController < ApplicationController
   def index
     @models = CreationModels.for(@kind)
     @creation = current_user.creations.build(kind: @kind, model_key: @models.first&.key, options: DEFAULT_OPTIONS.fetch(@kind, {}))
+    reuse_settings(params[:from]) if params[:from]
     @creations = current_user.creations.where(kind: @kind).recent.limit(20).with_attached_file
     @samples = VoiceSample.where(voice_name: Ai::SpeechGenerator::VOICES.keys).index_by(&:voice_name) if @kind == "speech"
   end
@@ -33,6 +34,14 @@ class CreationsController < ApplicationController
     def set_kind
       @kind = params[:kind]
       @title = TITLES.fetch(@kind)
+    end
+
+    # "Try again" and "Use this prompt again" open the form filled in from one of the user's results.
+    def reuse_settings(id)
+      source = current_user.creations.find_by(id: id, kind: @kind) or return
+      @creation.prompt = source.prompt
+      @creation.options = @creation.options.merge(source.options.slice(*DEFAULT_OPTIONS.fetch(@kind, {}).keys))
+      @creation.model_key = source.model_key if @models.any? { |model| model.key == source.model_key }
     end
 
     def creation_params

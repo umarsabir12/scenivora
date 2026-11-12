@@ -1,57 +1,73 @@
-<%# One Create image result: the picture on the left, the prompt and details on the right. %>
+<%# One Create image result as a gallery tile: the picture in the shape it was made, with view and
+    download on hover, and a one-line caption. The viewer shows it full size with the whole prompt. %>
 <% shown = creation.ready? && creation.file.attached? %>
-<div class="flex flex-col gap-4 sm:flex-row" data-controller="lightbox">
-  <div class="aspect-[3/2] w-full shrink-0 overflow-hidden rounded-lg border border-white/10 bg-black/40 sm:w-72">
+<% aspect = { "1024x1536" => "aspect-[2/3]", "1024x1024" => "aspect-square" }.fetch(creation.size, "aspect-[3/2]") %>
+<% details = [ Creation::IMAGE_STYLES[creation.style], "#{Creation::IMAGE_SIZES[creation.size]} · #{creation.size}",
+               creation.model&.name, (pluralize(creation.credits_charged, "credit") unless creation.failed?) ].compact %>
+<div class="group space-y-2" data-controller="lightbox">
+  <div class="relative <%= aspect %> overflow-hidden rounded-xl border border-white/10 bg-[#161920]">
     <% if shown %>
-      <button type="button" class="block h-full w-full cursor-zoom-in" title="View full size" data-action="lightbox#open">
+      <button type="button" class="block size-full cursor-zoom-in" title="View full size" data-action="lightbox#open">
         <%= image_tag rails_blob_path(creation.file, disposition: "inline"), alt: creation.prompt.truncate(120),
-              class: "h-full w-full object-contain", loading: "lazy" %>
+              class: "size-full object-cover transition duration-300 group-hover:scale-[1.02]", loading: "lazy" %>
       </button>
+      <div class="absolute top-2 right-2 flex gap-1.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+        <button type="button" class="rounded-lg bg-black/65 px-2.5 py-1.5 text-xs font-medium text-white backdrop-blur hover:bg-black/85"
+                data-action="lightbox#open">View</button>
+        <%= link_to "Download", rails_blob_path(creation.file, disposition: "attachment"),
+              class: "rounded-lg bg-black/65 px-2.5 py-1.5 text-xs font-medium text-white backdrop-blur hover:bg-black/85" %>
+      </div>
     <% elsif creation.failed? %>
-      <div class="flex h-full items-center justify-center p-4 text-center text-xs text-zinc-500">No image</div>
+      <div class="flex size-full flex-col items-center justify-center gap-2 p-5 text-center" role="alert">
+        <p class="text-sm font-medium text-red-300">Couldn't make this one</p>
+        <%# Errors saved before Ai::Error left out request addresses can still end in one. %>
+        <p class="line-clamp-3 text-xs text-zinc-400"><%= creation.error.to_s.sub(/ for [A-Z]+ \S+\z/, "") %></p>
+        <% if creation.credits_charged.positive? %><p class="text-xs text-zinc-500">Credits refunded.</p><% end %>
+        <%= link_to "Try again", creations_path("image", from: creation.id, anchor: "creation_form"), class: "#{small_button_classes} mt-1" %>
+      </div>
     <% else %>
-      <div class="flex h-full items-center justify-center text-amber-300"><%= render "scenes/spinner" %></div>
+      <div class="flex size-full animate-pulse flex-col items-center justify-center gap-3 bg-gradient-to-br from-amber-400/10 to-transparent text-amber-300" role="status">
+        <%= render "scenes/spinner" %>
+        <span class="text-sm font-medium">Generating...</span>
+      </div>
     <% end %>
   </div>
 
-  <div class="flex min-w-0 flex-1 flex-col gap-3">
-    <p class="text-sm leading-relaxed text-zinc-200"><%= truncate(creation.prompt, length: 400) %></p>
-
-    <ul class="flex flex-wrap gap-1.5 text-xs text-zinc-400" role="list">
-      <% [ Creation::IMAGE_STYLES[creation.style],
-           "#{Creation::IMAGE_SIZES[creation.size]} · #{creation.size}",
-           creation.model&.name,
-           (pluralize(creation.credits_charged, "credit") unless creation.failed?) ].compact.each do |detail| %>
-        <li class="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5"><%= detail %></li>
-      <% end %>
-    </ul>
-
-    <% if creation.pending? || creation.processing? %>
-      <p class="text-sm font-medium text-amber-300" role="status">Generating...</p>
-    <% elsif creation.failed? %>
-      <p class="text-sm text-red-300" role="alert"><%= creation.error %> <%= "Credits refunded." if creation.credits_charged.positive? %></p>
-    <% end %>
-
-    <div class="mt-auto flex flex-wrap items-center justify-between gap-3 pt-1">
-      <span class="text-xs text-zinc-500"><%= time_ago_in_words(creation.created_at) %> ago</span>
-      <% if shown %>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" class="<%= small_button_classes %>" data-action="lightbox#open">View full size</button>
-          <%= link_to "Download PNG", rails_blob_path(creation.file, disposition: "attachment"), class: small_button_classes %>
-        </div>
-      <% end %>
-    </div>
+  <div class="px-0.5">
+    <p class="truncate text-sm text-zinc-200" title="<%= creation.prompt %>"><%= creation.prompt %></p>
+    <p class="mt-0.5 text-xs text-zinc-500">
+      <%= Creation::IMAGE_STYLES[creation.style] %> · <%= Creation::IMAGE_SIZES[creation.size] %> · <%= time_ago_in_words(creation.created_at) %> ago
+    </p>
   </div>
 
   <% if shown %>
     <dialog class="m-auto max-h-none max-w-none bg-transparent p-0 backdrop:bg-black/85" aria-label="Full size image"
             data-lightbox-target="dialog" data-action="click->lightbox#close">
-      <div class="flex h-dvh w-dvw items-center justify-center p-4 sm:p-8">
-        <%= image_tag rails_blob_path(creation.file, disposition: "inline"), alt: creation.prompt.truncate(120),
-              class: "max-h-full max-w-full rounded-lg object-contain shadow-2xl", loading: "lazy" %>
+      <div class="flex h-dvh w-dvw flex-col gap-4 overflow-y-auto p-4 lg:flex-row lg:items-center lg:p-8">
+        <div class="flex min-h-0 flex-1 items-center justify-center">
+          <%= image_tag rails_blob_path(creation.file, disposition: "inline"), alt: creation.prompt.truncate(120),
+                class: "max-h-[70dvh] max-w-full rounded-lg object-contain shadow-2xl lg:max-h-full", loading: "lazy" %>
+        </div>
+
+        <aside class="w-full shrink-0 space-y-4 rounded-2xl border border-white/10 bg-[#161920] p-5 lg:w-80" data-lightbox-keep>
+          <div class="flex items-start justify-between gap-3">
+            <h3 class="text-sm font-semibold text-zinc-100">Prompt</h3>
+            <button type="button" class="text-xs font-medium text-zinc-400 hover:text-zinc-100" aria-label="Close" data-action="lightbox#hide">Close</button>
+          </div>
+          <p class="text-sm leading-relaxed text-zinc-300"><%= creation.prompt %></p>
+          <ul class="flex flex-wrap gap-1.5 text-xs text-zinc-400" role="list">
+            <% details.each do |detail| %>
+              <li class="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5"><%= detail %></li>
+            <% end %>
+          </ul>
+          <p class="text-xs text-zinc-500">Made <%= time_ago_in_words(creation.created_at) %> ago</p>
+          <div class="flex flex-wrap gap-2 border-t border-white/5 pt-4">
+            <%= link_to "Download PNG", rails_blob_path(creation.file, disposition: "attachment"), class: button_classes %>
+            <%= link_to "Use this prompt again", creations_path("image", from: creation.id, anchor: "creation_form"),
+                  class: secondary_button_classes, data: { action: "lightbox#hide" } %>
+          </div>
+        </aside>
       </div>
-      <button type="button" class="fixed top-4 right-4 rounded-full bg-black/60 px-3 py-1.5 text-sm font-medium text-zinc-200 hover:bg-black/80"
-              aria-label="Close" data-action="lightbox#close">Close</button>
     </dialog>
   <% end %>
 </div>
