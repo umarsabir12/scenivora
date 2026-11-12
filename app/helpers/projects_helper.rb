@@ -29,6 +29,16 @@ module ProjectsHelper
     THUMBNAIL_GRADIENTS[project.id % THUMBNAIL_GRADIENTS.size]
   end
 
+  # The card picture: the first scene's picture, else the rendered thumbnail (a frame from the video,
+  # which can carry burned-in captions), else nil.
+  def project_cover_src(project)
+    if (image = project.cover_image)
+      scene_image_src(image)
+    elsif project.thumbnail.attached?
+      rails_blob_path(project.thumbnail, disposition: "inline")
+    end
+  end
+
   # Path for a wizard step, or nil when the step is not reachable yet.
   def wizard_step_path(project, step)
     case step

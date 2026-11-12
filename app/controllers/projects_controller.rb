@@ -6,6 +6,7 @@ class ProjectsController < ApplicationController
   def index
     @filter = params[:filter].presence_in(FILTERS)
     @projects = filtered(current_user.projects.order(created_at: :desc))
+                  .with_attached_thumbnail.includes(scenes: { images: { file_attachment: :blob } })
     @new_project = current_user.projects.build(tone: "documentary", target_length_minutes: 6)
   end
 

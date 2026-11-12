@@ -23,6 +23,20 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2", text: other.title, count: 0
   end
 
+  test "a project card shows its first scene's picture" do
+    first = @project.scenes.create!(position: 1, text: "The tank burst.", start_ms: 0, duration_ms: 5_000)
+    second = @project.scenes.create!(position: 2, text: "Molasses filled the street.", start_ms: 5_000, duration_ms: 5_000)
+    second.images.create!(provider: "wikimedia_commons", image_url: "https://upload.wikimedia.org/second.jpg",
+                          credit: "x", license: "Public domain", selected: true)
+    first.images.create!(provider: "wikimedia_commons", image_url: "https://upload.wikimedia.org/first.jpg",
+                         credit: "x", license: "Public domain", selected: true)
+    sign_in @user
+
+    get projects_url
+
+    assert_select "img[src='https://upload.wikimedia.org/first.jpg']"
+  end
+
   test "new renders the project form" do
     sign_in @user
 

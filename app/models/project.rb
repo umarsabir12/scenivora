@@ -42,6 +42,13 @@ class Project < ApplicationRecord
     scripts.last
   end
 
+  # The picture for this project's card: the first scene's chosen picture, skipping mood filler
+  # footage unless that's all there is.
+  def cover_image
+    chosen = scenes.filter_map(&:selected_image)
+    chosen.find { |image| !image.filler? } || chosen.first
+  end
+
   def next_script_version
     (scripts.maximum(:version) || 0) + 1
   end
