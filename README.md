@@ -444,7 +444,8 @@ credits by that model. The tabs are **Create video**, **Create image**, **Text t
 20 results with playback and download.
 
 - Models live in `config/creation_models.yml` (key, name, provider, model, price, credits). A tool
-  with no models shows "Models coming soon" and a **Soon** badge in the sidebar. So far:
+  with no models is left out of the sidebar (its page still says "Models coming soon"). The
+  picker shows each model's `name` ("Standard image"), not the provider's. So far:
   - **Text to speech:** OpenAI `tts-1`, 1 credit per started 1,000 characters (placeholder).
   - **Create image:** OpenAI `gpt-image-1-mini` (medium quality), 5 credits per image
     (placeholder). Style photo or painted illustration, size landscape, portrait or square, a
