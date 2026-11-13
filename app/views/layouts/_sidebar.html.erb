@@ -31,7 +31,11 @@
     <% end %>
 
     <p class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Account</p>
-    <% [ "Music library", "Credits & billing", "Analytics", "Settings" ].each do |label| %>
+    <% on_credits = controller_name == "credits" %>
+    <%= link_to "Credits", credits_path,
+          class: "flex items-center rounded-lg px-3 py-2 #{on_credits ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'}",
+          aria: { current: (on_credits ? "page" : nil) } %>
+    <% [ "Music library", "Analytics", "Settings" ].each do |label| %>
       <span class="flex cursor-not-allowed items-center justify-between rounded-lg px-3 py-2 text-zinc-600" aria-disabled="true">
         <span><%= label %></span>
         <span class="rounded-full border border-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Soon</span>
@@ -39,8 +43,8 @@
     <% end %>
   </nav>
 
-  <div class="m-3 rounded-xl border border-white/5 bg-white/[0.03] p-4">
+  <%= link_to credits_path, class: "m-3 block rounded-xl border border-white/5 bg-white/[0.03] p-4 hover:bg-white/[0.06]" do %>
     <p class="text-xs uppercase tracking-wide text-zinc-500">Credit balance</p>
     <p class="mt-1 text-lg font-semibold"><%= number_with_delimiter(current_user.credits_balance) %> <span class="text-sm font-normal text-zinc-400">credits</span></p>
-  </div>
+  <% end %>
 </aside>

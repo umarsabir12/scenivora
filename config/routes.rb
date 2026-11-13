@@ -51,5 +51,7 @@ Rails.application.routes.draw do
 
   resources :voice_samples, only: :create
 
+  resource :credits, only: :show
+
   get "up" => "rails/health#show", as: :rails_health_check
 end

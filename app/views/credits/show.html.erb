@@ -1,0 +1,111 @@
+<% content_for :title, "Credits · Scenivora" %>
+
+<div class="mx-auto max-w-5xl space-y-6">
+  <header>
+    <h1 class="text-2xl font-semibold tracking-tight">Credits</h1>
+    <p class="mt-1 text-sm text-zinc-400">Credits pay for the AI work that costs us money. You see the price before you click, and a failed job gives its credits back.</p>
+  </header>
+
+  <section class="grid gap-4 sm:grid-cols-2">
+    <div class="rounded-2xl border border-white/5 bg-[#161920] p-6">
+      <p class="text-xs uppercase tracking-wide text-zinc-500">Your balance</p>
+      <p class="mt-2 text-3xl font-semibold" data-testid="credits-page-balance">
+        <%= number_with_delimiter(current_user.credits_balance) %> <span class="text-base font-normal text-zinc-400">credits</span>
+      </p>
+    </div>
+    <div class="rounded-2xl border border-dashed border-white/10 bg-[#161920] p-6">
+      <p class="text-xs uppercase tracking-wide text-zinc-500">Buying credits</p>
+      <p class="mt-2 font-medium text-zinc-200">Coming soon</p>
+      <p class="mt-1 text-sm text-zinc-500">Plans and credit packs aren't on sale yet.</p>
+    </div>
+  </section>
+
+  <section class="rounded-2xl border border-white/5 bg-[#161920] p-6">
+    <h2 class="font-semibold">What costs credits</h2>
+    <table class="mt-4 w-full text-sm">
+      <thead>
+        <tr class="text-left text-xs uppercase tracking-wide text-zinc-500">
+          <th class="pb-2 font-medium">Action</th>
+          <th class="pb-2 font-medium">Where</th>
+          <th class="pb-2 text-right font-medium">Price</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-white/5">
+        <tr>
+          <td class="py-3 text-zinc-200">AI image for a scene</td>
+          <td class="py-3 text-zinc-400">Storyboard</td>
+          <td class="py-3 text-right text-zinc-200"><%= pluralize(CreditPricing.ai_image, "credit") %> per image</td>
+        </tr>
+        <% @studio_models.each do |tool, model| %>
+          <tr>
+            <td class="py-3 text-zinc-200"><%= model.name %></td>
+            <td class="py-3 text-zinc-400"><%= tool %></td>
+            <td class="py-3 text-right text-zinc-200"><%= model.credit_label %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="rounded-2xl border border-white/5 bg-[#161920] p-6">
+    <h2 class="font-semibold">Free for now</h2>
+    <p class="mt-1 text-sm text-zinc-400">While Scenivora is in early access, the rest of making a video costs no credits:</p>
+    <ul class="mt-3 grid gap-2 text-sm text-zinc-300 sm:grid-cols-2">
+      <li>Research and script writing</li>
+      <li>Finding archive pictures and footage</li>
+      <li>Voice-over for your videos</li>
+      <li>Background music</li>
+      <li>Rendering the video</li>
+      <li>YouTube title, description and tags</li>
+    </ul>
+  </section>
+
+  <section class="rounded-2xl border border-white/5 bg-[#161920] p-6">
+    <h2 class="font-semibold">How charging works</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-zinc-300">
+      <li>The price is shown on the button before you click, and taken when the job starts.</li>
+      <li>If a job fails, its credits come back to you automatically. You'll see the refund below.</li>
+      <li>If you don't have enough credits, nothing starts and nothing is charged.</li>
+    </ul>
+  </section>
+
+  <section class="rounded-2xl border border-white/5 bg-[#161920] p-6">
+    <h2 class="font-semibold">History</h2>
+    <% if @transactions.empty? %>
+      <p class="mt-3 text-sm text-zinc-500">No credits used or added yet.</p>
+    <% else %>
+      <div class="mt-4 overflow-x-auto">
+        <table class="w-full min-w-[32rem] text-sm" data-testid="credit-history">
+          <thead>
+            <tr class="text-left text-xs uppercase tracking-wide text-zinc-500">
+              <th class="pb-2 font-medium">Date</th>
+              <th class="pb-2 font-medium">What</th>
+              <th class="pb-2 text-right font-medium">Credits</th>
+              <th class="pb-2 text-right font-medium">Balance</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/5">
+            <% @transactions.each do |transaction| %>
+              <tr>
+                <td class="py-3 text-zinc-400"><%= l(transaction.created_at, format: :short) %></td>
+                <td class="py-3 text-zinc-200">
+                  <%= credit_reason(transaction) %>
+                  <% if transaction.project %>
+                    <span class="text-zinc-500">· <%= link_to transaction.project.title, project_path(transaction.project), class: "hover:text-zinc-300" %></span>
+                  <% end %>
+                </td>
+                <td class="py-3 text-right font-medium <%= transaction.amount.positive? ? "text-emerald-400" : "text-zinc-200" %>">
+                  <%= transaction.amount.positive? ? "+" : "−" %><%= number_with_delimiter(transaction.amount.abs) %>
+                </td>
+                <td class="py-3 text-right text-zinc-400"><%= number_with_delimiter(transaction.balance_after) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <% if @transactions.size == CreditsController::HISTORY_LIMIT %>
+        <p class="mt-3 text-xs text-zinc-500">Showing the latest <%= CreditsController::HISTORY_LIMIT %>.</p>
+      <% end %>
+    <% end %>
+  </section>
+</div>

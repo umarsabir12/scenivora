@@ -357,6 +357,10 @@ painted illustrations (oil-painting style), never photorealistic, so they can't 
 (grants positive, charges negative, with the balance after). Charges lock the user row, so two
 requests can't spend the same credits. Grant credits with
 `bin/rails "credits:grant[test@example.com,20]"`. There is no purchase flow yet.
+The **Credits** page (`/credits`, from the sidebar or the balance in the top bar) shows the
+balance, what costs credits (read from `CreditPricing` and `config/creation_models.yml`, so it
+follows price changes), what is free during early access, how charges and refunds work, and the
+latest 50 ledger entries in words (`CreditsHelper::REASONS`).
 
 Commons uses `api.wikimedia.org` (search), `en.wikipedia.org` (metadata and license) and
 `upload.wikimedia.org` (files). These work from networks that block `commons.wikimedia.org`.
