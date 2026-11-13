@@ -95,7 +95,8 @@ from the real environment. `.env.example` lists every setting.
 | `OPENAI_SPEECH_MODEL`| No       | `tts-1`       | Model used for narration and voice samples           |
 | `OPENAI_DIRECTOR_MODEL` | No    | `gpt-5.5`     | The research before the script, and the Director that plans projects without research; `off` turns both off |
 | `OPENAI_SCOUT_MODEL` | No    | `gpt-5-mini`  | The picture scout, a small search agent for scenes still without a picture |
-| `OPENAI_IMAGE_MODEL` | No       | `gpt-image-1-mini` | Model used for AI scene images                  |
+| `IMAGE_PROVIDER`     | No       | `openai`           | Who makes AI scene images (`Ai::ImageGenerator::PROVIDERS`); Studio models name their own in `config/creation_models.yml` |
+| `OPENAI_IMAGE_MODEL` | No       | `gpt-image-1-mini` | Model used for AI scene images when the provider is `openai` |
 | `CREDITS_PER_AI_IMAGE` | No     | `5` (placeholder) | Credits charged per AI image                     |
 | `FFMPEG_BIN`, `FFPROBE_BIN` | No | ffmpeg-full if installed, else `ffmpeg`/`ffprobe` on PATH | Which ffmpeg build to use |
 | `PORT`               | No       | `3000`        | Port for `bin/dev`                                   |

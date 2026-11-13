@@ -54,8 +54,9 @@ class GenerateCreationJob < ApplicationJob
     end
 
     def make_image(creation)
-      result = Ai::ImageGenerator.new(model: creation.model.model).call(prompt: creation.prompt, style: creation.style, size: creation.size)
-      creation.api_usages.create!(provider: creation.model.provider, operation: "create_image", units: 1, cost_usd: result.cost_usd)
+      result = Ai::ImageGenerator.new(provider: creation.model.provider, model: creation.model.model)
+                                 .call(prompt: creation.prompt, style: creation.style, size: creation.size)
+      creation.api_usages.create!(provider: result.provider, operation: "create_image", units: 1, cost_usd: result.cost_usd)
       creation.file.attach(io: StringIO.new(result.image), filename: "image-#{creation.id}.png", content_type: result.content_type)
     end
 

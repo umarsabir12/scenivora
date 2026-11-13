@@ -27,7 +27,7 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
   end
 
   def generator_with(images)
-    Ai::ImageGenerator.new(model: "gpt-image-1-mini", client: FakeClient.new(images))
+    Ai::ImageGenerator.new(provider: "openai", model: "gpt-image-1-mini", client: FakeClient.new(images))
   end
 
   test "returns the decoded image and the cost from the token usage" do
@@ -85,6 +85,17 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
 
     generator_with(images).call(prompt: "The city of Medina at dusk", style: "no_figure")
     assert_includes images.parameters[:prompt], "no people in it at all"
+  end
+
+  test "the result names the provider and model that made the image" do
+    result = generator_with(FakeImages.new(response: response)).call(prompt: "A lighthouse")
+
+    assert_equal "openai", result.provider
+    assert_equal "gpt-image-1-mini", result.model
+  end
+
+  test "an unknown provider is refused" do
+    assert_raises(ArgumentError) { Ai::ImageGenerator.new(provider: "nobody") }
   end
 
   test "a portrait or square size can be asked for, and an unknown one is refused" do

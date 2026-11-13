@@ -1,24 +1,20 @@
-require "base64"
-
 module Ai
-  # The only place that talks to an image-generation provider. Callers depend on Result and Error,
-  # so the provider can be swapped by changing this class.
+  # The only way into image generation. It adds the style and safety rules to every prompt and hands
+  # the call to a provider (app/services/ai/image_providers/), chosen by name: a Studio model names its
+  # own in config/creation_models.yml; scene images use IMAGE_PROVIDER (default openai). Callers depend
+  # on Result and Ai::Error only, so adding a provider means adding one class to PROVIDERS.
   class ImageGenerator
     Error = Ai::Error
 
     Result = Data.define(:image, :content_type, :provider, :model, :cost_usd)
 
-    PROVIDER = "openai".freeze
-    DEFAULT_MODEL = "gpt-image-1-mini".freeze
-    SIZE = "1536x1024".freeze # landscape, closest to 16:9
-    # The sizes gpt-image-1-mini makes: landscape, portrait, square.
-    SIZES = %w[1536x1024 1024x1536 1024x1024].freeze
-    QUALITY = "medium".freeze
+    PROVIDERS = { ImageProviders::Openai::NAME => ImageProviders::Openai }.freeze
+    DEFAULT_PROVIDER = ImageProviders::Openai::NAME
 
-    # USD per one million tokens, from OpenAI's pricing page (checked 2026-10-26).
-    PRICING_PER_MILLION = {
-      "gpt-image-1-mini" => { text_input: 2.00, image_input: 2.50, image_output: 8.00 }
-    }.freeze
+    # The sizes callers ask for (OpenAI's names, kept since creations store them), by shape. Each
+    # provider makes its own nearest size for the shape.
+    SIZES = { "1536x1024" => :landscape, "1024x1536" => :portrait, "1024x1024" => :square }.freeze
+    SIZE = "1536x1024".freeze # landscape, closest to 16:9
 
     # Added to every prompt. Photos never show a real person's face; real people are only ever shown
     # as clearly painted illustrations, so no image can pass as a real photograph of them.
@@ -40,49 +36,20 @@ module Ai
                      "region described. No text, letters, calligraphy, logos or watermarks."
     }.freeze
 
-    def initialize(model: ENV.fetch("OPENAI_IMAGE_MODEL", DEFAULT_MODEL), client: nil)
-      @model = model
-      @client = client
+    # provider: a PROVIDERS name. model: that provider's model, or nil for its default.
+    # client: passed to the provider (tests).
+    def initialize(provider: ENV.fetch("IMAGE_PROVIDER", DEFAULT_PROVIDER), model: nil, client: nil)
+      provider_class = PROVIDERS.fetch(provider.to_s) { raise ArgumentError, "Unknown image provider: #{provider}" }
+      @provider = provider_class.new(model: model, client: client)
     end
 
     def call(prompt:, style: "photo", size: SIZE)
       rules = STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown image style: #{style}" }
-      raise ArgumentError, "Unknown image size: #{size}" unless SIZES.include?(size)
+      shape = SIZES.fetch(size) { raise ArgumentError, "Unknown image size: #{size}" }
 
-      response = client.images.generate(parameters: {
-        model: model, prompt: "#{prompt.strip}\n\n#{rules}", size: size, quality: QUALITY, n: 1
-      })
-
-      encoded = response.dig("data", 0, "b64_json")
-      raise Error, "Provider returned no image" if encoded.blank?
-
-      Result.new(image: Base64.decode64(encoded), content_type: "image/png", provider: PROVIDER, model: model,
-                 cost_usd: cost_for(response.fetch("usage", {})))
-    rescue OpenAI::Error, Faraday::Error => e
-      raise Ai::Error.from(e, "Image generation failed")
+      image, content_type, cost_usd = @provider.generate(prompt: "#{prompt.strip}\n\n#{rules}", shape: shape)
+      Result.new(image: image, content_type: content_type, provider: @provider.class::NAME, model: @provider.model,
+                 cost_usd: cost_usd)
     end
-
-    private
-      attr_reader :model
-
-      def client
-        @client ||= Ai::OpenaiClient.build
-      end
-
-      def cost_for(usage)
-        prices = PRICING_PER_MILLION.fetch(model) do
-          Rails.logger.warn("No image pricing configured for #{model}; recording $0 cost")
-          return 0.to_d
-        end
-
-        details = usage.fetch("input_tokens_details", {})
-        text_tokens = details.fetch("text_tokens", usage.fetch("input_tokens", 0))
-        image_input_tokens = details.fetch("image_tokens", 0)
-        output_tokens = usage.fetch("output_tokens", 0)
-
-        total = text_tokens * prices[:text_input] + image_input_tokens * prices[:image_input] +
-                output_tokens * prices[:image_output]
-        (total / 1_000_000).to_d.round(6)
-      end
   end
 end
