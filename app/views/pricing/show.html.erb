@@ -1,0 +1,70 @@
+<% content_for :title, "Pricing · Scenivora" %>
+
+<%= render "landing/nav", current: "pricing" %>
+
+<main id="top">
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Pricing</span>
+        <h1 class="page-title">Pay in credits. Only for the AI work.</h1>
+        <p class="lede">Most of a video costs you nothing. Credits pay for the few steps that run on paid AI models, like AI images, and you see the price before every click.</p>
+      </div>
+
+      <div class="rules">
+        <% [
+          [ "The price before the click", "Every paid button shows its cost in credits. Nothing is charged without it." ],
+          [ "Failed jobs are refunded", "If an image or voice-over fails, its credits come back to you automatically." ],
+          [ "Never more than your balance", "If you don't have enough credits, nothing starts and nothing is charged." ],
+          [ "Every credit accounted for", "Your Credits page lists each charge and refund, with the project it was for." ]
+        ].each do |title, text| %>
+          <div class="rule">
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 9.5l3.5 3.5L15 4.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            <p><strong><%= title %></strong><%= text %></p>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap price-grid">
+      <div>
+        <div class="sec-head">
+          <span class="eyebrow">What credits buy</span>
+          <h2>Paid steps</h2>
+        </div>
+        <table class="price-table">
+          <thead><tr><th>Action</th><th>Where</th><th>Credits</th></tr></thead>
+          <tbody>
+            <% credit_prices.each do |action, where, price| %>
+              <tr><td><%= action %></td><td><%= where %></td><td><%= price %></td></tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <div class="sec-head">
+          <span class="eyebrow">Early access</span>
+          <h2>Free for now</h2>
+        </div>
+        <ul class="free-list">
+          <% CreditsHelper::FREE_ITEMS.each do |item| %>
+            <li><%= item %></li>
+          <% end %>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="wrap">
+      <span class="eyebrow">Plans and credit packs</span>
+      <h2>Coming soon.</h2>
+      <p class="lede">Monthly plans and one-off credit packs are on the way. Until then, create an account and see the price of every step before you spend anything.</p>
+      <%= link_to new_user_registration_path, class: "btn btn-primary" do %>Get started <span aria-hidden="true">→</span><% end %>
+    </div>
+  </section>
+</main>
+
+<%= render "landing/footer" %>

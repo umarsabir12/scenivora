@@ -31,16 +31,11 @@
         </tr>
       </thead>
       <tbody class="divide-y divide-white/5">
-        <tr>
-          <td class="py-3 text-zinc-200">AI image for a scene</td>
-          <td class="py-3 text-zinc-400">Storyboard</td>
-          <td class="py-3 text-right text-zinc-200"><%= pluralize(CreditPricing.ai_image, "credit") %> per image</td>
-        </tr>
-        <% @studio_models.each do |tool, model| %>
+        <% credit_prices.each do |action, where, price| %>
           <tr>
-            <td class="py-3 text-zinc-200"><%= model.name %></td>
-            <td class="py-3 text-zinc-400"><%= tool %></td>
-            <td class="py-3 text-right text-zinc-200"><%= model.credit_label %></td>
+            <td class="py-3 text-zinc-200"><%= action %></td>
+            <td class="py-3 text-zinc-400"><%= where %></td>
+            <td class="py-3 text-right text-zinc-200"><%= price %></td>
           </tr>
         <% end %>
       </tbody>
@@ -51,12 +46,9 @@
     <h2 class="font-semibold">Free for now</h2>
     <p class="mt-1 text-sm text-zinc-400">While Scenivora is in early access, the rest of making a video costs no credits:</p>
     <ul class="mt-3 grid gap-2 text-sm text-zinc-300 sm:grid-cols-2">
-      <li>Research and script writing</li>
-      <li>Finding archive pictures and footage</li>
-      <li>Voice-over for your videos</li>
-      <li>Background music</li>
-      <li>Rendering the video</li>
-      <li>YouTube title, description and tags</li>
+      <% CreditsHelper::FREE_ITEMS.each do |item| %>
+        <li><%= item %></li>
+      <% end %>
     </ul>
   </section>
 

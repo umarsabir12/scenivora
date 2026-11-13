@@ -1,20 +1,6 @@
 <% content_for :title, "Scenivora: documentaries for faceless YouTube channels" %>
 
-<header class="nav">
-  <div class="wrap">
-    <a class="brand" href="#top" aria-label="Scenivora home"><%= render "layouts/logo", size: "1.4rem" %></a>
-    <nav class="nav-links" aria-label="Sections">
-      <a href="#how">How it works</a>
-      <a href="#pictures">Pictures</a>
-      <a href="#render">Render</a>
-      <a href="#rules">Rules</a>
-    </nav>
-    <div class="nav-actions">
-      <%= link_to "Sign in", new_user_session_path, class: "nav-signin" %>
-      <%= link_to "Get started", new_user_registration_path, class: "btn btn-primary btn-sm" %>
-    </div>
-  </div>
-</header>
+<%= render "landing/nav" %>
 
 <main id="top">
   <section class="hero" aria-label="Introduction" data-controller="landing-stage">
@@ -199,6 +185,4 @@
   </section>
 </main>
 
-<footer class="foot">
-  <div class="wrap"><span>Scenivora · AI video for faceless YouTube creators</span><span>Pictures from Wikipedia and Wikimedia Commons under their own licences · <%= link_to "Sign in", new_user_session_path %></span></div>
-</footer>
+<%= render "landing/footer" %>

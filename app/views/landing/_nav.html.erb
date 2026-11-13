@@ -1,0 +1,20 @@
+<%# The public pages' top menu. current: the tab to mark, e.g. "pricing". %>
+<% current = local_assigns[:current] %>
+<header class="nav">
+  <div class="wrap">
+    <%= link_to root_path, class: "brand", aria: { label: "Scenivora home" } do %><%= render "layouts/logo", size: "1.4rem" %><% end %>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="<%= root_path %>#how">How it works</a>
+      <a href="<%= root_path %>#pictures">Pictures</a>
+      <a href="<%= root_path %>#render">Render</a>
+      <a href="<%= root_path %>#rules">Rules</a>
+      <%= link_to "Pricing", pricing_path, aria: { current: (current == "pricing" ? "page" : nil) } %>
+    </nav>
+    <div class="nav-actions">
+      <%# The section links hide on phones; Pricing stays reachable here. %>
+      <%= link_to "Pricing", pricing_path, class: "nav-signin nav-pricing" %>
+      <%= link_to "Sign in", new_user_session_path, class: "nav-signin" %>
+      <%= link_to "Get started", new_user_registration_path, class: "btn btn-primary btn-sm" %>
+    </div>
+  </div>
+</header>

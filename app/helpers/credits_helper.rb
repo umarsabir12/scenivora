@@ -10,6 +10,26 @@ module CreditsHelper
     "manual_grant" => "Credits added"
   }.freeze
 
+  # What making a video costs nothing for, during early access.
+  FREE_ITEMS = [
+    "Research and script writing",
+    "Finding archive pictures and footage",
+    "Voice-over for your videos",
+    "Background music",
+    "Rendering the video",
+    "YouTube title, description and tags"
+  ].freeze
+
+  # What costs credits, as [action, where, price] rows, from CreditPricing and
+  # config/creation_models.yml. The Credits and Pricing pages both show this list.
+  def credit_prices
+    rows = [ [ "AI image for a scene", "Storyboard", "#{pluralize(CreditPricing.ai_image, "credit")} per image" ] ]
+    CreationModels::KINDS.each do |kind|
+      CreationModels.for(kind).each { |model| rows << [ model.name, CreationsController::TITLES.fetch(kind), model.credit_label ] }
+    end
+    rows
+  end
+
   def credit_reason(transaction)
     REASONS.fetch(transaction.reason) { transaction.reason.humanize }
   end

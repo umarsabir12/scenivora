@@ -9,6 +9,7 @@ Rails.application.routes.draw do
     root "projects#index", as: :authenticated_root
   end
   root "landing#show"
+  get "pricing", to: "pricing#show"
 
   # Single tools (sidebar's Create group): /create/speech, /create/image, ...
   scope "create/:kind", constraints: { kind: Regexp.union(CreationModels::KINDS) } do
