@@ -360,7 +360,9 @@ requests can't spend the same credits. Grant credits with
 The **Credits** page (`/credits`, from the sidebar or the balance in the top bar) shows the
 balance, what costs credits (read from `CreditPricing` and `config/creation_models.yml`, so it
 follows price changes), what is free during early access, how charges and refunds work, and the
-latest 50 ledger entries in words (`CreditsHelper::REASONS`).
+latest 50 ledger entries in words (`CreditsHelper::REASONS`). The public **Pricing** page
+(`/pricing`, a tab in the landing page's top menu) explains credits to visitors with the same
+price list (`CreditsHelper#credit_prices`) and says plans and credit packs are coming soon.
 
 Commons uses `api.wikimedia.org` (search), `en.wikipedia.org` (metadata and license) and
 `upload.wikimedia.org` (files). These work from networks that block `commons.wikimedia.org`.
