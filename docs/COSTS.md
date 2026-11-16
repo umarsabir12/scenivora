@@ -89,6 +89,11 @@ length, or several hundred scripts with no voice-over.
   A 5-minute video with every scene as AI costs about $0.38; with real photos first, typically
   10–20 suggested scenes, about $0.13–0.25.
 
+- **Runware, FLUX.2 klein 4B (`runware:400@4`): measured $0.0006 per image** at 1344x768 and
+  768x1344 (4 images, 2–4 seconds each, 2026-11-16; cost from Runware's `includeCost`). About 20×
+  cheaper than OpenAI. Used when `IMAGE_PROVIDER=runware`. Runware is prepaid with a $20 minimum
+  top-up; bought credit doesn't expire.
+
 - Model: `gpt-image-1-mini` (cheapest image model on OpenAI's pricing page, checked 2026-10-26):
   $2.00 per 1M text input tokens, $8.00 per 1M image output tokens. The page gives no per-image price.
 - The app records each image's real cost from the token usage the API returns (`ApiUsage`, operation
@@ -151,6 +156,7 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-10-26 | Scene image search (Commons, Pixabay) | $0.00 | Free sources, no paid API calls |
 | 2026-10-24 | Voice name check (rejected calls, one 1-character call) | $0.00002 | Confirmed tts-1's accepted voice names |
 | 2026-11-11 | Text to speech tool, live check (1 `tts-1` call, 161 characters) | $0.0024 | Confirmed the credit charge, recorded cost and MP3 output |
+| 2026-11-16 | Runware klein 4B test (4 images)  | $0.0024      | Confirmed request shape, sizes and the reported cost |
 |            |                                   |              |                                |
 
 ## Revision history
