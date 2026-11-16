@@ -8,7 +8,7 @@ module Ai
 
     Result = Data.define(:image, :content_type, :provider, :model, :cost_usd)
 
-    PROVIDERS = { ImageProviders::Openai::NAME => ImageProviders::Openai }.freeze
+    PROVIDERS = [ ImageProviders::Openai, ImageProviders::Runware ].index_by { |provider| provider::NAME }.freeze
     DEFAULT_PROVIDER = ImageProviders::Openai::NAME
 
     # The sizes callers ask for (OpenAI's names, kept since creations store them), by shape. Each

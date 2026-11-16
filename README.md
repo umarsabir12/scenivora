@@ -78,6 +78,7 @@ If port 3000 is taken, run `PORT=3100 bin/dev`.
 | ----------------- | --------------------- | --------------------------------------------- |
 | OpenAI            | `OPENAI_API_KEY`      | Scripts, voices, scene planner, AI images, YouTube details |
 | Wikimedia Commons | None                  | Scene images and background music             |
+| Runware           | `RUNWARE_API_KEY`     | Optional: AI images with `IMAGE_PROVIDER=runware` |
 | Pixabay           | `PIXABAY_API_KEY`     | Optional, currently skipped                   |
 | ffmpeg            | None (local install)  | Joining narration, rendering the MP4          |
 
@@ -97,6 +98,8 @@ from the real environment. `.env.example` lists every setting.
 | `OPENAI_SCOUT_MODEL` | No    | `gpt-5-mini`  | The picture scout, a small search agent for scenes still without a picture |
 | `IMAGE_PROVIDER`     | No       | `openai`           | Who makes AI scene images (`Ai::ImageGenerator::PROVIDERS`); Studio models name their own in `config/creation_models.yml` |
 | `OPENAI_IMAGE_MODEL` | No       | `gpt-image-1-mini` | Model used for AI scene images when the provider is `openai` |
+| `RUNWARE_API_KEY`    | For `runware` | none          | Authenticates Runware requests (prepaid account)     |
+| `RUNWARE_IMAGE_MODEL` | No      | `runware:400@4`    | Model used for AI scene images when the provider is `runware` (FLUX.2 klein 4B, Apache 2.0) |
 | `CREDITS_PER_AI_IMAGE` | No     | `5` (placeholder) | Credits charged per AI image                     |
 | `FFMPEG_BIN`, `FFPROBE_BIN` | No | ffmpeg-full if installed, else `ffmpeg`/`ffprobe` on PATH | Which ffmpeg build to use |
 | `PORT`               | No       | `3000`        | Port for `bin/dev`                                   |

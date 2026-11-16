@@ -1,0 +1,82 @@
+require "base64"
+require "json"
+require "net/http"
+require "securerandom"
+
+module Ai
+  module ImageProviders
+    # Runware's image API (https://runware.ai/docs), default model FLUX.2 [klein] 4B: Apache 2.0, so
+    # fine for monetised videos. Called through Ai::ImageGenerator, which adds the style rules; this
+    # class only makes the image. Runware reports each task's real cost (includeCost), so no price
+    # table is kept here.
+    class Runware
+      NAME = "runware".freeze
+      DEFAULT_MODEL = "runware:400@4".freeze # FLUX.2 [klein] 4B
+      URL = "https://api.runware.ai/v1".freeze
+      # Klein takes multiples of 16; 1344x768 is the nearest to 16:9 at about one megapixel.
+      SIZES = { landscape: [ 1344, 768 ], portrait: [ 768, 1344 ], square: [ 1024, 1024 ] }.freeze
+      OUT_OF_CREDITS = "insufficientCredits".freeze
+
+      attr_reader :model
+
+      # client: anything with post(tasks) returning [HTTP status, parsed body] (tests).
+      def initialize(model: nil, client: nil)
+        @model = model.presence || ENV.fetch("RUNWARE_IMAGE_MODEL", DEFAULT_MODEL)
+        @client = client
+      end
+
+      # Returns [image bytes, content type, cost in USD].
+      def generate(prompt:, shape:)
+        width, height = SIZES.fetch(shape)
+        _status, body = client.post([ {
+          taskType: "imageInference", taskUUID: SecureRandom.uuid, model: model, positivePrompt: prompt,
+          width: width, height: height, outputType: "base64Data", outputFormat: "JPG", includeCost: true,
+          numberResults: 1
+        } ])
+        raise_error(body["errors"]) if body["errors"].present?
+
+        item = Array(body["data"]).first || {}
+        raise Ai::Error, "Provider returned no image" if item["imageBase64Data"].blank?
+
+        [ Base64.decode64(item["imageBase64Data"]), "image/jpeg", item["cost"].to_d.round(6) ]
+      end
+
+      private
+        def client
+          @client ||= Http.new
+        end
+
+        # Runware answers an empty account with code insufficientCredits (seen with HTTP 400; its docs
+        # say 402), so the code decides, not the status.
+        def raise_error(errors)
+          error = errors.first
+          message = "Image generation failed: #{error['message'].presence || error['code']}"
+          raise Ai::OutOfCredits, message if error["code"] == OUT_OF_CREDITS
+
+          raise Ai::Error, message
+        end
+
+        # One POST of a task list. Reads the JSON body whatever the status: Runware puts its reasons
+        # in the body's errors.
+        class Http
+          def post(tasks)
+            uri = URI(URL)
+            request = Net::HTTP::Post.new(uri, "Content-Type" => "application/json",
+                                               "Authorization" => "Bearer #{api_key}")
+            request.body = tasks.to_json
+            response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 120) do |http|
+              http.request(request)
+            end
+            [ response.code.to_i, JSON.parse(response.body) ]
+          rescue SocketError, SystemCallError, Net::OpenTimeout, Net::ReadTimeout, JSON::ParserError => e
+            raise Ai::Error, "Image generation failed: Runware could not be reached (#{e.class.name})"
+          end
+
+          private
+            def api_key
+              ENV["RUNWARE_API_KEY"].presence || raise(Ai::Error, "RUNWARE_API_KEY is not set")
+            end
+        end
+    end
+  end
+end

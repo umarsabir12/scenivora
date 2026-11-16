@@ -1,0 +1,90 @@
+require "test_helper"
+
+class Ai::ImageProviders::RunwareTest < ActiveSupport::TestCase
+  class FakeHttp
+    attr_reader :tasks
+
+    def initialize(body)
+      @body = body
+    end
+
+    def post(tasks)
+      @tasks = tasks
+      [ 200, @body ]
+    end
+  end
+
+  JPG = "\xFF\xD8\xFF fake bytes".b
+
+  def image_body(cost: 0.0006)
+    { "data" => [ { "taskType" => "imageInference", "imageBase64Data" => Base64.strict_encode64(JPG), "cost" => cost } ] }
+  end
+
+  def generator_with(http)
+    Ai::ImageGenerator.new(provider: "runware", client: http)
+  end
+
+  test "returns the decoded image and the cost Runware reports" do
+    result = generator_with(FakeHttp.new(image_body)).call(prompt: "An empty boxing gym at dawn")
+
+    assert_equal JPG, result.image
+    assert_equal "image/jpeg", result.content_type
+    assert_equal BigDecimal("0.0006"), result.cost_usd
+    assert_equal "runware", result.provider
+    assert_equal "runware:400@4", result.model
+  end
+
+  test "sends one klein task at a 16:9 size with the prompt and the safety rules" do
+    http = FakeHttp.new(image_body)
+
+    generator_with(http).call(prompt: "An empty boxing gym at dawn")
+
+    task = http.tasks.sole
+    assert_equal "imageInference", task[:taskType]
+    assert_equal "runware:400@4", task[:model]
+    assert_equal [ 1344, 768 ], [ task[:width], task[:height] ]
+    assert task[:includeCost]
+    assert_match(/\A\h{8}-\h{4}-4\h{3}-\h{4}-\h{12}\z/, task[:taskUUID])
+    assert task[:positivePrompt].start_with?("An empty boxing gym at dawn")
+    assert_includes task[:positivePrompt], "Do not show a recognizable face"
+  end
+
+  test "portrait and square shapes get their own sizes" do
+    http = FakeHttp.new(image_body)
+
+    generator_with(http).call(prompt: "A lighthouse", size: "1024x1536")
+    assert_equal [ 768, 1344 ], http.tasks.sole.values_at(:width, :height)
+
+    generator_with(http).call(prompt: "A lighthouse", size: "1024x1024")
+    assert_equal [ 1024, 1024 ], http.tasks.sole.values_at(:width, :height)
+  end
+
+  test "an empty account stops the run as out of credits" do
+    http = FakeHttp.new({ "errors" => [ { "code" => "insufficientCredits", "message" => "Insufficient credits." } ] })
+
+    error = assert_raises(Ai::OutOfCredits) { generator_with(http).call(prompt: "x") }
+    assert_equal "Image generation failed: Insufficient credits.", error.message
+  end
+
+  test "other provider errors become Ai::Error with Runware's reason" do
+    http = FakeHttp.new({ "errors" => [ { "code" => "invalidPositivePrompt", "message" => "Prompt too long." } ] })
+
+    error = assert_raises(Ai::Error) { generator_with(http).call(prompt: "x") }
+    assert_not_kind_of Ai::OutOfCredits, error
+    assert_equal "Image generation failed: Prompt too long.", error.message
+  end
+
+  test "a reply with no image raises a clear error" do
+    error = assert_raises(Ai::Error) { generator_with(FakeHttp.new({ "data" => [] })).call(prompt: "x") }
+    assert_equal "Provider returned no image", error.message
+  end
+
+  test "a model can be named, as Studio models do" do
+    http = FakeHttp.new(image_body)
+
+    result = Ai::ImageGenerator.new(provider: "runware", model: "runware:400@2", client: http).call(prompt: "x")
+
+    assert_equal "runware:400@2", http.tasks.sole[:model]
+    assert_equal "runware:400@2", result.model
+  end
+end
