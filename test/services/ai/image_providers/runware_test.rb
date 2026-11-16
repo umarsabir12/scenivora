@@ -46,7 +46,7 @@ class Ai::ImageProviders::RunwareTest < ActiveSupport::TestCase
     assert task[:includeCost]
     assert_match(/\A\h{8}-\h{4}-4\h{3}-\h{4}-\h{12}\z/, task[:taskUUID])
     assert task[:positivePrompt].start_with?("An empty boxing gym at dawn")
-    assert_includes task[:positivePrompt], "Do not show a recognizable face"
+    assert_includes task[:positivePrompt], "No text, captions"
   end
 
   test "portrait and square shapes get their own sizes" do

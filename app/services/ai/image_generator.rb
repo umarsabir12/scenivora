@@ -18,23 +18,33 @@ module Ai
 
     # Added to every prompt. Photos never show a real person's face; real people are only ever shown
     # as clearly painted illustrations, so no image can pass as a real photograph of them.
+    # Signatures are banned because FLUX copies painters' marks.
     STYLE_RULES = {
-      "photo" => "Photorealistic documentary still. Do not show a recognizable face of any real person: " \
-                 "show people from behind, in silhouette, or only hands and objects. No text, captions, " \
-                 "signs, logos, watermarks, flags or religious symbols. No graphic violence or injuries.",
+      "photo" => "Photorealistic documentary still. No text, captions, signs, logos, watermarks, signatures, " \
+                 "flags or religious symbols. No graphic violence or injuries.",
       "illustration" => "A hand-painted historical illustration in an oil-painting style, with visible brush " \
-                        "strokes: clearly a painting, never a photograph. No text, captions, signs, logos or " \
-                        "watermarks. No graphic violence or injuries.",
+                        "strokes: clearly a painting, never a photograph. No text, captions, signs, logos, " \
+                        "watermarks or painter's signature. No graphic violence or injuries.",
       # Revered religious figures, such as the Prophet's companions: never a face.
       "no_face" => "A cinematic painted historical scene, true to the era and region described. People appear " \
-                   "only from behind, in silhouette against the light, or far in the distance: no face is ever " \
-                   "visible. No text, letters, calligraphy, banners with writing, logos or watermarks. No graphic " \
-                   "violence, blood or injuries.",
+                   "only from behind, in silhouette against the light, or far in the distance, never in profile: " \
+                   "no face is ever visible. No text, letters, calligraphy, banners with writing, logos, watermarks " \
+                   "or painter's signature. No graphic violence, blood or injuries.",
       # Prophets: not shown in any form, not even as a silhouette.
       "no_figure" => "A cinematic painted historical scene with no people in it at all: no figures, silhouettes " \
                      "or crowds. Show the place, the landscape, architecture, objects or light, true to the era and " \
-                     "region described. No text, letters, calligraphy, logos or watermarks."
+                     "region described. No text, letters, calligraphy, logos, watermarks or painter's signature."
     }.freeze
+
+    # Added to a photo prompt that mentions people. Only then: FLUX reads any talk of people as an
+    # order to add some, and filled an "empty boxing gym" with boxers. The prompt writers already
+    # describe people from behind; this repeats it as the rule.
+    FACE_RULE = "People appear only from behind, in silhouette or far away, never in profile. Do not show a " \
+                "recognizable face of any person.".freeze
+    PEOPLE_WORDS = /\b(people|persons?|man|men|woman|women|boys?|girls?|child(ren)?|kids?|crowds?|audience|
+                       spectators?|fans?|soldiers?|troops|army|armies|warriors?|riders?|horsemen|figures?|
+                       silhouettes?|boxers?|fighters?|players?|athletes?|workers?|family|families|couple|
+                       he|she|his|her|him|they|them|their|hands?|faces?)\b/ix
 
     # provider: a PROVIDERS name. model: that provider's model, or nil for its default.
     # client: passed to the provider (tests).
@@ -45,6 +55,7 @@ module Ai
 
     def call(prompt:, style: "photo", size: SIZE)
       rules = STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown image style: #{style}" }
+      rules = "#{FACE_RULE} #{rules}" if style == "photo" && prompt.match?(PEOPLE_WORDS)
       shape = SIZES.fetch(size) { raise ArgumentError, "Unknown image size: #{size}" }
 
       image, content_type, cost_usd = @provider.generate(prompt: "#{prompt.strip}\n\n#{rules}", shape: shape)

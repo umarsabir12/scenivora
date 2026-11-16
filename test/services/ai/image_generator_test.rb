@@ -47,7 +47,25 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
     assert_equal "gpt-image-1-mini", images.parameters[:model]
     assert_equal "1536x1024", images.parameters[:size]
     assert images.parameters[:prompt].start_with?("An empty boxing gym at dawn")
+    assert_includes images.parameters[:prompt], "No text, captions"
+  end
+
+  test "a photo of a place gets no talk of people, so none are added" do
+    images = FakeImages.new(response: response)
+
+    generator_with(images).call(prompt: "An empty boxing gym at dawn")
+
+    assert_no_match(/people|face/i, images.parameters[:prompt])
+  end
+
+  test "a photo with people in it gets the face rule" do
+    images = FakeImages.new(response: response)
+
+    generator_with(images).call(prompt: "A crowd of spectators around a boxing ring, seen from behind")
     assert_includes images.parameters[:prompt], "Do not show a recognizable face"
+
+    generator_with(images).call(prompt: "A boxer tapes his hands in a dressing room")
+    assert_includes images.parameters[:prompt], "never in profile"
   end
 
   test "an empty response raises a clear error" do
