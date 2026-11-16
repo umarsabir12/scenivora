@@ -47,10 +47,10 @@ module Ai
                        he|she|his|her|him|they|them|their|hands?|faces?)\b/ix
 
     # provider: a PROVIDERS name. model: that provider's model, or nil for its default.
-    # client: passed to the provider (tests).
-    def initialize(provider: ENV.fetch("IMAGE_PROVIDER", DEFAULT_PROVIDER), model: nil, client: nil)
+    # options: passed to the provider, such as a fake client (tests).
+    def initialize(provider: ENV.fetch("IMAGE_PROVIDER", DEFAULT_PROVIDER), model: nil, **options)
       provider_class = PROVIDERS.fetch(provider.to_s) { raise ArgumentError, "Unknown image provider: #{provider}" }
-      @provider = provider_class.new(model: model, client: client)
+      @provider = provider_class.new(model: model, **options)
     end
 
     def call(prompt:, style: "photo", size: SIZE)

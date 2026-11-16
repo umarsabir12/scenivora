@@ -192,6 +192,15 @@ module Media
       output_path
     end
 
+    # Cuts `fraction` off every edge of an image and scales it back to its own size, as a JPEG.
+    def trim_border(input_path, output_path, fraction:)
+      keep = 1 - 2 * fraction
+      width, height = dimensions(input_path)
+      ffmpeg!("-i", input_path, "-frames:v", "1", "-vf", "crop=iw*#{keep}:ih*#{keep},scale=#{width}:#{height}",
+              "-q:v", "2", output_path)
+      output_path
+    end
+
     def thumbnail(video_path, output_path)
       ffmpeg!("-ss", "1", "-i", video_path, "-frames:v", "1", "-vf", "scale=1280:720", output_path)
       output_path

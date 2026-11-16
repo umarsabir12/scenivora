@@ -16,13 +16,19 @@ module Ai
       # Klein takes multiples of 16; 1344x768 is the nearest to 16:9 at about one megapixel.
       SIZES = { landscape: [ 1344, 768 ], portrait: [ 768, 1344 ], square: [ 1024, 1024 ] }.freeze
       OUT_OF_CREDITS = "insufficientCredits".freeze
+      # Klein copies painters' signatures and faint watermarks into the corners, and ignores "no
+      # signature" in the prompt, so this much is cut off every edge (the marks seen sat in the
+      # bottom 6%). Renders zoom in further than this anyway.
+      BORDER_TRIM = 0.07
 
       attr_reader :model
 
       # client: anything with post(tasks) returning [HTTP status, parsed body] (tests).
-      def initialize(model: nil, client: nil)
+      # ffmpeg: what trims the border (tests).
+      def initialize(model: nil, client: nil, ffmpeg: Media::Ffmpeg.new)
         @model = model.presence || ENV.fetch("RUNWARE_IMAGE_MODEL", DEFAULT_MODEL)
         @client = client
+        @ffmpeg = ffmpeg
       end
 
       # Returns [image bytes, content type, cost in USD].
@@ -38,10 +44,20 @@ module Ai
         item = Array(body["data"]).first || {}
         raise Ai::Error, "Provider returned no image" if item["imageBase64Data"].blank?
 
-        [ Base64.decode64(item["imageBase64Data"]), "image/jpeg", item["cost"].to_d.round(6) ]
+        [ trim_border(Base64.decode64(item["imageBase64Data"])), "image/jpeg", item["cost"].to_d.round(6) ]
       end
 
       private
+        def trim_border(image)
+          Dir.mktmpdir("runware") do |dir|
+            input = File.join(dir, "image.jpg")
+            File.binwrite(input, image)
+            File.binread(@ffmpeg.trim_border(input, File.join(dir, "trimmed.jpg"), fraction: BORDER_TRIM))
+          end
+        rescue Media::Ffmpeg::Error => e
+          raise Ai::Error, "Image generation failed: #{e.message}"
+        end
+
         def client
           @client ||= Http.new
         end

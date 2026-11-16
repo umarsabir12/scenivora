@@ -14,20 +14,39 @@ class Ai::ImageProviders::RunwareTest < ActiveSupport::TestCase
     end
   end
 
+  # Writes "trimmed:" plus the input's bytes, so a test can see the trim ran on the image.
+  class FakeFfmpeg
+    attr_reader :fraction
+
+    def initialize(error: nil)
+      @error = error
+    end
+
+    def trim_border(input_path, output_path, fraction:)
+      raise @error if @error
+
+      @fraction = fraction
+      File.binwrite(output_path, "trimmed:".b + File.binread(input_path))
+      output_path
+    end
+  end
+
   JPG = "\xFF\xD8\xFF fake bytes".b
 
   def image_body(cost: 0.0006)
     { "data" => [ { "taskType" => "imageInference", "imageBase64Data" => Base64.strict_encode64(JPG), "cost" => cost } ] }
   end
 
-  def generator_with(http)
-    Ai::ImageGenerator.new(provider: "runware", client: http)
+  def generator_with(http, ffmpeg: FakeFfmpeg.new)
+    Ai::ImageGenerator.new(provider: "runware", client: http, ffmpeg: ffmpeg)
   end
 
-  test "returns the decoded image and the cost Runware reports" do
-    result = generator_with(FakeHttp.new(image_body)).call(prompt: "An empty boxing gym at dawn")
+  test "returns the decoded image with its border trimmed, and the cost Runware reports" do
+    ffmpeg = FakeFfmpeg.new
+    result = generator_with(FakeHttp.new(image_body), ffmpeg: ffmpeg).call(prompt: "An empty boxing gym at dawn")
 
-    assert_equal JPG, result.image
+    assert_equal "trimmed:".b + JPG, result.image
+    assert_equal Ai::ImageProviders::Runware::BORDER_TRIM, ffmpeg.fraction
     assert_equal "image/jpeg", result.content_type
     assert_equal BigDecimal("0.0006"), result.cost_usd
     assert_equal "runware", result.provider
@@ -74,6 +93,13 @@ class Ai::ImageProviders::RunwareTest < ActiveSupport::TestCase
     assert_equal "Image generation failed: Prompt too long.", error.message
   end
 
+  test "a failed trim becomes Ai::Error" do
+    ffmpeg = FakeFfmpeg.new(error: Media::Ffmpeg::Error.new("ffmpeg failed: bad image"))
+
+    error = assert_raises(Ai::Error) { generator_with(FakeHttp.new(image_body), ffmpeg: ffmpeg).call(prompt: "x") }
+    assert_equal "Image generation failed: ffmpeg failed: bad image", error.message
+  end
+
   test "a reply with no image raises a clear error" do
     error = assert_raises(Ai::Error) { generator_with(FakeHttp.new({ "data" => [] })).call(prompt: "x") }
     assert_equal "Provider returned no image", error.message
@@ -82,7 +108,8 @@ class Ai::ImageProviders::RunwareTest < ActiveSupport::TestCase
   test "a model can be named, as Studio models do" do
     http = FakeHttp.new(image_body)
 
-    result = Ai::ImageGenerator.new(provider: "runware", model: "runware:400@2", client: http).call(prompt: "x")
+    result = Ai::ImageGenerator.new(provider: "runware", model: "runware:400@2", client: http, ffmpeg: FakeFfmpeg.new)
+                                  .call(prompt: "x")
 
     assert_equal "runware:400@2", http.tasks.sole[:model]
     assert_equal "runware:400@2", result.model
