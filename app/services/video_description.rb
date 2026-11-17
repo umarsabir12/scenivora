@@ -30,9 +30,15 @@ class VideoDescription
       sourced = selected_images.reject(&:stored_file?).uniq(&:image_url)
       return if sourced.empty?
 
-      lines = sourced.map { |image| "- #{[ image.credit, image.license, image.page_url ].compact_blank.join(", ")}" }
+      lines = sourced.map { |image| "- #{[ plain(image.credit), image.license, image.page_url ].compact_blank.join(", ")}" }
       heading = sourced.any?(&:video?) ? "Image and video credits" : "Image credits"
       "#{heading}:\n#{lines.join("\n")}"
+    end
+
+    # Commons credits come from HTML: "Underwood &amp; Underwood", and "Unknown author" written
+    # twice (a visible and a hidden copy). Saved credits still carry both.
+    def plain(credit)
+      CGI.unescapeHTML(credit.to_s).squish.sub(/\A(.+?)\1\z/, '\1')
     end
 
     def music_credit

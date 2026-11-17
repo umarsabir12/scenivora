@@ -17,6 +17,15 @@ class VideoDescriptionTest < ActiveSupport::TestCase
     assert_not_includes footer, "Some images are AI-generated."
   end
 
+  test "credits read as plain text, not Commons' HTML" do
+    image = @project.scenes.first.images.find(&:selected?)
+    image.update!(credit: "Underwood &amp; Underwood")
+    assert_includes VideoDescription.new(@project.reload).footer, "- Underwood & Underwood, "
+
+    image.update!(credit: "Unknown authorUnknown author")
+    assert_includes VideoDescription.new(@project.reload).footer, "- Unknown author, "
+  end
+
   test "mentions AI images only when an AI image is selected" do
     scene = @project.scenes.first
     ai = scene.images.build(provider: "ai", credit: "AI generated", license: "AI generated")

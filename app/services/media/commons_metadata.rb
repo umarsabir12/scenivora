@@ -26,7 +26,7 @@ module Media
     end
 
     def self.text(html)
-      ActionController::Base.helpers.strip_tags(html.to_s).squish
+      CGI.unescapeHTML(ActionController::Base.helpers.strip_tags(html.to_s)).squish
     end
   end
 end
