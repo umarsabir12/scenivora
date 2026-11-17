@@ -10,7 +10,9 @@ class GenerateSceneImageJob < ApplicationJob
 
     label = style == "photo" ? "AI generated" : "AI illustration"
     image = scene.images.build(provider: SceneImage::AI_PROVIDER, credit: label, license: label, prompt: prompt)
-    image.file.attach(io: StringIO.new(result.image), filename: "scene-#{scene.id}-ai.png", content_type: result.content_type)
+    extension = Rack::Mime::MIME_TYPES.invert.fetch(result.content_type, ".png")
+    image.file.attach(io: StringIO.new(result.image), filename: "scene-#{scene.id}-ai#{extension}",
+                      content_type: result.content_type)
     image.save!
     image.select!
 

@@ -68,6 +68,15 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
     assert_includes images.parameters[:prompt], "never in profile"
   end
 
+  test "an illustration with people in it gets the face rule too" do
+    images = FakeImages.new(response: response)
+
+    generator_with(images).call(prompt: "The rescued crew on the deck of a tug", style: "illustration")
+
+    assert_includes images.parameters[:prompt], "Do not show a recognizable face"
+    assert_includes images.parameters[:prompt], "oil-painting style"
+  end
+
   test "an empty response raises a clear error" do
     images = FakeImages.new(response: { "data" => [] })
 

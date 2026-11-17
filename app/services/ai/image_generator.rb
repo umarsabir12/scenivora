@@ -36,7 +36,8 @@ module Ai
                      "region described. No text, letters, calligraphy, logos, watermarks or painter's signature."
     }.freeze
 
-    # Added to a photo prompt that mentions people. Only then: FLUX reads any talk of people as an
+    # Added to a photo or illustration prompt that mentions people (the channels show no real faces,
+    # painted or not; no_face and no_figure carry their own). Only then: FLUX reads any talk of people as an
     # order to add some, and filled an "empty boxing gym" with boxers. The prompt writers already
     # describe people from behind; this repeats it as the rule.
     FACE_RULE = "People appear only from behind, in silhouette or far away, never in profile. Do not show a " \
@@ -44,7 +45,8 @@ module Ai
     PEOPLE_WORDS = /\b(people|persons?|man|men|woman|women|boys?|girls?|child(ren)?|kids?|crowds?|audience|
                        spectators?|fans?|soldiers?|troops|army|armies|warriors?|riders?|horsemen|figures?|
                        silhouettes?|boxers?|fighters?|players?|athletes?|workers?|family|families|couple|
-                       he|she|his|her|him|they|them|their|hands?|faces?)\b/ix
+                       he|she|his|her|him|they|them|their|hands?|faces?|crew|companions?|party)\b/ix
+    FACE_RULE_STYLES = %w[photo illustration].freeze
 
     # provider: a PROVIDERS name. model: that provider's model, or nil for its default.
     # options: passed to the provider, such as a fake client (tests).
@@ -55,7 +57,7 @@ module Ai
 
     def call(prompt:, style: "photo", size: SIZE)
       rules = STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown image style: #{style}" }
-      rules = "#{FACE_RULE} #{rules}" if style == "photo" && prompt.match?(PEOPLE_WORDS)
+      rules = "#{FACE_RULE} #{rules}" if FACE_RULE_STYLES.include?(style) && prompt.match?(PEOPLE_WORDS)
       shape = SIZES.fetch(size) { raise ArgumentError, "Unknown image size: #{size}" }
 
       image, content_type, cost_usd = @provider.generate(prompt: "#{prompt.strip}\n\n#{rules}", shape: shape)
