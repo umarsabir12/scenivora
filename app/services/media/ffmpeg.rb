@@ -35,6 +35,9 @@ module Media
     # Footage cuts forward between shots by at least MIN_JUMP_MS (shorter reads as a glitch) and at most MAX_JUMP_MS.
     MIN_JUMP_MS = 2_000
     MAX_JUMP_MS = 8_000
+    # Jumps stop this far before the footage ends: old films end on black (the 1896 Dover film
+    # flashed black for a third of a second when the last shot reached its final frame).
+    FOOTAGE_END_MARGIN_MS = 1_500
     # Streaming from Wikimedia occasionally drops ("Connection reset by peer"); try again this often.
     REMOTE_ATTEMPTS = 3
     REMOTE_TIMEOUT_SECONDS = 30
@@ -257,7 +260,7 @@ module Media
       # How far footage skips between shots: the time left after the scene, spread over the cuts and
       # capped, or 0 (play straight through) when that would be too short to read as a cut.
       def footage_jump_ms(source, start_ms, frames, fps, shots)
-        spare_ms = duration_ms(source) - start_ms - frames * 1000 / fps
+        spare_ms = duration_ms(source) - FOOTAGE_END_MARGIN_MS - start_ms - frames * 1000 / fps
         jump_ms = [ spare_ms / (shots - 1), MAX_JUMP_MS ].min
         jump_ms >= MIN_JUMP_MS ? jump_ms : 0
       end

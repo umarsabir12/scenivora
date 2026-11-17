@@ -17,6 +17,17 @@ class Media::FfmpegTest < ActiveSupport::TestCase
     ENV["FFMPEG_BIN"], ENV["FFPROBE_BIN"] = original_bins
   end
 
+  test "footage cuts never reach the clip's last moments, where old films go black" do
+    ffmpeg = Media::Ffmpeg.new
+    ffmpeg.define_singleton_method(:duration_ms) { |_source| 17_464 }
+
+    # Project 25's scene 10: a 7.1 s scene from 4.4 s into the 17.5 s Dover film, in two shots.
+    jump_ms = ffmpeg.send(:footage_jump_ms, "dover.webm", 4_366, 213, 30, 2)
+
+    assert_operator jump_ms, :>=, Media::Ffmpeg::MIN_JUMP_MS
+    assert_operator 4_366 + 7_100 + jump_ms, :<=, 17_464 - Media::Ffmpeg::FOOTAGE_END_MARGIN_MS
+  end
+
   test "a long scene is cut into shots of 3 to 5 seconds that add up to its frames" do
     assert_equal [ 138, 138 ], Media::Ffmpeg.shot_frames(276, 30), "9.2 s: two shots"
     assert_equal [ 108, 108, 108 ], Media::Ffmpeg.shot_frames(324, 30), "10.8 s: three, not two of 5.4 s"
