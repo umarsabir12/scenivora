@@ -45,9 +45,14 @@ class Scene < ApplicationRecord
   end
 
   # The prompt an AI image starts from: one written into the plan (older storyboard reviews wrote
-  # them), else the plan's description of what the viewer should see.
+  # them), else the plan's description of what the viewer should see plus the narration, which
+  # carries the year and place. Without them FLUX drew "the Endurance departing South Georgia" in
+  # 1914 as a modern cargo ship.
   def suggested_ai_prompt
-    plan["ai_prompt"].presence || plan["visual_intent"].presence || text
+    return plan["ai_prompt"] if plan["ai_prompt"].present?
+    return text if plan["visual_intent"].blank?
+
+    "#{plan["visual_intent"].strip} Period and place, from the narration: #{text}"
   end
 
   # Charges the user and queues an AI image. Returns false when one is already being generated.
