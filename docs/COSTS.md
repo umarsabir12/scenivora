@@ -90,9 +90,10 @@ length, or several hundred scripts with no voice-over.
   10–20 suggested scenes, about $0.13–0.25.
 
 - **Runware, FLUX.2 klein 4B (`runware:400@4`): measured $0.0006 per image** at 1344x768 and
-  768x1344 (4 images, 2–4 seconds each, 2026-11-16; cost from Runware's `includeCost`). About 20×
-  cheaper than OpenAI. Used when `IMAGE_PROVIDER=runware`. Runware is prepaid with a $20 minimum
-  top-up; bought credit doesn't expire.
+  768x1344 for short test prompts (4 images, 2–4 seconds each, 2026-11-16), and **$0.0011 per image**
+  for real scene prompts, which are longer (16 images in project 25, 2026-11-18). Cost from Runware's
+  `includeCost`. About 12× cheaper than OpenAI. Used when `IMAGE_PROVIDER=runware` (the setting since
+  2026-11-17). Runware is prepaid with a $20 minimum top-up; bought credit doesn't expire.
 
 - Model: `gpt-image-1-mini` (cheapest image model on OpenAI's pricing page, checked 2026-10-26):
   $2.00 per 1M text input tokens, $8.00 per 1M image output tokens. The page gives no per-image price.
@@ -157,6 +158,9 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-10-24 | Voice name check (rejected calls, one 1-character call) | $0.00002 | Confirmed tts-1's accepted voice names |
 | 2026-11-11 | Text to speech tool, live check (1 `tts-1` call, 161 characters) | $0.0024 | Confirmed the credit charge, recorded cost and MP3 output |
 | 2026-11-16 | Runware klein 4B test (4 images)  | $0.0024      | Confirmed request shape, sizes and the reported cost |
+| 2026-11-16 | Runware klein prompt-rule tests (4 images) | $0.0024 | Found the face rule made FLUX add people; fixed |
+| 2026-11-17 | Voice comparison (Inworld TTS-2 on Runware, tts-1), 424 chars each | $0.0212 | $0.0148 + $0.0064; kept tts-1 for cost |
+| 2026-11-18 | Full video, project 25 (Shackleton, 5:22) | $0.3072 | Script $0.085, voice $0.073, research $0.050, picture check $0.049, scout $0.028, 16 AI images on Runware $0.018 (8 redone), scene plan $0.003, metadata $0.0003 |
 |            |                                   |              |                                |
 
 ## Revision history
