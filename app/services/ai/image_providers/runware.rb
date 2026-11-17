@@ -20,25 +20,30 @@ module Ai
       # signature" in the prompt, so this much is cut off every edge (the marks seen sat in the
       # bottom 6%). Renders zoom in further than this anyway.
       BORDER_TRIM = 0.07
+      # Tries when Runware is busy, waiting about 5, then 10, then 15 seconds between them (plus up to
+      # 5 at random, so images started together don't all come back at once).
+      MAX_ATTEMPTS = 4
+      RETRY_SECONDS = 5
+      BUSY_MESSAGE = /temporarily unavailable|high demand|try again|retry/i
 
       attr_reader :model
 
       # client: anything with post(tasks) returning [HTTP status, parsed body] (tests).
-      # ffmpeg: what trims the border (tests).
-      def initialize(model: nil, client: nil, ffmpeg: Media::Ffmpeg.new)
+      # ffmpeg: what trims the border (tests). wait: how to wait between tries (tests).
+      def initialize(model: nil, client: nil, ffmpeg: Media::Ffmpeg.new, wait: ->(seconds) { sleep(seconds) })
         @model = model.presence || ENV.fetch("RUNWARE_IMAGE_MODEL", DEFAULT_MODEL)
         @client = client
         @ffmpeg = ffmpeg
+        @wait = wait
       end
 
       # Returns [image bytes, content type, cost in USD].
       def generate(prompt:, shape:)
         width, height = SIZES.fetch(shape)
-        _status, body = client.post([ {
-          taskType: "imageInference", taskUUID: SecureRandom.uuid, model: model, positivePrompt: prompt,
-          width: width, height: height, outputType: "base64Data", outputFormat: "JPG", includeCost: true,
-          numberResults: 1
-        } ])
+        body = post_until_free(
+          taskType: "imageInference", model: model, positivePrompt: prompt, width: width, height: height,
+          outputType: "base64Data", outputFormat: "JPG", includeCost: true, numberResults: 1
+        )
         raise_error(body["errors"]) if body["errors"].present?
 
         item = Array(body["data"]).first || {}
@@ -48,6 +53,25 @@ module Ai
       end
 
       private
+        # Runware turns requests away when it's busy ("temporarily unavailable due to high demand"):
+        # a video's AI images, started together, all failed in the same second. Each try gets a new
+        # taskUUID, since Runware wants them unique. Returns the last reply's body.
+        def post_until_free(task)
+          attempts = 0
+          loop do
+            attempts += 1
+            status, body = client.post([ task.merge(taskUUID: SecureRandom.uuid) ])
+            return body unless busy?(status, body) && attempts < MAX_ATTEMPTS
+
+            @wait.call(RETRY_SECONDS * attempts + rand(RETRY_SECONDS))
+          end
+        end
+
+        def busy?(status, body)
+          status == 429 || status >= 500 ||
+            Array(body["errors"]).any? { |error| error["message"].to_s.match?(BUSY_MESSAGE) }
+        end
+
         def trim_border(image)
           Dir.mktmpdir("runware") do |dir|
             input = File.join(dir, "image.jpg")

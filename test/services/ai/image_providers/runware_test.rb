@@ -14,6 +14,24 @@ class Ai::ImageProviders::RunwareTest < ActiveSupport::TestCase
     end
   end
 
+  # Answers each post with the next [status, body] reply, repeating the last one.
+  class SequenceHttp
+    attr_reader :posts
+
+    def initialize(*replies)
+      @replies = replies
+      @posts = []
+    end
+
+    def post(tasks)
+      @posts << tasks
+      @replies.size > 1 ? @replies.shift : @replies.first
+    end
+  end
+
+  BUSY = [ 503, { "errors" => [ { "code" => "serviceUnavailable",
+                                  "message" => "The service is temporarily unavailable due to high demand." } ] } ].freeze
+
   # Writes "trimmed:" plus the input's bytes, so a test can see the trim ran on the image.
   class FakeFfmpeg
     attr_reader :fraction
@@ -91,6 +109,42 @@ class Ai::ImageProviders::RunwareTest < ActiveSupport::TestCase
     error = assert_raises(Ai::Error) { generator_with(http).call(prompt: "x") }
     assert_not_kind_of Ai::OutOfCredits, error
     assert_equal "Image generation failed: Prompt too long.", error.message
+  end
+
+  test "a busy Runware is tried again after a wait, with a new task id" do
+    http = SequenceHttp.new(BUSY, BUSY, [ 200, image_body ])
+    waits = []
+
+    result = Ai::ImageGenerator.new(provider: "runware", client: http, ffmpeg: FakeFfmpeg.new, wait: ->(s) { waits << s })
+                               .call(prompt: "A lighthouse")
+
+    assert_equal "trimmed:".b + JPG, result.image
+    assert_equal 3, http.posts.size
+    assert_equal 3, http.posts.map { |tasks| tasks.sole[:taskUUID] }.uniq.size
+    assert_equal 2, waits.size
+    assert waits.first.between?(5, 10)
+    assert waits.second.between?(10, 15)
+  end
+
+  test "a Runware that stays busy fails after four tries" do
+    http = SequenceHttp.new(BUSY)
+
+    error = assert_raises(Ai::Error) do
+      Ai::ImageGenerator.new(provider: "runware", client: http, ffmpeg: FakeFfmpeg.new, wait: ->(_) { })
+                        .call(prompt: "A lighthouse")
+    end
+    assert_equal 4, http.posts.size
+    assert_includes error.message, "high demand"
+  end
+
+  test "an empty account is not tried again" do
+    http = SequenceHttp.new([ 400, { "errors" => [ { "code" => "insufficientCredits", "message" => "Insufficient credits." } ] } ])
+
+    assert_raises(Ai::OutOfCredits) do
+      Ai::ImageGenerator.new(provider: "runware", client: http, ffmpeg: FakeFfmpeg.new, wait: ->(_) { flunk "waited" })
+                        .call(prompt: "x")
+    end
+    assert_equal 1, http.posts.size
   end
 
   test "a failed trim becomes Ai::Error" do
