@@ -40,8 +40,9 @@ module Ai
     # painted or not; no_face and no_figure carry their own). Only then: FLUX reads any talk of people as an
     # order to add some, and filled an "empty boxing gym" with boxers. The prompt writers already
     # describe people from behind; this repeats it as the rule.
-    FACE_RULE = "People appear only from behind, in silhouette or far away, never in profile. Do not show a " \
-                "recognizable face of any person.".freeze
+    # Said as what to show first: FLUX follows "faces away from the camera" better than "no faces".
+    FACE_RULE = "Everyone in the picture faces away from the camera: we see their backs, or small figures far " \
+                "away, never in profile. Do not show a recognizable face of any person.".freeze
     PEOPLE_WORDS = /\b(people|persons?|man|men|woman|women|boys?|girls?|child(ren)?|kids?|crowds?|audience|
                        spectators?|fans?|soldiers?|troops|army|armies|warriors?|riders?|horsemen|figures?|
                        silhouettes?|boxers?|fighters?|players?|athletes?|workers?|family|families|couple|
