@@ -1,20 +1,45 @@
+<%# A dashboard card: the cover picture, the title, a four-step progress bar (Storyboard, Voice, Render,
+    Publish) and the next thing to do, which the card links straight to. %>
+<% progress = project_progress(project) %>
 <li>
-  <%= link_to project_scenes_path(project),
-        class: "group block h-full overflow-hidden rounded-2xl border border-white/5 bg-[#161920] transition hover:-translate-y-0.5 hover:border-white/15" do %>
+  <%= link_to progress.path,
+        class: "group flex h-full flex-col overflow-hidden rounded-2xl border border-white/[.07] bg-[#11131a] transition duration-200 hover:-translate-y-1 hover:border-[#f4b545]/40 hover:shadow-[0_18px_40px_-20px_rgba(244,181,69,.45)]" do %>
     <div class="relative aspect-video overflow-hidden bg-gradient-to-br <%= thumbnail_gradient(project) %>">
       <% if (cover = project_cover_src(project)) %>
         <img src="<%= cover %>" alt="" loading="lazy" referrerpolicy="no-referrer"
-             class="absolute inset-0 size-full object-cover transition duration-300 group-hover:scale-[1.03]">
+             class="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105">
       <% end %>
-      <span class="absolute left-3 top-3 rounded-md bg-black/50 px-2 py-0.5 text-xs font-medium text-white">~<%= project.target_length_minutes %> min</span>
+      <span class="absolute inset-0 bg-gradient-to-t from-[#11131a] via-transparent to-black/30" aria-hidden="true"></span>
+      <span class="studio-mono absolute left-3 top-3 rounded-md bg-black/60 px-2 py-0.5 text-[11px] text-white backdrop-blur">~<%= project.target_length_minutes %> min</span>
+      <span class="absolute right-3 top-3 rounded-full bg-black/75 shadow-lg backdrop-blur"><%= status_badge(project) %></span>
+      <% if project.producing? %>
+        <span class="studio-mono absolute bottom-3 left-3 flex items-center gap-2 rounded-md bg-black/60 px-2 py-1 text-[11px] text-amber-200 backdrop-blur">
+          <span class="studio-rec size-1.5 rounded-full bg-amber-400"></span> Working
+        </span>
+      <% end %>
     </div>
 
-    <div class="space-y-3 p-4">
-      <h2 class="line-clamp-2 font-semibold group-hover:text-[#f0b95a]"><%= project.title %></h2>
+    <div class="flex flex-1 flex-col gap-4 p-4">
+      <h2 class="line-clamp-2 font-semibold leading-snug text-zinc-100 group-hover:text-white"><%= project.title %></h2>
 
-      <div class="flex items-center justify-between gap-3">
-        <%= status_badge(project) %>
-        <span class="text-xs text-zinc-500"><%= l(project.created_at.to_date, format: :short) %></span>
+      <div class="mt-auto space-y-3">
+        <div>
+          <div class="flex gap-1" aria-hidden="true">
+            <% progress.steps.each do |_name, state| %>
+              <%# Class names written out in full (not as hash values) so Tailwind's scanner finds them. %>
+              <span class="h-1 flex-1 rounded-full <%= state == :done ? "bg-[#f4b545]" : state == :current ? "bg-amber-400/40" : "bg-white/10" %>"></span>
+            <% end %>
+          </div>
+          <p class="sr-only">Steps: <%= progress.steps.map { |name, state| "#{name} #{state}" }.join(", ") %></p>
+          <div class="studio-mono mt-1.5 flex justify-between text-[9px] uppercase tracking-wider text-zinc-600">
+            <% progress.steps.each do |name, state| %><span class="<%= "text-zinc-300" unless state == :waiting %>"><%= name %></span><% end %>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 border-t border-white/5 pt-3 text-xs">
+          <span class="font-medium text-[#f0b95a] group-hover:text-amber-300"><%= progress.action %> <span aria-hidden="true">→</span></span>
+          <span class="studio-mono text-[11px] text-zinc-500"><%= l(project.created_at.to_date, format: :short) %></span>
+        </div>
       </div>
     </div>
   <% end %>

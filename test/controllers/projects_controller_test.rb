@@ -37,6 +37,22 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "img[src=?]", "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/First.jpg/500px-First.jpg"
   end
 
+  test "a project card links to its next step and the filters show counts" do
+    rendered = @user.projects.create!(prompt: "The Panama Canal opens", tone: "documentary", target_length_minutes: 5,
+                                      status: "rendered", settings: { "storyboard" => true })
+    sign_in @user
+
+    get projects_url
+
+    assert_select "a[href=?]", project_scenes_path(@project), text: /Review the storyboard/
+    assert_select "a[href=?]", project_publish_path(rendered), text: /Write the YouTube details/
+    assert_select "nav[aria-label='Filter projects'] a", text: /All\s+2/
+    assert_select "nav[aria-label='Filter projects'] a", text: /Rendered\s+1/
+    assert_select "input[type=radio][name='project[tone]'][value=documentary][checked]"
+    assert_select "input[type=radio][name='project[target_length_minutes]'][value='6'][checked]"
+    assert_select "input[type=radio][name='project[ai_look]'][value=photo][checked]"
+  end
+
   test "new renders the project form" do
     sign_in @user
 

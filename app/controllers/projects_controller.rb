@@ -8,6 +8,8 @@ class ProjectsController < ApplicationController
     @projects = filtered(current_user.projects.order(created_at: :desc))
                   .with_attached_thumbnail.includes(scenes: { images: { file_attachment: :blob } })
     @new_project = current_user.projects.build(tone: "documentary", target_length_minutes: 6)
+    @counts = { nil => current_user.projects.count, "in_progress" => current_user.projects.where.not(status: "rendered").count,
+                "rendered" => current_user.projects.rendered.count }
   end
 
   # A project opens on its storyboard.

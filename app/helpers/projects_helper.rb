@@ -67,6 +67,27 @@ module ProjectsHelper
     end
   end
 
+  # A dashboard card's progress, from the project's status alone (no queries): each wizard step as
+  # :done, :current or :waiting, and the next thing to do with where it is.
+  ProjectProgress = Data.define(:steps, :action, :path)
+  NEXT_ACTIONS = { "Storyboard" => "Review the storyboard", "Voice" => "Choose a voice", "Render" => "Render the video",
+                   "Publish" => "Write the YouTube details" }.freeze
+
+  def project_progress(project)
+    done = { "Storyboard" => project.storyboard_approved?, "Voice" => project.music_available?,
+             "Render" => project.rendered?, "Publish" => project.rendered? && project.yt_title.present? }
+    current = WIZARD_STEPS.find { |step| !done[step] }
+    steps = WIZARD_STEPS.map { |step| [ step, done[step] ? :done : (step == current ? :current : :waiting) ] }
+
+    if project.producing?
+      ProjectProgress.new(steps: steps, action: "Making the storyboard", path: project_scenes_path(project))
+    elsif current
+      ProjectProgress.new(steps: steps, action: NEXT_ACTIONS[current], path: wizard_step_path(project, current) || project_scenes_path(project))
+    else
+      ProjectProgress.new(steps: steps, action: "Ready to upload", path: project_publish_path(project))
+    end
+  end
+
   def reading_time_label(words)
     minutes = words / Project::WORDS_PER_MINUTE.to_f
     format("≈ %d:%02d", minutes.floor, ((minutes % 1) * 60).round)
