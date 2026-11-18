@@ -131,8 +131,8 @@ the page shows "Generating..." or "Starting..." until it starts.
 2. **Dashboard.** Type a brief in "What's your next video about?", optionally add instructions
    ("Focus on the escape"), pick a tone, length and the look of the AI images, choose the extras,
    and click **Create video**. Extras (settings on the project, each paid in credits when made):
-   - **AI images:** none, up to 5, 10 or 15 for scenes with no real picture (`ai_image_limit`;
-     none keeps the video to archive pictures and filler).
+   - AI images aren't an option: every scene with no fitting real picture gets one while the
+     user's credits last (no cap; about $0.001 each on Runware).
    - **AI video hook:** off, or a Video studio engine (`ai_hook`) for a moving opening shot that
      replaces scene 1's picture, in a painted look by default (`ai_hook_look`). `GenerateHookJob`
      turns the scene's plan into a shot with AI Enhance and makes a clip long enough for the scene
@@ -143,8 +143,9 @@ the page shows "Generating..." or "Starting..." until it starts.
    - **AI thumbnail:** one 16:9 image (1280 × 720, no text) in the video's look, painted when the
      video is about a real person (`GenerateThumbnailJob`, `ai_thumbnail_image`), downloadable on
      Publish.
-   The panel beside the form shows a live estimate: free steps, then the most the extras can cost,
-   against the balance. The project opens on its storyboard straight away, which shows the
+   The panel beside the form shows a live estimate: free steps, then the most the run can cost (an
+   AI image for every scene of the chosen length, about 6 a minute, if no real picture fits any;
+   the hook; the thumbnail), against the balance. The project opens on its storyboard straight away, which shows the
    progress (about 5 to 10 minutes; measured 8.5 minutes for a 3-minute video with 21 scenes):
    researching and writing the script, finding and checking a picture for each scene, and
    starting AI images where no real picture fits. Each card on the dashboard shows the four

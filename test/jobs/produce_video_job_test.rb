@@ -79,8 +79,8 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     assert_equal 0, @user.reload.credits_balance
   end
 
-  test "no more than MAX_AI_IMAGES are started at once, hook scenes first" do
-    count = ProduceVideoJob::MAX_AI_IMAGES + 2
+  test "every scene without a fitting picture gets an AI image, with no cap" do
+    count = 20
     @user.grant_credits!(count * CreditPricing.ai_image, reason: "test")
     long_script = (1..count).map { |n| "Shot #{n} shows HMS Calypso at sea." }.join("\n\n")
     writer = FakeWriter.new
@@ -89,8 +89,17 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     produce(writer: writer, needs_ai: (1..count).to_a)
 
     generating = @project.reload.scenes.select(&:ai_generating?).map(&:position)
-    assert_equal (1..ProduceVideoJob::MAX_AI_IMAGES).to_a, generating
-    assert_equal "2 scenes still need an AI image (over this video's AI image limit).", @project.settings.dig("production", "note")
+    assert_equal (1..count).to_a, generating
+    assert_nil @project.settings.dig("production", "note")
+  end
+
+  test "when credits run out, the rest wait and the storyboard says why" do
+    @user.update!(credits_balance: CreditPricing.ai_image)
+
+    produce
+
+    assert_equal [ 2 ], @project.reload.scenes.select(&:ai_generating?).map(&:position)
+    assert_equal "1 scene still needs an AI image (not enough credits).", @project.settings.dig("production", "note")
   end
 
   test "tells the user when the brief's story couldn't be verified" do
@@ -127,16 +136,6 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     end
     assert @project.draft?
     assert @project.producing?
-  end
-
-  test "the AI image limit picked on the form caps the images, and 0 keeps the video to archive pictures" do
-    @project.update!(ai_image_limit: 0)
-
-    produce
-
-    assert_empty @project.reload.scenes.select(&:ai_generating?)
-    assert_equal "2 scenes still need an AI image (over this video's AI image limit).", @project.settings.dig("production", "note")
-    assert_equal 100, @user.reload.credits_balance
   end
 
   test "an AI video hook and thumbnail are charged and queued; scene 1 gets no AI image when the hook replaces it" do

@@ -9,7 +9,8 @@
 <% hook_engine = @new_project.ai_hook %>
 <% hook_credits = hook_engine ? Project.hook_format(hook_engine).last : 0 %>
 <% thumbnail_credits = @new_project.ai_thumbnail? ? image_credits : 0 %>
-<% estimate = @new_project.ai_image_limit * image_credits + hook_credits + thumbnail_credits %>
+<% most_images = Project.most_ai_images(@new_project.target_length_minutes) %>
+<% estimate = most_images * image_credits + hook_credits + thumbnail_credits %>
 <% chip = "flex cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-zinc-300 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10 has-[:checked]:text-white" %>
 
 <div class="studio mx-auto max-w-6xl space-y-10">
@@ -26,6 +27,7 @@
   <%= form_with model: @new_project, url: projects_path, class: "grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]",
         data: { controller: "brief-estimate", action: "change->brief-estimate#update",
                 brief_estimate_image_value: image_credits, brief_estimate_balance_value: current_user.credits_balance,
+                brief_estimate_scenes_per_minute_value: Project::SCENES_PER_MINUTE,
                 brief_estimate_hooks_value: hook_engines.to_h { |engine, *, credits| [ engine.key, credits ] }.to_json } do |form| %>
     <%# The brief console %>
     <div class="studio-grid space-y-7 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7">
@@ -101,18 +103,6 @@
         <%= step.call("05", "Extras") %>
 
         <fieldset>
-          <legend class="mb-1.5 text-sm text-zinc-200">AI images <span class="text-xs text-zinc-500">· at most, for scenes with no real picture · <%= image_credits %> credits each</span></legend>
-          <div class="grid max-w-md grid-cols-4 gap-2">
-            <% Project::AI_IMAGE_LIMITS.each do |limit| %>
-              <label class="<%= chip %> studio-mono text-xs">
-                <%= form.radio_button :ai_image_limit, limit, checked: @new_project.ai_image_limit == limit, class: "sr-only" %><%= limit.zero? ? "None" : "Up to #{limit}" %>
-              </label>
-            <% end %>
-          </div>
-          <p class="mt-1.5 text-xs text-zinc-500">None keeps the video to real archive pictures and filler footage.</p>
-        </fieldset>
-
-        <fieldset>
           <legend class="mb-1.5 text-sm text-zinc-200">AI video hook <span class="text-xs text-zinc-500">· a moving opening shot for scene 1, up to <%= Project::HOOK_MAX_SECONDS %> s</span></legend>
           <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
             <label class="<%= chip %> flex-col gap-0.5 py-2.5">
@@ -177,8 +167,8 @@
             <div class="flex justify-between gap-3"><dt class="text-zinc-400">Research, script, storyboard</dt><dd class="text-emerald-300">Free</dd></div>
             <div class="flex justify-between gap-3"><dt class="text-zinc-400">Archive pictures</dt><dd class="text-emerald-300">Free</dd></div>
             <div class="flex justify-between gap-3">
-              <dt class="text-zinc-400" data-brief-estimate-target="imagesLabel">AI images, up to <%= @new_project.ai_image_limit %></dt>
-              <dd class="text-zinc-200" data-brief-estimate-target="images"><%= @new_project.ai_image_limit * image_credits %></dd>
+              <dt class="text-zinc-400" data-brief-estimate-target="imagesLabel">AI images, only for gaps (≤ <%= most_images %>)</dt>
+              <dd class="text-zinc-200" data-brief-estimate-target="images"><%= most_images * image_credits %></dd>
             </div>
             <div class="flex justify-between gap-3"><dt class="text-zinc-400">AI video hook</dt><dd class="text-zinc-200" data-brief-estimate-target="hook"><%= hook_credits.positive? ? hook_credits : "—" %></dd></div>
             <div class="flex justify-between gap-3"><dt class="text-zinc-400">AI thumbnail</dt><dd class="text-zinc-200" data-brief-estimate-target="thumbnail"><%= thumbnail_credits.positive? ? thumbnail_credits : "—" %></dd></div>
@@ -193,7 +183,7 @@
             </p>
           </div>
           <p class="mt-2 text-[11px] leading-relaxed text-zinc-500" data-brief-estimate-target="note">
-            Charged only for what's made: most videos need fewer AI images than the limit. Failed items are refunded.
+            Charged only for what's made: AI images only for scenes with no fitting real picture, usually far fewer than all. Failed items are refunded.
           </p>
         </div>
 

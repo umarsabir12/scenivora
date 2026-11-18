@@ -1,11 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 
-// The new-video form's estimate: the most the run can charge for the extras picked (AI images up to
-// the limit, the AI video hook on its engine, the AI thumbnail), against the user's balance. It also
+// The new-video form's estimate: the most the run can charge (an AI image for every scene of the
+// chosen length, if no real picture fits any; the AI video hook on its engine; the AI thumbnail),
+// against the user's balance. It also
 // warns when the hook's look is realistic enough to need YouTube's synthetic-content label.
 export default class extends Controller {
   static targets = ["images", "imagesLabel", "hook", "thumbnail", "total", "balance", "note", "hookLook", "hookWarning"]
-  static values = { image: Number, balance: Number, hooks: Object }
+  static values = { image: Number, balance: Number, hooks: Object, scenesPerMinute: Number }
 
   static PHOTO_LOOKS = ["photo", "cinematic", "vintage"]
 
@@ -14,7 +15,7 @@ export default class extends Controller {
   }
 
   update() {
-    const limit = Number(this.checked("ai_image_limit") || 0)
+    const limit = Number(this.checked("target_length_minutes") || 0) * this.scenesPerMinuteValue
     const hookKey = this.checked("ai_hook") || ""
     const thumbnail = this.element.querySelector("input[type=checkbox][name='project[ai_thumbnail]']")?.checked
 
@@ -23,7 +24,7 @@ export default class extends Controller {
     const cover = thumbnail ? this.imageValue : 0
     const total = images + hook + cover
 
-    this.imagesLabelTarget.textContent = limit ? `AI images, up to ${limit}` : "AI images (none)"
+    this.imagesLabelTarget.textContent = `AI images, only for gaps (≤ ${limit})`
     this.imagesTarget.textContent = images || "—"
     this.hookTarget.textContent = hook || "—"
     this.thumbnailTarget.textContent = cover || "—"
@@ -35,7 +36,7 @@ export default class extends Controller {
     this.balanceTarget.classList.toggle("text-zinc-500", !short)
     this.noteTarget.textContent = short
       ? "More than your balance: extras are skipped when credits run out, and the storyboard says which."
-      : "Charged only for what's made: most videos need fewer AI images than the limit. Failed items are refunded."
+      : "Charged only for what's made: AI images only for scenes with no fitting real picture, usually far fewer than all. Failed items are refunded."
 
     this.hookLookTarget.disabled = !hookKey
     this.hookWarningTarget.hidden = !hookKey || !this.constructor.PHOTO_LOOKS.includes(this.hookLookTarget.value)

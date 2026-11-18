@@ -72,22 +72,19 @@ class Project < ApplicationRecord
     self.settings = settings.merge("ai_look" => look.presence_in(Ai::ImageGenerator::LOOKS.keys) || "photo")
   end
 
-  # Extras picked on the new-video form, each paid in credits when it's made:
-  #   ai_image_limit: how many scenes may get an AI image where no real picture fits (0 = archive only)
+  # Extras picked on the new-video form, each paid in credits when it's made (AI images aren't an
+  # option: every scene with no fitting real picture gets one while credits last):
   #   ai_hook:        a Video studio engine key for a short AI clip as scene 1, or nil for none
   #   ai_hook_look:   that clip's look; a painted one by default, so it doesn't pass as real footage
   #   ai_thumbnail:   whether to make an AI thumbnail with the storyboard
-  AI_IMAGE_LIMITS = [ 0, 5, 10, 15 ].freeze
   HOOK_LOOK = "illustration".freeze
   HOOK_MAX_SECONDS = 10
+  # Scenes run about 10 seconds, so a video has about 6 a minute. The estimate's most AI images:
+  # one for every scene, if no real picture fits any of them.
+  SCENES_PER_MINUTE = 6
 
-  def ai_image_limit
-    limit = settings["ai_image_limit"]
-    limit.nil? ? AI_IMAGE_LIMITS.max : Integer(limit, exception: false).presence_in(AI_IMAGE_LIMITS) || AI_IMAGE_LIMITS.max
-  end
-
-  def ai_image_limit=(limit)
-    self.settings = settings.merge("ai_image_limit" => Integer(limit.to_s, exception: false).presence_in(AI_IMAGE_LIMITS) || AI_IMAGE_LIMITS.max)
+  def self.most_ai_images(minutes)
+    minutes.to_i * SCENES_PER_MINUTE
   end
 
   # The Video studio engine for the hook, or nil when the video has none.
