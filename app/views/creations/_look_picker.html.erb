@@ -1,19 +1,25 @@
-<%# The style choice shared by Create image and Create video: the looks in Ai::ImageGenerator::LOOKS,
-    each with a sample of the same scene in that look (app/assets/images/looks/<look>.jpg) when one exists. %>
+<%# The style choice shared by Create image and Create video: the looks in Ai::ImageGenerator::LOOKS as
+    picture cards, each showing a sample of the same scene in that look (app/assets/images/looks/<look>.jpg)
+    with its name over it. The radio button is hidden; the card itself is the choice, ringed when picked. %>
 <% hints = { "photo" => "Natural, realistic", "cinematic" => "Graded, dramatic light", "vintage" => "Black-and-white or sepia, grain",
              "illustration" => "Visible brush strokes", "watercolor" => "Ink lines, soft washes" } %>
 <fieldset>
   <legend class="<%= local_assigns.fetch(:legend, true) ? "text-xs font-medium uppercase tracking-wide text-zinc-500" : "sr-only" %>">Style</legend>
-  <div class="mt-1 grid gap-2 <%= local_assigns.fetch(:columns, "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5") %>">
+  <div class="mt-1 grid gap-3 <%= local_assigns.fetch(:columns, "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5") %>">
     <% Creation::IMAGE_STYLES.each do |value, label| %>
-      <label class="group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 text-sm has-[:checked]:border-amber-400/60 has-[:checked]:bg-amber-400/5">
+      <label class="group relative block aspect-[4/3] cursor-pointer overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-[#2a2140] via-[#15131c] to-[#3a2a12] transition duration-200 hover:-translate-y-0.5 hover:border-white/30 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/60 has-[:checked]:border-[#f4b545] has-[:checked]:shadow-[0_0_0_1px_#f4b545,0_12px_32px_-12px_rgba(244,181,69,.7)]">
+        <%= options.radio_button :style, value, checked: @creation.style == value, class: "peer sr-only" %>
         <% if Rails.root.join("app/assets/images/looks/#{value}.jpg").exist? %>
           <%= image_tag "looks/#{value}.jpg", alt: "", loading: "lazy",
-                class: "aspect-video w-full object-cover opacity-80 transition group-hover:opacity-100 group-has-[:checked]:opacity-100" %>
+                class: "absolute inset-0 size-full object-cover opacity-75 saturate-[.85] transition duration-300 group-hover:scale-105 group-hover:opacity-90 peer-checked:opacity-100 peer-checked:saturate-100" %>
         <% end %>
-        <span class="flex items-start gap-2 px-3 py-2">
-          <%= options.radio_button :style, value, checked: @creation.style == value, class: "mt-0.5 size-4 shrink-0 accent-amber-400" %>
-          <span><span class="block"><%= label %></span><span class="block text-xs text-zinc-500"><%= hints[value] %></span></span>
+        <span class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" aria-hidden="true"></span>
+        <span class="absolute right-2 top-2 hidden size-6 items-center justify-center rounded-full bg-[#f4b545] text-zinc-950 shadow-lg peer-checked:flex" aria-hidden="true">
+          <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3.5 8.5l3 3 6-7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="absolute inset-x-0 bottom-0 p-3">
+          <span class="block text-sm font-semibold leading-tight text-white"><%= label %></span>
+          <span class="mt-0.5 block text-[11px] leading-snug text-zinc-300/80"><%= hints[value] %></span>
         </span>
       </label>
     <% end %>
