@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Create video's engine cards and monitor: as the form changes, each engine card shows what it would
+// Video studio's engine cards and monitor: as the form changes, each engine card shows what it would
 // cost for the length and quality picked (or the nearest it offers), the form offers only the
 // lengths, qualities and sound switch the chosen engine supports, the monitor reshapes its frame, shows the start picture (or the
 // look's sample), reads back the settings, and works out the cost (seconds times the engine's

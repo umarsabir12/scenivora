@@ -1,6 +1,6 @@
 # The models each single tool offers, read from config/creation_models.yml.
 module CreationModels
-  KINDS = %w[video image speech text].freeze
+  KINDS = %w[video image speech].freeze
 
   Model = Data.define(:key, :name, :provider, :model, :price, :credits_per_1000_characters, :credits_per_image,
                       :credits_per_second, :durations, :sizes, :audio, :settings, :picture_sets_size, :product, :tagline) do
@@ -25,7 +25,7 @@ module CreationModels
     end
   end
 
-  # Every length any video model offers, for the length choices on Create video.
+  # Every length any video model offers, for the length choices on Video studio.
   def self.video_durations
     self.for("video").flat_map(&:durations).compact.uniq.sort
   end

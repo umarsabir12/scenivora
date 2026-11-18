@@ -3,7 +3,7 @@ require "net/http"
 require "securerandom"
 
 module Ai
-  # Makes one short AI clip for the Create video tool with a video model on Runware (FLUX 3 Video,
+  # Makes one short AI clip for the Video studio tool with a video model on Runware (FLUX 3 Video,
   # Wan 3.0, LTX-2.3 Fast, MiniMax H3 Lite). Each model's sizes, lengths and fixed settings come from
   # its entry in config/creation_models.yml, since they differ (LTX wants multiples of 64, MiniMax
   # takes no width/height with a starting picture). Like Ai::ImageGenerator, it adds the look and

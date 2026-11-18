@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// AI Enhance on Create video: sends the shot description (with the form's length, shape and whether
+// AI Enhance on Video studio: sends the shot description (with the form's length, shape and whether
 // it starts from a picture) to the server, puts the rewritten version in its place, and keeps the
 // user's own text for Undo.
 export default class extends Controller {

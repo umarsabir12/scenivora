@@ -16,7 +16,7 @@ module Ai
     SIZES = { "1536x1024" => :landscape, "1024x1536" => :portrait, "1024x1024" => :square }.freeze
     SIZE = "1536x1024".freeze # landscape, closest to 16:9
 
-    # The looks a user can pick, for Create image and for a video's AI images. Keys are stored on
+    # The looks a user can pick, for Image studio and for a video's AI images. Keys are stored on
     # creations and projects, so don't rename one. "illustration" is the oil painting.
     LOOKS = { "photo" => "Documentary photo", "cinematic" => "Cinematic film still", "vintage" => "Vintage archive photo",
               "illustration" => "Oil painting", "watercolor" => "Ink & watercolour" }.freeze

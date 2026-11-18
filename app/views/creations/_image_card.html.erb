@@ -1,4 +1,4 @@
-<%# One Create image result as a gallery tile: the picture in the shape it was made, with view and
+<%# One Image studio result as a gallery tile: the picture in the shape it was made, with view and
     download on hover, and a one-line caption. The viewer shows it full size with the whole prompt. %>
 <% shown = creation.ready? && creation.file.attached? %>
 <% aspect = { "1024x1536" => "aspect-[2/3]", "1024x1024" => "aspect-square" }.fetch(creation.size, "aspect-[3/2]") %>

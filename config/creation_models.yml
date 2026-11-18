@@ -113,5 +113,3 @@ speech:
     model: tts-1
     price: "$15 per 1M characters"
     credits_per_1000_characters: 1
-
-text: []

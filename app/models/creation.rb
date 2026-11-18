@@ -1,4 +1,4 @@
-# One thing a user made with a single tool (Create video, image, speech or text), outside any
+# One thing a user made with a single tool (Video studio, Image studio or Text to speech), outside any
 # YouTube project. Credits are charged when it's asked for and refunded if it fails.
 class Creation < ApplicationRecord
   MAX_SPEECH_CHARACTERS = 10_000
@@ -16,7 +16,7 @@ class Creation < ApplicationRecord
   belongs_to :user
   has_many :api_usages, dependent: :nullify
   has_one_attached :file
-  # Create video: the picture a clip starts from, uploaded or taken from an image result.
+  # Video studio: the picture a clip starts from, uploaded or taken from an image result.
   has_one_attached :input_image
 
   enum :status, { pending: "pending", processing: "processing", ready: "ready", failed: "failed" }, validate: true

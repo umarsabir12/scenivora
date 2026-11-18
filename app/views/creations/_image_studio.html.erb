@@ -1,4 +1,4 @@
-<%# Create image's page, styled like Create video's studio (studio.css): a console on the left (engine,
+<%# Image studio's page, styled like Video studio's studio (studio.css): a console on the left (engine,
     the picture, look, shape) and a monitor on the right that previews the frame's shape and look,
     reads back the settings, and shows the cost. image-studio keeps the monitor in step with the form. %>
 <% samples = Creation::IMAGE_STYLES.keys.select { |look| Rails.root.join("app/assets/images/looks/#{look}.jpg").exist? }
@@ -13,7 +13,7 @@
 <div class="studio space-y-6">
   <header>
     <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
-      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Create · Image
+      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Image studio
     </p>
     <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
       Compose a <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">frame</span>

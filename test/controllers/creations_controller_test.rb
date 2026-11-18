@@ -29,13 +29,10 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "li", text: /An older one/
   end
 
-  test "a tool without models says so and has no form" do
-    get creations_url("text")
+  test "there is no Write text tool" do
+    get "/create/text"
 
-    assert_response :success
-    assert_select "h1", "Write text"
-    assert_match "Models coming soon", response.body
-    assert_select "form[action=?]", creations_path("text"), count: 0
+    assert_response :not_found
   end
 
   test "an unknown tool is not found" do
@@ -80,11 +77,13 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, @user.creations.count
   end
 
-  test "the sidebar links each tool and marks the ones without models" do
+  test "the sidebar links each tool by its studio name, with no Write text" do
     get creations_url("speech")
 
     assert_select "a[href=?][aria-current=page]", creations_path("speech"), text: /Text to speech/
-    assert_select "a[href=?]", creations_path("text"), text: /Soon/
+    assert_select "#sidebar a", text: "Video studio"
+    assert_select "#sidebar a", text: "Image studio"
+    assert_select "#sidebar", text: /Write text/, count: 0
   end
 
   def image_params(style: "photo", size: "1024x1024")

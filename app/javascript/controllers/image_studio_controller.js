@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Create image's monitor: as the form changes, it reshapes the preview frame, shows the look's
+// Image studio's monitor: as the form changes, it reshapes the preview frame, shows the look's
 // sample, reads back the settings, and shows the engine's price per image. Generate is disabled
 // when the balance can't cover it; the server checks again.
 export default class extends Controller {

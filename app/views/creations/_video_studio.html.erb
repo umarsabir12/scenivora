@@ -1,4 +1,4 @@
-<%# Create video's page: a console on the left (engine, shot, start frame, look, format) and a monitor
+<%# Video studio's page: a console on the left (engine, shot, start frame, look, format) and a monitor
     on the right that previews the frame's shape and look, reads back the settings, and shows the
     cost. Each engine card names its model and what it costs for the settings picked now.
     video-studio keeps the cards and monitor in step with the form; prompt-enhance runs AI Enhance. %>
@@ -25,7 +25,7 @@
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div>
       <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
-        <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Create · Video
+        <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Video studio
       </p>
       <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
         Direct a <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">shot</span>
@@ -108,7 +108,7 @@
             </span>
             <span class="min-w-0">
               <span class="block text-sm text-zinc-200" data-video-studio-target="fileName">Drop in a picture to animate</span>
-              <span class="block text-xs text-zinc-500">JPEG, PNG or WebP up to 10 MB. Or press <strong>Animate</strong> on a Create image result.</span>
+              <span class="block text-xs text-zinc-500">JPEG, PNG or WebP up to 10 MB. Or press <strong>Animate</strong> on an Image studio result.</span>
             </span>
             <%= form.file_field :input_image, accept: Creation::START_IMAGE_TYPES.join(","), class: "sr-only",
                   data: { action: "change->video-studio#pick" } %>

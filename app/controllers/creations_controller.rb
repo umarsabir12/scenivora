@@ -1,7 +1,7 @@
 # The single tools in the sidebar's Create group: a form for one kind of thing (video, image,
 # speech, text) with a model picker, and the user's past results of that kind.
 class CreationsController < ApplicationController
-  TITLES = { "video" => "Create video", "image" => "Create image", "speech" => "Text to speech", "text" => "Write text" }.freeze
+  TITLES = { "video" => "Video studio", "image" => "Image studio", "speech" => "Text to speech" }.freeze
   # Tools with a form so far; the others say "Models coming soon".
   FORMS = %w[speech image video].freeze
   DEFAULT_OPTIONS = {
@@ -37,7 +37,7 @@ class CreationsController < ApplicationController
     redirect_to creations_path(@kind), alert: "You don't have enough credits for this. You have #{current_user.reload.credits_balance}."
   end
 
-  # AI Enhance (Create video): rewrites the user's idea as a detailed shot description. Free to the
+  # AI Enhance (Video studio): rewrites the user's idea as a detailed shot description. Free to the
   # user for now; the call's cost is recorded against them.
   def enhance
     return head(:not_found) unless @kind == "video"
@@ -73,7 +73,7 @@ class CreationsController < ApplicationController
       @start_from = source if source.input_image.attached?
     end
 
-    # "Animate" on an image result: Create video opens with that image as the starting picture.
+    # "Animate" on an image result: Video studio opens with that image as the starting picture.
     def animate(id)
       source = current_user.creations.find_by(id: id, kind: "image")
       @start_from = source if source&.file&.attached?

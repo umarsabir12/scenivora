@@ -1,5 +1,5 @@
 module Ai
-  # AI Enhance on Create video: turns a user's short idea into one detailed shot description that a
+  # AI Enhance on Video studio: turns a user's short idea into one detailed shot description that a
   # video model follows well (what moves, how the camera moves, the light and the setting). The
   # look's style text and the safety rules are added later by Ai::VideoGenerator, so they're left
   # out here. One gpt-4o-mini call, about $0.0002.

@@ -3,8 +3,10 @@ module CreditsHelper
   REASONS = {
     "ai_image" => "AI image",
     "ai_image_refund" => "Refund: AI image failed",
-    "create_image" => "Create image",
+    "create_image" => "Image studio",
     "create_image_refund" => "Refund: image failed",
+    "create_video" => "Video studio",
+    "create_video_refund" => "Refund: video failed",
     "create_speech" => "Text to speech",
     "create_speech_refund" => "Refund: speech failed",
     "manual_grant" => "Credits added"

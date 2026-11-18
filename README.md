@@ -454,8 +454,8 @@ until pricing is decided.
 ### Single tools (sidebar: Create)
 
 Separate from YouTube projects: each tool makes one thing with a model the user picks, charged in
-credits by that model. The tabs are **Create video**, **Create image**, **Text to speech** and
-**Write text** (`/create/:kind`, `CreationsController`). Each page has a form and the user's last
+credits by that model. The tabs are **Video studio**, **Image studio** and **Text to speech**
+(`/create/:kind`, `CreationsController`; there's no text tool). Each page has a form and the user's last
 20 results with playback and download.
 
 - Models live in `config/creation_models.yml` (key, name, provider, model, price, credits). A tool
@@ -466,18 +466,18 @@ credits by that model. The tabs are **Create video**, **Create image**, **Text t
     cards whose play buttons preview the sample (and pick the voice), and a speed slider; the
     monitor's waveform moves while a sample plays, and it shows the voice, speed, characters,
     estimated length (about 150 words a minute) and cost. Results are cards with the player.
-  - **Create image:** OpenAI `gpt-image-1-mini` (medium quality), shown as "Standard image ·
+  - **Image studio:** OpenAI `gpt-image-1-mini` (medium quality), shown as "Standard image ·
     GPT Image 1 Mini", 5 credits per image (placeholder). One of five looks (below), size
     landscape, portrait or square, a description up to 1,000 characters. The page is a studio like
-    Create video's (`creations/_image_studio`, `image_studio_controller.js`): engine cards, the
+    Video studio's (`creations/_image_studio`, `image_studio_controller.js`): engine cards, the
     picture, look and shape on the left; a monitor that previews the shape and look, reads the
     settings back and shows the cost on the right. `Ai::ImageGenerator`'s safety rules apply: made-up people
     only (faces allowed), no text or logos.
     Results show as a gallery (3 columns on desktop, 1 on a phone) in each image's own shape. A
     click opens a viewer with the whole prompt, details, download and "Use this prompt again"; a
     failed image has "Try again". Both open the form filled in from that result (`?from=<id>`).
-    The viewer's **Animate** opens Create video with that image as the starting picture.
-  - **Create video:** four engines on Runware, each with its own lengths, sizes and settings in
+    The viewer's **Animate** opens Video studio with that image as the starting picture.
+  - **Video studio:** four engines on Runware, each with its own lengths, sizes and settings in
     `config/creation_models.yml` (`Ai::VideoGenerator` reads them): **Cinematic** (FLUX 3 Video,
     720p/1080p, 5–20 s, sound switch), **Balanced** (Wan 3.0, 480p/720p/1080p, 5–30 s, sound
     switch), **Fast** (LTX-2.3 Fast, 576p, 5–20 s, sizes in multiples of 64) and **Draft** (MiniMax
@@ -500,7 +500,7 @@ credits by that model. The tabs are **Create video**, **Create image**, **Text t
     8 s (15 minutes at most). The page reminds the user that realistic AI footage needs YouTube's
     "altered or synthetic content" set to Yes.
 - **Looks** (`Ai::ImageGenerator::LOOKS`): Documentary photo, Cinematic film still, Vintage archive
-  photo, Oil painting, Ink & watercolour. Create image and Create video share them; each adds its
+  photo, Oil painting, Ink & watercolour. Image studio and Video studio share them; each adds its
   own style text to the prompt (`STYLE_RULES`, and the video versions in `Ai::VideoGenerator`).
 - A `Creation` row holds the tool, model, prompt, options (voice, speed; style, size; style, shape,
   duration, resolution, sound), status, the file and, for a video, its `input_image`.
