@@ -103,6 +103,8 @@ length, or several hundred scripts with no voice-over.
   the output. A still archive photo came out as little more than a slow zoom, which the render does
   for free; it earns its cost on shots with movement (cavalry, water, fire).
   Create video charges 20 credits per second at 720p and 30 at 1080p (placeholders).
+- **AI Enhance (Create video), `gpt-4o-mini`: measured $0.000096 per call** (2026-11-19). Free to
+  the user; recorded in `ApiUsage` against the user.
 
 - Model: `gpt-image-1-mini` (cheapest image model on OpenAI's pricing page, checked 2026-10-26):
   $2.00 per 1M text input tokens, $8.00 per 1M image output tokens. The page gives no per-image price.
@@ -171,6 +173,8 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-11-17 | Voice comparison (Inworld TTS-2 on Runware, tts-1), 424 chars each | $0.0212 | $0.0148 + $0.0064; kept tts-1 for cost |
 | 2026-11-18 | Full video, project 25 (Shackleton, 5:22) | $0.3072 | Script $0.085, voice $0.073, research $0.050, picture check $0.049, scout $0.028, 16 AI images on Runware $0.018 (8 redone), scene plan $0.003, metadata $0.0003 |
 | 2026-11-18 | FLUX 3 Video tests on Runware: 2 clips, 5 s at 720p, plus 1 starting picture | $1.7153 | Archive photo animated ($0.8571, a zoom only); Ottoman cavalry from an AI picture ($0.0011 + $0.8571, real action). A draft request was refused before running: draft mode can't take a starting image |
+| 2026-11-19 | Look samples for the style picker: 5 Runware klein images, one per look | $0.0055 | Same desert-caravan scene in each look; saved to app/assets/images/looks |
+| 2026-11-19 | AI Enhance live test (1 gpt-4o-mini call, "cavalry charge") | $0.000096 | 80-word shot with a tracking camera; no real names, text or gore |
 |            |                                   |              |                                |
 
 ## Revision history
