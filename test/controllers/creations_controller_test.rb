@@ -86,11 +86,16 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     { creation: { model_key: "openai-gpt-image-1-mini", prompt: "A lighthouse at dawn", options: { style: style, size: size } } }
   end
 
-  test "create image shows the model with its price, styles and sizes" do
+  test "create image shows the model by name with its price, styles and sizes" do
     get creations_url("image")
 
-    assert_select "h1", "Create image"
-    assert_select "select[name=?] option", "creation[model_key]", text: /Standard image · 5 credits per image/
+    assert_select "h1", /Compose a frame/i
+    assert_select "[data-key=openai-gpt-image-1-mini]" do
+      assert_select "input[type=radio][name=?][checked]", "creation[model_key]"
+      assert_select "span", text: "GPT Image 1 Mini"
+      assert_select "span", text: "5"
+    end
+    assert_select "[data-image-studio-target=total]", text: "5"
     assert_select "input[type=radio][name=?]", "creation[options][style]", count: Creation::IMAGE_STYLES.size
     assert_select "input[type=radio][name=?]", "creation[options][size]", count: Creation::IMAGE_SIZES.size
   end

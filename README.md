@@ -461,9 +461,12 @@ credits by that model. The tabs are **Create video**, **Create image**, **Text t
 - Models live in `config/creation_models.yml` (key, name, provider, model, price, credits). A tool
   with no models shows "Models coming soon" and a **Soon** badge in the sidebar. So far:
   - **Text to speech:** OpenAI `tts-1`, 1 credit per started 1,000 characters (placeholder).
-  - **Create image:** OpenAI `gpt-image-1-mini` (medium quality), 5 credits per image
-    (placeholder). One of five looks (below), size landscape, portrait or square, a
-    description up to 1,000 characters. `Ai::ImageGenerator`'s safety rules apply: made-up people
+  - **Create image:** OpenAI `gpt-image-1-mini` (medium quality), shown as "Standard image ·
+    GPT Image 1 Mini", 5 credits per image (placeholder). One of five looks (below), size
+    landscape, portrait or square, a description up to 1,000 characters. The page is a studio like
+    Create video's (`creations/_image_studio`, `image_studio_controller.js`): engine cards, the
+    picture, look and shape on the left; a monitor that previews the shape and look, reads the
+    settings back and shows the cost on the right. `Ai::ImageGenerator`'s safety rules apply: made-up people
     only (faces allowed), no text or logos.
     Results show as a gallery (3 columns on desktop, 1 on a phone) in each image's own shape. A
     click opens a viewer with the whole prompt, details, download and "Use this prompt again"; a

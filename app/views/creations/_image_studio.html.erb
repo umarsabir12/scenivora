@@ -1,0 +1,145 @@
+<%# Create image's page, styled like Create video's studio (studio.css): a console on the left (engine,
+    the picture, look, shape) and a monitor on the right that previews the frame's shape and look,
+    reads back the settings, and shows the cost. image-studio keeps the monitor in step with the form. %>
+<% samples = Creation::IMAGE_STYLES.keys.select { |look| Rails.root.join("app/assets/images/looks/#{look}.jpg").exist? }
+                                        .to_h { |look| [ look, asset_path("looks/#{look}.jpg") ] } %>
+<% model = @models.find { |entry| entry.key == @creation.model_key } || @models.first %>
+<% shapes = { "1536x1024" => [ "3:2", "3 / 2", "100%", "h-2.5 w-4" ], "1024x1536" => [ "2:3", "2 / 3", "46%", "h-4 w-2.5" ],
+              "1024x1024" => [ "1:1", "1 / 1", "68%", "size-3.5" ] } %>
+<% ratio_label, ratio, width, _box = shapes.fetch(@creation.size, shapes["1536x1024"]) %>
+<% step = ->(number, title) { tag.p(class: "studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), title ], " ") } } %>
+<% chip = "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2 py-2 text-sm text-zinc-300 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10 has-[:checked]:text-white" %>
+
+<div class="studio space-y-6">
+  <header>
+    <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Create · Image
+    </p>
+    <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
+      Compose a <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">frame</span>
+    </h1>
+    <p class="mt-2 max-w-xl text-sm text-zinc-400">Describe a picture, pick a look and a shape. It's ready in seconds. Separate from your YouTube projects.</p>
+  </header>
+
+  <%= form_with model: @creation, url: creations_path("image"), method: :post, id: "creation_form",
+        class: "grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]",
+        data: { controller: "image-studio", action: "change->image-studio#update",
+                image_studio_prices_value: @models.to_h { |entry| [ entry.key, entry.credits_per_image.to_i ] }.to_json,
+                image_studio_looks_value: Creation::IMAGE_STYLES.to_json, image_studio_samples_value: samples.to_json,
+                image_studio_balance_value: current_user.credits_balance } do |form| %>
+
+    <%# The console %>
+    <div class="studio-grid space-y-7 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7">
+      <section class="space-y-3">
+        <%= step.call("01", "Engine") %>
+        <div class="grid grid-cols-2 gap-2 xl:grid-cols-4">
+          <% @models.each do |entry| %>
+            <label class="flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]"
+                   data-image-studio-target="engineCard" data-key="<%= entry.key %>" data-label="<%= [ entry.name, entry.product ].compact.join(" · ") %>">
+              <%= form.radio_button :model_key, entry.key, checked: entry.key == model.key, class: "sr-only" %>
+              <span class="studio-mono text-[10px] uppercase tracking-[.2em] text-[#f4b545]"><%= entry.name %></span>
+              <% if entry.product %><span class="text-sm font-semibold text-zinc-100"><%= entry.product %></span><% end %>
+              <% if entry.tagline %><span class="text-xs leading-snug text-zinc-500"><%= entry.tagline %></span><% end %>
+              <span class="mt-auto border-t border-white/5 pt-2">
+                <span class="studio-display text-2xl font-extrabold leading-none text-white"><%= entry.credits_per_image %></span>
+                <span class="text-xs text-zinc-400">credits per image</span>
+              </span>
+            </label>
+          <% end %>
+        </div>
+      </section>
+
+      <section class="space-y-3">
+        <%= step.call("02", form.label(:prompt, "The picture", class: "cursor-pointer")) %>
+        <%= form.text_area :prompt, rows: 5, maxlength: Creation::MAX_IMAGE_PROMPT, required: true,
+              placeholder: "e.g. A lighthouse on a rocky coast at dawn, waves breaking below.",
+              class: "block w-full resize-y rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10" %>
+        <p class="text-xs text-zinc-500">Describe the subject, the place, the light and the mood. People are made up; no real or famous people, text or logos.</p>
+      </section>
+
+      <%= form.fields_for :options do |options| %>
+        <section class="space-y-3">
+          <%= step.call("03", "Look") %>
+          <%= render "creations/look_picker", options: options, legend: false, columns: "grid-cols-2 sm:grid-cols-3 2xl:grid-cols-5" %>
+        </section>
+
+        <section class="space-y-3">
+          <%= step.call("04", "Shape") %>
+          <fieldset>
+            <legend class="sr-only">Shape</legend>
+            <div class="flex max-w-md gap-2">
+              <% shapes.each do |value, (label, _ratio, _width, box)| %>
+                <label class="<%= chip %> flex-col gap-1 py-2.5">
+                  <%= options.radio_button :size, value, checked: @creation.size == value, class: "sr-only" %>
+                  <span class="<%= box %> rounded-[3px] border-[1.5px] border-current" aria-hidden="true"></span>
+                  <span class="text-xs"><%= Creation::IMAGE_SIZES[value] %></span>
+                  <span class="studio-mono text-[10px] text-zinc-500"><%= label %></span>
+                </label>
+              <% end %>
+            </div>
+          </fieldset>
+        </section>
+      <% end %>
+    </div>
+
+    <%# The monitor %>
+    <aside class="lg:sticky lg:top-20 lg:self-start">
+      <div class="studio-glow rounded-2xl bg-[#0d0f15] p-4 sm:p-5">
+        <div class="mb-3 flex items-center justify-between">
+          <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.2em] text-zinc-400">
+            <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Monitor
+          </p>
+          <p class="studio-mono text-[11px] text-zinc-500" data-image-studio-target="pixels"><%= @creation.size.to_s.sub("x", " × ") %></p>
+        </div>
+
+        <div class="flex h-64 items-center justify-center rounded-xl bg-black/50">
+          <div class="relative max-h-full overflow-hidden rounded-lg bg-gradient-to-br from-[#2a2140] via-[#15131c] to-[#3a2a12] transition-all duration-300"
+               style="aspect-ratio: <%= ratio %>; width: <%= width %>" data-image-studio-target="frame">
+            <img alt="" class="absolute inset-0 size-full object-cover" <%= "hidden" unless samples[@creation.style] %>
+                 <% if samples[@creation.style] %>src="<%= samples[@creation.style] %>"<% end %> data-image-studio-target="picture">
+            <div class="studio-grid absolute inset-0 opacity-60"></div>
+            <div class="studio-scan pointer-events-none absolute inset-0"></div>
+            <% %w[top-2.5\ left-2.5\ border-t\ border-l top-2.5\ right-2.5\ border-t\ border-r bottom-2.5\ left-2.5\ border-b\ border-l bottom-2.5\ right-2.5\ border-b\ border-r].each do |corner| %>
+              <span class="absolute size-4 border-white/60 <%= corner %>" aria-hidden="true"></span>
+            <% end %>
+            <p class="studio-mono absolute bottom-2.5 left-1/2 max-w-[85%] -translate-x-1/2 truncate whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[10px] uppercase tracking-wider text-zinc-200"
+               data-image-studio-target="caption"><%= Creation::IMAGE_STYLES[@creation.style] %></p>
+          </div>
+        </div>
+
+        <dl class="studio-mono mt-4 divide-y divide-white/5 text-[12px]">
+          <% [ [ "Engine", "engine", [ model.name, model.product ].compact.join(" · ") ], [ "Look", "look", Creation::IMAGE_STYLES[@creation.style] ],
+               [ "Shape", "shape", "#{Creation::IMAGE_SIZES[@creation.size]} · #{ratio_label}" ] ].each do |label, target, value| %>
+            <div class="flex items-center justify-between gap-3 py-2">
+              <dt class="uppercase tracking-wider text-zinc-500"><%= label %></dt>
+              <dd class="truncate text-zinc-200" data-image-studio-target="<%= target %>"><%= value %></dd>
+            </div>
+          <% end %>
+        </dl>
+
+        <% cost = model.credits_per_image.to_i %>
+        <% short = cost > current_user.credits_balance %>
+        <div class="mt-5 flex items-end justify-between gap-3">
+          <div>
+            <p class="studio-mono text-[11px] uppercase tracking-wider text-zinc-500">Cost</p>
+            <p class="studio-display text-4xl font-extrabold leading-none text-white">
+              <span data-image-studio-target="total"><%= cost %></span>
+              <span class="text-lg font-semibold text-zinc-400">credits</span>
+            </p>
+          </div>
+          <p class="text-right text-xs <%= short ? "text-red-300" : "text-zinc-500" %>" data-image-studio-target="balance">
+            <%= short ? "You have #{current_user.credits_balance}. Not enough." : "You have #{pluralize(current_user.credits_balance, "credit")}" %>
+          </p>
+        </div>
+
+        <%= form.button type: "submit", disabled: short,
+              class: "studio-generate mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold uppercase tracking-[.14em] text-zinc-950 transition disabled:cursor-not-allowed disabled:opacity-50",
+              data: { image_studio_target: "generate" } do %>
+          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.36-6.36-2.12 2.12M7.76 16.24l-2.12 2.12m12.72 0-2.12-2.12M7.76 7.76 5.64 5.64"/></svg>
+          Generate image
+        <% end %>
+        <p class="mt-2 text-center text-[11px] text-zinc-500">Ready in about 20 seconds. Credits are refunded if it fails.</p>
+      </div>
+    </aside>
+  <% end %>
+</div>

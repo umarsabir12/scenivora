@@ -97,6 +97,8 @@ video:
 image:
   - key: openai-gpt-image-1-mini
     name: Standard image
+    product: GPT Image 1 Mini
+    tagline: Follows detailed descriptions closely
     provider: openai
     model: gpt-image-1-mini
     price: "about $0.013 per image (medium quality)"

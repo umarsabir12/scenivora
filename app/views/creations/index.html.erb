@@ -2,10 +2,10 @@
 <% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
 <%= turbo_stream_from current_user, :creations %>
 
-<% studio = @kind == "video" && @models.any? %>
+<% studio = %w[video image].include?(@kind) && @models.any? %>
 <div class="mx-auto <%= studio ? "max-w-6xl" : "max-w-5xl" %> space-y-6">
   <% if studio %>
-    <%= render "creations/video_studio" %>
+    <%= render "creations/#{@kind}_studio" %>
   <% else %>
   <header>
     <h1 class="text-2xl font-semibold tracking-tight"><%= @title %></h1>
