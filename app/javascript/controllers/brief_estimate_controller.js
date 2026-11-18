@@ -1,0 +1,47 @@
+import { Controller } from "@hotwired/stimulus"
+
+// The new-video form's estimate: the most the run can charge for the extras picked (AI images up to
+// the limit, the AI video hook on its engine, the AI thumbnail), against the user's balance. It also
+// warns when the hook's look is realistic enough to need YouTube's synthetic-content label.
+export default class extends Controller {
+  static targets = ["images", "imagesLabel", "hook", "thumbnail", "total", "balance", "note", "hookLook", "hookWarning"]
+  static values = { image: Number, balance: Number, hooks: Object }
+
+  static PHOTO_LOOKS = ["photo", "cinematic", "vintage"]
+
+  connect() {
+    this.update()
+  }
+
+  update() {
+    const limit = Number(this.checked("ai_image_limit") || 0)
+    const hookKey = this.checked("ai_hook") || ""
+    const thumbnail = this.element.querySelector("input[type=checkbox][name='project[ai_thumbnail]']")?.checked
+
+    const images = limit * this.imageValue
+    const hook = this.hooksValue[hookKey] || 0
+    const cover = thumbnail ? this.imageValue : 0
+    const total = images + hook + cover
+
+    this.imagesLabelTarget.textContent = limit ? `AI images, up to ${limit}` : "AI images (none)"
+    this.imagesTarget.textContent = images || "—"
+    this.hookTarget.textContent = hook || "—"
+    this.thumbnailTarget.textContent = cover || "—"
+    this.totalTarget.textContent = total
+
+    const short = total > this.balanceValue
+    this.balanceTarget.textContent = `You have ${this.balanceValue}`
+    this.balanceTarget.classList.toggle("text-amber-300", short)
+    this.balanceTarget.classList.toggle("text-zinc-500", !short)
+    this.noteTarget.textContent = short
+      ? "More than your balance: extras are skipped when credits run out, and the storyboard says which."
+      : "Charged only for what's made: most videos need fewer AI images than the limit. Failed items are refunded."
+
+    this.hookLookTarget.disabled = !hookKey
+    this.hookWarningTarget.hidden = !hookKey || !this.constructor.PHOTO_LOOKS.includes(this.hookLookTarget.value)
+  }
+
+  checked(field) {
+    return this.element.querySelector(`input[name='project[${field}]']:checked`)?.value
+  }
+}

@@ -209,6 +209,13 @@ module Media
       output_path
     end
 
+    # An image cut to fill width x height (the middle kept), for the 16:9 AI thumbnail.
+    def cover_image(input_path, output_path, width: 1280, height: 720)
+      ffmpeg!("-i", input_path, "-vf", "scale=#{width}:#{height}:force_original_aspect_ratio=increase,crop=#{width}:#{height}",
+              "-frames:v", "1", "-q:v", "2", output_path)
+      output_path
+    end
+
     def duration_ms(path)
       seconds = run!(self.class.ffprobe_bin, "-v", "error", "-show_entries", "format=duration",
                      "-of", "default=noprint_wrappers=1:nokey=1", path)

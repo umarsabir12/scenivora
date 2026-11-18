@@ -75,6 +75,34 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "photo", Project.order(:created_at).last.ai_look
   end
 
+  test "create keeps the extras: AI image limit, video hook with its look, and thumbnail" do
+    sign_in @user
+
+    post projects_url, params: { project: { prompt: "The Battle of Mohacs", tone: "dramatic", target_length_minutes: 5, ai_image_limit: "5",
+                                            ai_hook: "runware-ltx-2-3-fast", ai_hook_look: "watercolor", ai_thumbnail: "1" } }
+    project = Project.order(:created_at).last
+    assert_equal [ 5, "runware-ltx-2-3-fast", "watercolor", true ],
+                 [ project.ai_image_limit, project.ai_hook.key, project.ai_hook_look, project.ai_thumbnail? ]
+
+    post projects_url, params: { project: { prompt: "The Battle of Mohacs", tone: "dramatic", target_length_minutes: 5, ai_image_limit: "7",
+                                            ai_hook: "", ai_thumbnail: "0" } }
+    project = Project.order(:created_at).last
+    assert_equal [ 15, nil, false ], [ project.ai_image_limit, project.ai_hook, project.ai_thumbnail? ]
+  end
+
+  test "the form shows the most the run can cost, with the thumbnail on and no hook by default" do
+    sign_in @user
+
+    get projects_url
+
+    assert_select "[data-brief-estimate-target=images]", text: (15 * CreditPricing.ai_image).to_s
+    assert_select "[data-brief-estimate-target=hook]", text: "—"
+    assert_select "[data-brief-estimate-target=thumbnail]", text: CreditPricing.ai_image.to_s
+    assert_select "[data-brief-estimate-target=total]", text: (16 * CreditPricing.ai_image).to_s
+    assert_select "input[type=radio][name='project[ai_hook]'][value=''][checked]"
+    assert_select "input[type=radio][name='project[ai_hook]'][value=runware-ltx-2-3-fast]"
+  end
+
   test "create saves the project for the current user and opens it" do
     sign_in @user
 

@@ -45,9 +45,10 @@ module ScenesHelper
     format("%d:%02d", total_seconds / 60, total_seconds % 60)
   end
 
-  # A still to show for any candidate: the image itself, or a video's poster frame.
+  # A still to show for any candidate: the image itself, or a video's poster frame. An AI clip (the
+  # video hook) shows the picture it replaced, else the look's sample.
   def scene_image_src(image)
-    return image.poster_url.presence || image.image_url if image.video?
+    return image.poster_url.presence || image.image_url.presence || asset_path("looks/illustration.jpg") if image.video?
 
     image.stored_file? ? rails_blob_path(image.file, disposition: "inline") : image.image_url
   end
@@ -55,7 +56,8 @@ module ScenesHelper
   # The part of a source video the scene will use, as a media fragment for the preview player.
   def scene_video_preview_src(image, scene)
     start = image.clip_start_ms.to_i / 1000.0
-    "#{image.image_url}#t=#{format("%.1f", start)},#{format("%.1f", start + scene.duration_ms / 1000.0)}"
+    source = image.stored_file? ? rails_blob_path(image.file, disposition: "inline") : image.image_url
+    "#{source}#t=#{format("%.1f", start)},#{format("%.1f", start + scene.duration_ms / 1000.0)}"
   end
 
   def image_source_badge(image)

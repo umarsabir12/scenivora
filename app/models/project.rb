@@ -16,6 +16,9 @@ class Project < ApplicationRecord
   has_one :music_track, -> { music }, class_name: "AudioTrack", dependent: :destroy, inverse_of: :project
   has_one_attached :video
   has_one_attached :thumbnail
+  # The optional AI thumbnail made with the storyboard (16:9, no text), kept apart from the frame
+  # the render grabs as `thumbnail`. Not named ai_thumbnail: that's the setting for whether to make it.
+  has_one_attached :ai_thumbnail_image
 
   enum :status, {
     draft: "draft",
@@ -67,6 +70,89 @@ class Project < ApplicationRecord
 
   def ai_look=(look)
     self.settings = settings.merge("ai_look" => look.presence_in(Ai::ImageGenerator::LOOKS.keys) || "photo")
+  end
+
+  # Extras picked on the new-video form, each paid in credits when it's made:
+  #   ai_image_limit: how many scenes may get an AI image where no real picture fits (0 = archive only)
+  #   ai_hook:        a Video studio engine key for a short AI clip as scene 1, or nil for none
+  #   ai_hook_look:   that clip's look; a painted one by default, so it doesn't pass as real footage
+  #   ai_thumbnail:   whether to make an AI thumbnail with the storyboard
+  AI_IMAGE_LIMITS = [ 0, 5, 10, 15 ].freeze
+  HOOK_LOOK = "illustration".freeze
+  HOOK_MAX_SECONDS = 10
+
+  def ai_image_limit
+    limit = settings["ai_image_limit"]
+    limit.nil? ? AI_IMAGE_LIMITS.max : Integer(limit, exception: false).presence_in(AI_IMAGE_LIMITS) || AI_IMAGE_LIMITS.max
+  end
+
+  def ai_image_limit=(limit)
+    self.settings = settings.merge("ai_image_limit" => Integer(limit.to_s, exception: false).presence_in(AI_IMAGE_LIMITS) || AI_IMAGE_LIMITS.max)
+  end
+
+  # The Video studio engine for the hook, or nil when the video has none.
+  def ai_hook
+    CreationModels.find("video", settings["ai_hook"].to_s)
+  end
+
+  def ai_hook=(key)
+    self.settings = settings.merge("ai_hook" => CreationModels.find("video", key.to_s)&.key)
+  end
+
+  def ai_hook_look
+    settings["ai_hook_look"].presence_in(Ai::ImageGenerator::LOOKS.keys) || HOOK_LOOK
+  end
+
+  def ai_hook_look=(look)
+    self.settings = settings.merge("ai_hook_look" => look.presence_in(Ai::ImageGenerator::LOOKS.keys) || HOOK_LOOK)
+  end
+
+  def ai_thumbnail?
+    settings["ai_thumbnail"] == true
+  end
+
+  def ai_thumbnail=(wanted)
+    self.settings = settings.merge("ai_thumbnail" => ActiveModel::Type::Boolean.new.cast(wanted) == true)
+  end
+
+  # A hook clip's length and quality on its engine: long enough to cover a scene of this length (up
+  # to HOOK_MAX_SECONDS, a scene's usual length), at 720p or the nearest the engine offers.
+  def self.hook_format(engine, scene_seconds = HOOK_MAX_SECONDS)
+    wanted = scene_seconds.clamp(1, HOOK_MAX_SECONDS)
+    seconds = engine.durations.find { |length| length >= wanted } || engine.durations.max
+    quality = engine.qualities.include?("720p") ? "720p" : (engine.qualities.find { |q| q.to_i >= 720 } || engine.qualities.last)
+    [ seconds, quality, seconds * engine.credits_per_second.to_h.fetch(quality, 0) ]
+  end
+
+  # Charges for and queues the AI video hook for scene 1 (the storyboard shows its progress from
+  # settings["hook"]). Returns a note when it was skipped, else nil. A scene about a revered
+  # religious figure gets no clip.
+  def start_ai_hook!
+    engine = ai_hook or return
+    first = scenes.first or return
+    return "No AI video hook: the opening scene involves a revered figure." unless first.depiction == "normal"
+
+    seconds, quality, credits = self.class.hook_format(engine, (first.duration_ms / 1000.0).ceil)
+    user.charge_credits!(credits, reason: "ai_hook", project: self)
+    update!(settings: settings.merge("hook" => { "status" => "generating", "credits" => credits }))
+    GenerateHookJob.perform_later(self, engine.key, seconds, quality, credits)
+    nil
+  rescue User::InsufficientCredits
+    "No AI video hook: not enough credits."
+  end
+
+  # Charges for and queues the AI thumbnail (progress in settings["thumbnail"]). Returns a note when
+  # it was skipped, else nil.
+  def start_ai_thumbnail!
+    return unless ai_thumbnail?
+
+    credits = CreditPricing.ai_image
+    user.charge_credits!(credits, reason: "ai_thumbnail", project: self)
+    update!(settings: settings.merge("thumbnail" => { "status" => "generating" }))
+    GenerateThumbnailJob.perform_later(self, credits)
+    nil
+  rescue User::InsufficientCredits
+    "No AI thumbnail: not enough credits."
   end
 
   # Captions are burned into the video unless the user turned them off.

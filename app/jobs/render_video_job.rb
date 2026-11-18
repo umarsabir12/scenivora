@@ -33,8 +33,12 @@ class RenderVideoJob < ApplicationJob
         media = scene.selected_image
         clip_path = File.join(dir, format("clip-%03d.mp4", index + 1))
         if media.video?
-          source = video_sources[media.image_url] ||=
-            Media::Download.to_file(media.image_url, File.join(dir, format("video-%03d", video_sources.size + 1)), max_bytes: MAX_VIDEO_BYTES)
+          # An AI clip (the video hook) is stored with the scene; archive footage is downloaded.
+          key = media.stored_file? ? "stored-#{media.id}" : media.image_url
+          source = video_sources[key] ||= begin
+            path = File.join(dir, format("video-%03d", video_sources.size + 1))
+            media.stored_file? ? write_blob(media.file, path) : Media::Download.to_file(media.image_url, path, max_bytes: MAX_VIDEO_BYTES)
+          end
           ffmpeg.video_clip(source, media.clip_start_ms.to_i, frames_for(scene), clip_path, fps: FPS)
         else
           image_path = fetch_image(media, File.join(dir, format("image-%03d", index + 1)))

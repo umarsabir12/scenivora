@@ -113,6 +113,14 @@ length, or several hundred scripts with no voice-over.
     promotion was running. 4–15 s.
   - FLUX 3 Video's $0.04/s is its draft mode only, which can't start from a picture.
   - Licences: no page states commercial-use terms for the output.
+- **Documentary extras** (picked on the new-video form, charged in credits when made):
+  - AI images: 5 credits each, up to the limit picked (0, 5, 10 or 15). Our cost on Runware klein
+    about $0.0011 each.
+  - AI video hook: the Video studio price for a clip as long as scene 1 (up to 10 s) at 720p or the
+    engine's nearest. At 10 s: Fast (LTX) 60 credits (~$0.30 list), Draft (MiniMax 768p) 80 (~$0.40),
+    Balanced (Wan 720p) 200 (~$1.00), Cinematic (FLUX 720p) 340 (~$1.70). Plus one AI Enhance call
+    (~$0.0001). Fast keeps a run near the $0.50 budget; the others don't, which is why it's charged.
+  - AI thumbnail: 5 credits; one image, about $0.0011 on Runware.
 - **Create video credits:** 1 credit = $0.01 to the user, and a second costs 2x the list price,
   rounded up: Cinematic (FLUX) 34 at 720p / 58 at 1080p, Balanced (Wan) 10 / 20 / 40, Fast (LTX) 6,
   Draft (MiniMax) 5 / 8. Pricing on list prices keeps the margin when promotions end.

@@ -26,7 +26,7 @@ class RenderVideoJobTest < ActiveJob::TestCase
     def video_clip(source, start_ms, frames, output_path, fps:)
       raise @error if @error
 
-      @clips << { video: source, start_ms: start_ms, frames: frames, fps: fps }
+      @clips << { video: source, content: File.binread(source), start_ms: start_ms, frames: frames, fps: fps }
       File.binwrite(output_path, "clip")
       output_path
     end
@@ -169,6 +169,23 @@ class RenderVideoJobTest < ActiveJob::TestCase
     assert_equal 15_000, first[:start_ms]
     assert_equal 300, first[:frames]
     assert_equal 1, @downloads.count("https://upload.wikimedia.org/refugees.webm")
+    assert @project.reload.rendered?
+  end
+
+  test "an AI clip stored with the scene (the video hook) is cut from its file, not downloaded" do
+    scene = @project.scenes.first
+    scene.images.update_all(selected: false)
+    clip = scene.images.build(provider: "ai", media_type: "video", credit: "AI video", license: "AI video", selected: true)
+    clip.file.attach(io: StringIO.new("hook mp4"), filename: "hook.mp4", content_type: "video/mp4")
+    clip.save!
+    ffmpeg = FakeFfmpeg.new
+
+    render_with(ffmpeg)
+
+    first = ffmpeg.clips.first
+    assert_equal "hook mp4", first[:content]
+    assert_equal 0, first[:start_ms]
+    assert_empty @downloads.grep(/hook/)
     assert @project.reload.rendered?
   end
 

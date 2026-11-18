@@ -423,4 +423,15 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     assert_select "meta[name=turbo-refresh-scroll][content=preserve]"
     assert_select "#swap a[data-turbo-frame=swap_panel]", text: "Videos"
   end
+
+  test "the storyboard shows the AI hook while it's made and says when it failed" do
+    storyboard!(step: "done")
+    @project.update!(settings: @project.settings.merge("hook" => { "status" => "generating" },
+                                                       "thumbnail" => { "status" => "failed" }))
+
+    get project_scenes_url(@project)
+
+    assert_select "p[role=status]", text: /Making the AI video hook for scene 1/
+    assert_select "p[role=status]", text: /Couldn't make the AI thumbnail. Your credits were refunded./
+  end
 end

@@ -44,9 +44,13 @@ module Ai
     end
 
     # image: optional bytes of the picture the clip starts from, with its content type.
-    def call(prompt:, style:, shape:, duration:, resolution:, sound: true, image: nil, image_type: "image/jpeg")
+    # real_person: the clip stands in for a real, named person (a documentary's hook), whose face is
+    # never shown; otherwise people are made up.
+    def call(prompt:, style:, shape:, duration:, resolution:, sound: true, image: nil, image_type: "image/jpeg", real_person: false)
       rules = STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown video style: #{style}" }
-      rules = "#{rules} #{ImageGenerator::ANONYMOUS_RULE}" if prompt.match?(ImageGenerator::PEOPLE_WORDS)
+      if prompt.match?(ImageGenerator::PEOPLE_WORDS)
+        rules = "#{rules} #{real_person ? ImageGenerator::FACE_RULE : ImageGenerator::ANONYMOUS_RULE}"
+      end
       width, height = spec.sizes.to_h.fetch(resolution) { raise ArgumentError, "Unknown quality: #{resolution}" }
                           .fetch(shape) { raise ArgumentError, "Unknown shape: #{shape}" }
       raise ArgumentError, "Unknown length: #{duration}" unless spec.durations.include?(duration)

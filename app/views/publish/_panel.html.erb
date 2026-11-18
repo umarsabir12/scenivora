@@ -16,6 +16,16 @@
         <%= link_to "Re-render", project_render_path(@project), class: secondary_button_classes %>
       <% end %>
     </div>
+    <% if @project.ai_thumbnail_image.attached? %>
+      <div class="flex items-center gap-4 rounded-xl border border-white/10 bg-black/20 p-3">
+        <%= image_tag rails_blob_path(@project.ai_thumbnail_image, disposition: "inline"), alt: "AI thumbnail", class: "aspect-video w-40 rounded-lg object-cover" %>
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-medium text-zinc-200">AI thumbnail</p>
+          <p class="text-xs text-zinc-500">1280 × 720, no text: add your title in an editor before uploading it as the custom thumbnail.</p>
+        </div>
+        <%= link_to "Download", rails_blob_path(@project.ai_thumbnail_image, disposition: "attachment"), class: small_button_classes %>
+      </div>
+    <% end %>
     <p class="text-xs text-zinc-500">
       Upload the .srt in YouTube Studio under Subtitles, so viewers can turn captions on and search can read them.
       <% if Captions::WordTimings.new(@project.voice_track, @project.latest_script).approximate? %>

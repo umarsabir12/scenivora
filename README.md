@@ -129,11 +129,26 @@ the page shows "Generating..." or "Starting..." until it starts.
    (sign up) and **Sign in**; signed-in users get their projects there. Password reset emails are not sent through a mail service in
    development. Open `log/development.log` and copy the reset link from the email.
 2. **Dashboard.** Type a brief in "What's your next video about?", optionally add instructions
-   ("Focus on the escape"), pick a tone and length, and click **Create video**. The
-   project opens on its storyboard straight away, which shows the progress (about 5 to 10
-   minutes; measured 8.5 minutes for a 3-minute video with 21 scenes): researching and writing the script, finding and checking a picture for each scene,
-   and starting AI images (up to 15, paid in credits) where no real picture fits. Filter the
-   list with All, In progress or Rendered.
+   ("Focus on the escape"), pick a tone, length and the look of the AI images, choose the extras,
+   and click **Create video**. Extras (settings on the project, each paid in credits when made):
+   - **AI images:** none, up to 5, 10 or 15 for scenes with no real picture (`ai_image_limit`;
+     none keeps the video to archive pictures and filler).
+   - **AI video hook:** off, or a Video studio engine (`ai_hook`) for a moving opening shot that
+     replaces scene 1's picture, in a painted look by default (`ai_hook_look`). `GenerateHookJob`
+     turns the scene's plan into a shot with AI Enhance and makes a clip long enough for the scene
+     (up to 10 s, at 720p or the engine's nearest), never by animating a real photo; a real-person
+     scene keeps faces turned away and a revered figure's scene gets no hook. The storyboard shows
+     it while it's made; the render plays the stored clip. A realistic look shows a reminder about
+     YouTube's synthetic-content label.
+   - **AI thumbnail:** one 16:9 image (1280 × 720, no text) in the video's look, painted when the
+     video is about a real person (`GenerateThumbnailJob`, `ai_thumbnail_image`), downloadable on
+     Publish.
+   The panel beside the form shows a live estimate: free steps, then the most the extras can cost,
+   against the balance. The project opens on its storyboard straight away, which shows the
+   progress (about 5 to 10 minutes; measured 8.5 minutes for a 3-minute video with 21 scenes):
+   researching and writing the script, finding and checking a picture for each scene, and
+   starting AI images where no real picture fits. Each card on the dashboard shows the four
+   steps and links to the next one. Filter the list with All, In progress or Rendered.
 3. **Storyboard.** One card per scene (one short paragraph of narration, one picture). Edit a
    scene's narration and **Save text**, **Delete scene**, swap, upload or generate an AI image for
    its picture. **Rewrite storyboard** writes a new script and storyboard for the same brief (the

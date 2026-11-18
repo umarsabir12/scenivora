@@ -33,6 +33,17 @@
     <% elsif production["note"].present? %>
       <p class="rounded-2xl border border-violet-400/30 bg-violet-500/10 p-4 text-sm text-violet-200" role="status"><%= production["note"] %></p>
     <% end %>
+    <% extras = { "hook" => "the AI video hook for scene 1", "thumbnail" => "the AI thumbnail" }.filter_map do |key, name|
+         state = @project.settings[key].to_h
+         case state["status"]
+         when "generating" then [ :working, "Making #{name}. This page updates when it's ready." ]
+         when "failed" then [ :failed, "Couldn't make #{name}#{": #{state["error"]}" if state["error"].present?}. Your credits were refunded." ]
+         end
+       end %>
+    <% extras.each do |kind, message| %>
+      <p class="flex items-center gap-3 rounded-2xl border p-4 text-sm <%= kind == :working ? "border-violet-400/30 bg-violet-500/10 text-violet-200" : "border-red-500/30 bg-red-500/10 text-red-300" %>"
+         role="status"><%= render "scenes/spinner" if kind == :working %><%= message %></p>
+    <% end %>
   <% elsif !@track&.confirmed? %>
     <p class="rounded-2xl border border-dashed border-white/10 bg-[#161920] p-6 text-sm text-zinc-400">
       Confirm the narration voice first. The scene timing comes from the confirmed narration's length.

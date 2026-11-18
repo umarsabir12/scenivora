@@ -7,7 +7,7 @@ class ProjectsController < ApplicationController
     @filter = params[:filter].presence_in(FILTERS)
     @projects = filtered(current_user.projects.order(created_at: :desc))
                   .with_attached_thumbnail.includes(scenes: { images: { file_attachment: :blob } })
-    @new_project = current_user.projects.build(tone: "documentary", target_length_minutes: 6)
+    @new_project = current_user.projects.build(tone: "documentary", target_length_minutes: 6, ai_thumbnail: true)
     @counts = { nil => current_user.projects.count, "in_progress" => current_user.projects.where.not(status: "rendered").count,
                 "rendered" => current_user.projects.rendered.count }
   end
@@ -40,7 +40,7 @@ class ProjectsController < ApplicationController
     end
 
     def project_params
-      params.expect(project: %i[prompt tone target_length_minutes instructions ai_look])
+      params.expect(project: %i[prompt tone target_length_minutes instructions ai_look ai_image_limit ai_hook ai_hook_look ai_thumbnail])
     end
 
     def filtered(scope)

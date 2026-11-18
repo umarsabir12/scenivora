@@ -90,7 +90,7 @@ class ProduceVideoJobTest < ActiveJob::TestCase
 
     generating = @project.reload.scenes.select(&:ai_generating?).map(&:position)
     assert_equal (1..ProduceVideoJob::MAX_AI_IMAGES).to_a, generating
-    assert_equal "2 scenes still need an AI image.", @project.settings.dig("production", "note")
+    assert_equal "2 scenes still need an AI image (over this video's AI image limit).", @project.settings.dig("production", "note")
   end
 
   test "tells the user when the brief's story couldn't be verified" do
@@ -127,5 +127,31 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     end
     assert @project.draft?
     assert @project.producing?
+  end
+
+  test "the AI image limit picked on the form caps the images, and 0 keeps the video to archive pictures" do
+    @project.update!(ai_image_limit: 0)
+
+    produce
+
+    assert_empty @project.reload.scenes.select(&:ai_generating?)
+    assert_equal "2 scenes still need an AI image (over this video's AI image limit).", @project.settings.dig("production", "note")
+    assert_equal 100, @user.reload.credits_balance
+  end
+
+  test "an AI video hook and thumbnail are charged and queued; scene 1 gets no AI image when the hook replaces it" do
+    @project.update!(ai_hook: "runware-ltx-2-3-fast", ai_thumbnail: "1")
+
+    produce(needs_ai: [ 1, 2 ])
+
+    @project.reload
+    assert_equal [ 2 ], @project.scenes.select(&:ai_generating?).map(&:position)
+    hook_credits = Project.hook_format(CreationModels.find("video", "runware-ltx-2-3-fast"), 3).last
+    assert_equal 30, hook_credits, "the scene is under 5 s, so the shortest clip: 5 s x 6 credits"
+    assert_equal 100 - CreditPricing.ai_image * 2 - hook_credits, @user.reload.credits_balance
+    assert_enqueued_jobs 1, only: GenerateHookJob
+    assert_enqueued_jobs 1, only: GenerateThumbnailJob
+    assert_equal "generating", @project.settings.dig("hook", "status")
+    assert_equal "generating", @project.settings.dig("thumbnail", "status")
   end
 end
