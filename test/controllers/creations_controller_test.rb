@@ -282,4 +282,3 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-video-studio-target=breakdown]", text: "20 s × 20 credits/s at 720p"
   end
 end
-
