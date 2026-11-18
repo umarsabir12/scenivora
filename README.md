@@ -473,8 +473,13 @@ credits by that model. The tabs are **Create video**, **Create image**, **Text t
     "Standard video". A shot description (up to 1,000 characters), an optional starting picture
     (upload, or **Animate** on an image result), one of the five looks, shape (landscape 1280x704,
     portrait or square), length 5/10/15/20 s, quality 720p or 1080p, and sound on or off (free).
-    Charged per second: 20 credits at 720p, 30 at 1080p (placeholders); the form shows the total
-    as the options change. Runware takes 1–2 minutes, so the task is sent async and polled every
+    Charged per second: 20 credits at 720p, 30 at 1080p (placeholders). The page is a "studio"
+    (`creations/_video_studio`, styles in `studio.css`): a console (the shot, start frame, look,
+    format) and a sticky monitor that reshapes its preview frame to the chosen shape, shows the
+    start picture or the look's sample, reads the settings back, and shows the cost, disabling
+    Generate when the balance can't cover it (`video_studio_controller.js`). **AI Enhance**
+    (`Ai::PromptEnhancer`, one gpt-4o-mini call, about $0.0002, free to the user and recorded in
+    `ApiUsage` against the user) rewrites a short idea as a detailed shot, with Undo; 10 a minute. Runware takes 1–2 minutes, so the task is sent async and polled every
     8 s (15 minutes at most). The page reminds the user that realistic AI footage needs YouTube's
     "altered or synthetic content" set to Yes.
 - **Looks** (`Ai::ImageGenerator::LOOKS`): Documentary photo, Cinematic film still, Vintage archive

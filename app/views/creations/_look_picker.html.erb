@@ -3,8 +3,8 @@
 <% hints = { "photo" => "Natural, realistic", "cinematic" => "Graded, dramatic light", "vintage" => "Black-and-white or sepia, grain",
              "illustration" => "Visible brush strokes", "watercolor" => "Ink lines, soft washes" } %>
 <fieldset>
-  <legend class="text-xs font-medium uppercase tracking-wide text-zinc-500">Style</legend>
-  <div class="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+  <legend class="<%= local_assigns.fetch(:legend, true) ? "text-xs font-medium uppercase tracking-wide text-zinc-500" : "sr-only" %>">Style</legend>
+  <div class="mt-1 grid gap-2 <%= local_assigns.fetch(:columns, "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5") %>">
     <% Creation::IMAGE_STYLES.each do |value, label| %>
       <label class="group flex cursor-pointer flex-col overflow-hidden rounded-xl border border-white/10 text-sm has-[:checked]:border-amber-400/60 has-[:checked]:bg-amber-400/5">
         <% if Rails.root.join("app/assets/images/looks/#{value}.jpg").exist? %>

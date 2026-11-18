@@ -1,0 +1,212 @@
+<%# Create video's page: a console on the left (shot, start frame, look, format) and a monitor on the
+    right that previews the frame's shape and look, reads back the settings, and shows the cost.
+    video-studio keeps the monitor in step with the form; prompt-enhance runs AI Enhance. %>
+<% rates = @models.to_h { |model| [ model.key, model.credits_per_second || {} ] } %>
+<% samples = Creation::IMAGE_STYLES.keys.select { |look| Rails.root.join("app/assets/images/looks/#{look}.jpg").exist? }
+                                        .to_h { |look| [ look, asset_path("looks/#{look}.jpg") ] } %>
+<% start_picture = @start_from && (@start_from.kind == "image" ? @start_from.file : @start_from.input_image) %>
+<% model = @models.find { |entry| entry.key == @creation.model_key } || @models.first %>
+<% shape_labels = { "landscape" => "16:9", "portrait" => "9:16", "square" => "1:1" } %>
+<% frame_style = { "landscape" => "aspect-ratio: 16 / 9; width: 100%", "portrait" => "aspect-ratio: 9 / 16; width: 36%",
+                   "square" => "aspect-ratio: 1 / 1; width: 64%" }.fetch(@creation.shape, "aspect-ratio: 16 / 9; width: 100%") %>
+<% first_picture = start_picture ? rails_blob_path(start_picture, disposition: "inline") : samples[@creation.style] %>
+<% step = ->(number, title) { tag.p(class: "studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), title ], " ") } } %>
+<% chip = "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2 py-2 text-sm text-zinc-300 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10 has-[:checked]:text-white" %>
+
+<div class="studio space-y-6">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+        <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Create · Video
+      </p>
+      <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
+        Direct a <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">shot</span>
+      </h1>
+      <p class="mt-2 max-w-xl text-sm text-zinc-400">Describe it, pick a look, and an AI clip is rendered in about two minutes. Separate from your YouTube projects.</p>
+    </div>
+  </header>
+
+  <%= form_with model: @creation, url: creations_path("video"), method: :post, id: "creation_form",
+        class: "grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]",
+        data: { controller: "video-studio", action: "change->video-studio#update",
+                video_studio_rates_value: rates.to_json, video_studio_looks_value: Creation::IMAGE_STYLES.to_json,
+                video_studio_samples_value: samples.to_json, video_studio_balance_value: current_user.credits_balance } do |form| %>
+
+    <%# The console %>
+    <div class="studio-grid space-y-7 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7">
+      <section class="space-y-3" data-controller="prompt-enhance" data-prompt-enhance-url-value="<%= enhance_creation_prompt_path("video") %>">
+        <div class="flex items-center justify-between gap-3">
+          <%= step.call("01", form.label(:prompt, "The shot", class: "cursor-pointer")) %>
+          <div class="flex items-center gap-3">
+            <button type="button" hidden class="studio-mono text-[11px] uppercase tracking-wider text-zinc-400 hover:text-zinc-100"
+                    data-prompt-enhance-target="undo" data-action="prompt-enhance#undo">Undo</button>
+            <button type="button" class="inline-flex items-center gap-1.5 rounded-full border border-[#c9a7ff]/40 bg-gradient-to-r from-[#f4b545]/15 to-[#8b7cf6]/20 px-3.5 py-1.5 text-xs font-semibold text-zinc-100 shadow-[0_0_20px_-6px_rgba(139,124,246,.7)] transition hover:from-[#f4b545]/25 hover:to-[#8b7cf6]/35 disabled:cursor-wait disabled:opacity-60"
+                    data-prompt-enhance-target="button" data-action="prompt-enhance#enhance">
+              <span aria-hidden="true">&#10024;</span> AI Enhance
+            </button>
+          </div>
+        </div>
+        <%= form.text_area :prompt, rows: 5, maxlength: Creation::MAX_VIDEO_PROMPT, required: true,
+              placeholder: "A short idea is enough, e.g. \"Ottoman cavalry charging across a dusty plain at golden hour\". Then press AI Enhance.",
+              class: "block w-full resize-y rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10",
+              data: { prompt_enhance_target: "input" } %>
+        <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+          <p class="text-xs text-zinc-500">Say what moves and how the camera moves. People are made up; no real or famous people, text or logos.</p>
+          <p class="studio-mono min-h-4 text-[11px] text-[#c9a7ff]" role="status" data-prompt-enhance-target="status"></p>
+        </div>
+      </section>
+
+      <section class="space-y-3">
+        <%= step.call("02", safe_join([ "Start frame", tag.span("optional", class: "normal-case tracking-normal text-zinc-600") ], " ")) %>
+        <% if start_picture %>
+          <div class="flex items-center gap-4 rounded-xl border border-white/10 bg-black/30 p-2.5">
+            <%= image_tag rails_blob_path(start_picture, disposition: "inline"), alt: "", class: "h-16 w-28 rounded-lg object-cover",
+                  data: { video_studio_target: "startPicture" } %>
+            <p class="min-w-0 flex-1 text-sm text-zinc-300">The clip starts from this picture.</p>
+            <%= form.hidden_field :start_from, value: @start_from.id %>
+            <%= link_to "Remove", creations_path("video"), class: "studio-mono px-2 text-[11px] uppercase tracking-wider text-zinc-400 hover:text-zinc-100" %>
+          </div>
+        <% else %>
+          <label class="group flex cursor-pointer items-center gap-4 rounded-xl border border-dashed border-white/15 bg-black/20 px-4 py-4 transition hover:border-[#f4b545]/50 hover:bg-[#f4b545]/[.03]">
+            <span class="flex size-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-zinc-400 group-hover:text-[#f4b545]" aria-hidden="true">
+              <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5V18a2.25 2.25 0 0 0 2.25 2.25h13.5A2.25 2.25 0 0 0 21 18v-1.5M16.5 7.5 12 3m0 0L7.5 7.5M12 3v13.5"/></svg>
+            </span>
+            <span class="min-w-0">
+              <span class="block text-sm text-zinc-200" data-video-studio-target="fileName">Drop in a picture to animate</span>
+              <span class="block text-xs text-zinc-500">JPEG, PNG or WebP up to 10 MB. Or press <strong>Animate</strong> on a Create image result.</span>
+            </span>
+            <%= form.file_field :input_image, accept: Creation::START_IMAGE_TYPES.join(","), class: "sr-only",
+                  data: { action: "change->video-studio#pick" } %>
+          </label>
+        <% end %>
+      </section>
+
+      <%= form.fields_for :options do |options| %>
+        <section class="space-y-3">
+          <%= step.call("03", "Look") %>
+          <%= render "creations/look_picker", options: options, legend: false, columns: "grid-cols-2 sm:grid-cols-3 2xl:grid-cols-5" %>
+        </section>
+
+        <section class="space-y-4">
+          <%= step.call("04", "Format") %>
+          <div class="grid gap-4 md:grid-cols-3">
+            <fieldset>
+              <legend class="mb-1.5 text-xs text-zinc-500">Shape</legend>
+              <div class="flex gap-2">
+                <% { "landscape" => [ "16:9", "h-2.5 w-4" ], "portrait" => [ "9:16", "h-4 w-2.5" ], "square" => [ "1:1", "size-3.5" ] }.each do |value, (ratio, box)| %>
+                  <label class="<%= chip %> flex-col gap-1 py-2.5">
+                    <%= options.radio_button :shape, value, checked: @creation.shape == value, class: "sr-only" %>
+                    <span class="<%= box %> rounded-[3px] border-[1.5px] border-current" aria-hidden="true"></span>
+                    <span class="studio-mono text-[11px]"><%= ratio %></span>
+                    <span class="sr-only"><%= Creation::VIDEO_SHAPES[value] %></span>
+                  </label>
+                <% end %>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend class="mb-1.5 text-xs text-zinc-500">Length</legend>
+              <div class="flex gap-2">
+                <% Ai::VideoGenerator::DURATIONS.each do |seconds| %>
+                  <label class="<%= chip %> studio-mono py-4 text-xs">
+                    <%= options.radio_button :duration, seconds, checked: @creation.duration == seconds, class: "sr-only" %><%= seconds %>s
+                  </label>
+                <% end %>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend class="mb-1.5 text-xs text-zinc-500">Quality</legend>
+              <div class="flex gap-2">
+                <% Creation::VIDEO_QUALITIES.each do |quality| %>
+                  <label class="<%= chip %> studio-mono py-4 text-xs">
+                    <%= options.radio_button :resolution, quality, checked: @creation.resolution == quality, class: "sr-only" %><%= quality %>
+                  </label>
+                <% end %>
+              </div>
+            </fieldset>
+          </div>
+
+          <label class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/10 bg-black/20 px-4 py-3">
+            <span>
+              <span class="block text-sm text-zinc-200">Generate sound</span>
+              <span class="block text-xs text-zinc-500">Effects and ambience made with the clip, at no extra cost.</span>
+            </span>
+            <%= options.hidden_field :sound, value: "0", id: nil %>
+            <%= options.check_box :sound, { checked: @creation.sound?, class: "peer sr-only" }, "1", nil %>
+            <span class="relative h-6 w-11 shrink-0 rounded-full bg-white/10 transition peer-checked:bg-[#f4b545] peer-focus-visible:ring-2 peer-focus-visible:ring-[#f4b545]/40 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" aria-hidden="true"></span>
+          </label>
+        </section>
+      <% end %>
+    </div>
+
+    <%# The monitor %>
+    <aside class="lg:sticky lg:top-20 lg:self-start">
+      <div class="studio-glow rounded-2xl bg-[#0d0f15] p-4 sm:p-5">
+        <div class="mb-3 flex items-center justify-between">
+          <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.2em] text-zinc-400">
+            <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Monitor
+          </p>
+          <p class="studio-mono text-[11px] text-zinc-500" data-video-studio-target="timecode">00:00:<%= format("%02d", @creation.duration) %>:00</p>
+        </div>
+
+        <div class="flex h-64 items-center justify-center rounded-xl bg-black/50">
+          <div class="relative max-h-full overflow-hidden rounded-lg bg-gradient-to-br from-[#2a2140] via-[#15131c] to-[#3a2a12] transition-all duration-300"
+               style="<%= frame_style %>" data-video-studio-target="frame">
+            <img alt="" class="absolute inset-0 size-full object-cover" <%= "hidden" unless first_picture %> data-video-studio-target="picture"
+                 <% if first_picture %>src="<%= first_picture %>"<% end %>
+                 <% if start_picture %>data-start-url="<%= rails_blob_path(start_picture, disposition: "inline") %>"<% end %>>
+            <div class="studio-grid absolute inset-0 opacity-60"></div>
+            <div class="studio-scan pointer-events-none absolute inset-0"></div>
+            <% %w[top-2.5\ left-2.5\ border-t\ border-l top-2.5\ right-2.5\ border-t\ border-r bottom-2.5\ left-2.5\ border-b\ border-l bottom-2.5\ right-2.5\ border-b\ border-r].each do |corner| %>
+              <span class="absolute size-4 border-white/60 <%= corner %>" aria-hidden="true"></span>
+            <% end %>
+            <p class="studio-mono absolute bottom-2.5 left-1/2 max-w-[85%] -translate-x-1/2 truncate whitespace-nowrap rounded bg-black/60 px-2 py-0.5 text-[10px] uppercase tracking-wider text-zinc-200"
+               data-video-studio-target="caption"><%= Creation::IMAGE_STYLES[@creation.style] %></p>
+          </div>
+        </div>
+
+        <dl class="studio-mono mt-4 divide-y divide-white/5 text-[12px]">
+          <% [ [ "Engine", "engine", model.name ], [ "Look", "look", Creation::IMAGE_STYLES[@creation.style] ],
+               [ "Format", "format", "#{shape_labels[@creation.shape]} · #{@creation.resolution}" ],
+               [ "Length", "length", "#{@creation.duration} s" ], [ "Sound", "sound", @creation.sound? ? "On" : "Off" ] ].each do |label, target, value| %>
+            <div class="flex items-center justify-between gap-3 py-2">
+              <dt class="uppercase tracking-wider text-zinc-500"><%= label %></dt>
+              <dd class="truncate text-zinc-200" data-video-studio-target="<%= target %>"><%= value %></dd>
+            </div>
+          <% end %>
+        </dl>
+
+        <div class="mt-3">
+          <%= form.label :model_key, "Engine", class: "sr-only" %>
+          <%= form.select :model_key, @models.map { |entry| [ entry.name, entry.key ] }, {},
+                class: "studio-mono block w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-xs text-zinc-200 focus:border-[#f4b545]/60 focus:outline-none",
+                data: { video_studio_target: "model" } %>
+        </div>
+
+        <div class="mt-5 flex items-end justify-between gap-3">
+          <div>
+            <p class="studio-mono text-[11px] uppercase tracking-wider text-zinc-500">Cost</p>
+            <p class="studio-display text-4xl font-extrabold leading-none text-white">
+              <% cost = CreationModels.credits_for(model, @creation.prompt, @creation.options) %>
+              <span data-video-studio-target="total"><%= cost %></span>
+              <span class="text-lg font-semibold text-zinc-400">credits</span>
+            </p>
+          </div>
+          <% short = cost > current_user.credits_balance %>
+          <p class="text-right text-xs <%= short ? "text-red-300" : "text-zinc-500" %>" data-video-studio-target="balance">
+            <%= short ? "You have #{current_user.credits_balance}. Not enough." : "You have #{pluralize(current_user.credits_balance, "credit")}" %>
+          </p>
+        </div>
+
+        <%= form.button type: "submit", class: "studio-generate mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold uppercase tracking-[.14em] text-zinc-950 transition disabled:cursor-not-allowed disabled:opacity-50",
+              disabled: short, data: { video_studio_target: "generate" } do %>
+          <svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28A1 1 0 0 0 8 5.14Z"/></svg>
+          Generate clip
+        <% end %>
+        <p class="mt-2 text-center text-[11px] text-zinc-500">About 2 minutes. Credits are refunded if it fails.</p>
+        <p class="mt-3 rounded-lg border border-amber-400/20 bg-amber-400/[.06] px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
+          Realistic AI footage: when a video uses it, set YouTube's "altered or synthetic content" to Yes.
+        </p>
+      </div>
+    </aside>
+  <% end %>
+</div>

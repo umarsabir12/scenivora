@@ -1,0 +1,60 @@
+/* Create video's studio layout (creations/_video_studio). Everything is scoped to .studio, since
+   Propshaft loads every stylesheet on every page. Colours match the landing page. */
+@property --studio-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes studio-spin { to { --studio-angle: 360deg; } }
+@keyframes studio-scan { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
+@keyframes studio-pulse { 50% { opacity: .25; } }
+
+.studio {
+  --studio-amber: #f4b545;
+  --studio-violet: #8b7cf6;
+  --studio-teal: #7cc7b5;
+
+  .studio-display { font-family: "Big Shoulders Display", "Inter", sans-serif; }
+  .studio-mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+
+  /* A faint editing-grid behind the console and monitor. */
+  .studio-grid {
+    background-image:
+      linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  /* A light that runs round the edge: the monitor panel and the Generate button. */
+  .studio-glow { position: relative; isolation: isolate; }
+  .studio-glow::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    padding: 1px;
+    background: conic-gradient(from var(--studio-angle), transparent 0 55%, var(--studio-amber) 70%,
+                var(--studio-violet) 82%, transparent 95%);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: studio-spin 6s linear infinite;
+  }
+
+  .studio-generate {
+    background: linear-gradient(100deg, #f4b545, #f7cf86 45%, #f4b545);
+    box-shadow: 0 0 0 1px rgba(244, 181, 69, .4), 0 8px 32px -6px rgba(244, 181, 69, .55);
+  }
+  .studio-generate:not(:disabled):hover { box-shadow: 0 0 0 1px rgba(244, 181, 69, .7), 0 10px 40px -4px rgba(244, 181, 69, .75); }
+
+  .studio-scan {
+    background: linear-gradient(180deg, transparent, rgba(244, 181, 69, .10) 48%, rgba(244, 181, 69, .22) 50%, transparent 52%);
+    animation: studio-scan 3.5s linear infinite;
+  }
+
+  .studio-rec { animation: studio-pulse 1.4s ease-in-out infinite; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .studio-glow::before, .studio-scan, .studio-rec { animation: none; }
+  }
+}
