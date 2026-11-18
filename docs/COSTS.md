@@ -102,7 +102,20 @@ length, or several hundred scripts with no voice-over.
   AI picture), 78–99 s to make, 1280x704 at 24 fps. Not confirmed: the commercial-use licence for
   the output. A still archive photo came out as little more than a slow zoom, which the render does
   for free; it earns its cost on shots with movement (cavalry, water, fire).
-  Create video charges 20 credits per second at 720p and 30 at 1080p (placeholders).
+- **Other Create video engines on Runware** (model pages read 2026-11-19; list prices, not yet
+  measured):
+  - **Wan 3.0 (`alibaba:wan@3.0`):** $0.05/s at 480p, $0.10 at 720p, $0.20 at 1080p. A 70% promotion
+    was running ($0.015/$0.03/$0.06). 2–30 s, sound switch.
+  - **LTX-2.3 Fast (`lightricks:ltx@2.3-fast`):** $0.03/s "720p", $0.06 "1080p", $0.12 "2K". Sizes
+    must be multiples of 64 and the page doesn't say which sizes fall in which tier: its own example
+    prices 1280x768 at the 1080p rate. We send 1024x576 and assume the $0.03 tier until measured.
+  - **MiniMax H3 Lite (`minimax:h3@lite`):** $0.025/s at 480p, $0.04 at 768p (no 720p). A 50%
+    promotion was running. 4–15 s.
+  - FLUX 3 Video's $0.04/s is its draft mode only, which can't start from a picture.
+  - Licences: no page states commercial-use terms for the output.
+- **Create video credits:** 1 credit = $0.01 to the user, and a second costs 2x the list price,
+  rounded up: Cinematic (FLUX) 34 at 720p / 58 at 1080p, Balanced (Wan) 10 / 20 / 40, Fast (LTX) 6,
+  Draft (MiniMax) 5 / 8. Pricing on list prices keeps the margin when promotions end.
 - **AI Enhance (Create video), `gpt-4o-mini`: measured $0.000096 per call** (2026-11-19). Free to
   the user; recorded in `ApiUsage` against the user.
 

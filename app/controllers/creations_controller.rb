@@ -47,7 +47,7 @@ class CreationsController < ApplicationController
 
     result = Ai::PromptEnhancer.new.call(
       prompt: prompt.first(Creation::MAX_VIDEO_PROMPT),
-      duration: params[:duration].to_i.presence_in(Ai::VideoGenerator::DURATIONS) || Ai::VideoGenerator::DURATIONS.first,
+      duration: params[:duration].to_i.presence_in(CreationModels.video_durations) || CreationModels.video_durations.first,
       shape: params[:shape].presence_in(Creation::VIDEO_SHAPES.keys) || "landscape",
       starts_from_picture: params[:starts_from_picture] == "true"
     )

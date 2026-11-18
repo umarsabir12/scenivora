@@ -38,8 +38,9 @@ class Ai::VideoGeneratorTest < ActiveSupport::TestCase
     http
   end
 
-  def generator(http, waits: [])
-    Ai::VideoGenerator.new(client: http, wait: ->(seconds) { waits << seconds }, download: ->(url) { "mp4 from #{url}" })
+  def generator(http, waits: [], key: "runware-flux-3-video")
+    Ai::VideoGenerator.new(spec: CreationModels.find("video", key), client: http, wait: ->(seconds) { waits << seconds },
+                           download: ->(url) { "mp4 from #{url}" })
   end
 
   def call(generator, **options)
@@ -112,6 +113,49 @@ class Ai::VideoGeneratorTest < ActiveSupport::TestCase
 
     assert_raises(ArgumentError) { call(generator(http), duration: 7) }
     assert_raises(ArgumentError) { call(generator(http), resolution: "4k") }
+    assert_empty http.posts
+  end
+
+  test "Wan 3.0 gets its own sizes and settings: sound switch, and no prompt rewriting of its own" do
+    http = http_finishing_after(0)
+
+    call(generator(http, key: "runware-wan-3"), duration: 30, resolution: "720p", sound: false)
+
+    task = http.posts.first.sole
+    assert_equal [ "alibaba:wan@3.0", 30, 1280, 720 ], task.values_at(:model, :duration, :width, :height)
+    assert_equal({ promptExtend: false, audio: false }, task[:settings])
+  end
+
+  test "LTX-2.3 Fast takes sizes in multiples of 64 and has no sound switch" do
+    http = http_finishing_after(0)
+
+    call(generator(http, key: "runware-ltx-2-3-fast"), resolution: "576p", shape: "portrait")
+
+    task = http.posts.first.sole
+    assert_equal [ "lightricks:ltx@2.3-fast", 576, 1024 ], task.values_at(:model, :width, :height)
+    assert_equal({ enhancePrompt: false }, task[:settings])
+  end
+
+  test "MiniMax H3 Lite sends no settings, and with a starting picture sends the quality instead of a size" do
+    http = http_finishing_after(0)
+    call(generator(http, key: "runware-minimax-h3-lite"), resolution: "768p")
+    task = http.posts.first.sole
+    assert_equal [ "minimax:h3@lite", 1344, 768 ], task.values_at(:model, :width, :height)
+    assert_nil task[:settings]
+    assert_nil task[:resolution]
+
+    http = http_finishing_after(0)
+    call(generator(http, key: "runware-minimax-h3-lite"), resolution: "480p", image: "\xFF\xD8".b)
+    task = http.posts.first.sole
+    assert_equal "480p", task[:resolution]
+    assert_nil task[:width]
+  end
+
+  test "a length or quality the engine doesn't offer is refused before anything is sent" do
+    http = SequenceHttp.new(ACCEPTED)
+
+    assert_raises(ArgumentError) { call(generator(http, key: "runware-minimax-h3-lite"), duration: 20, resolution: "480p") }
+    assert_raises(ArgumentError) { call(generator(http, key: "runware-ltx-2-3-fast"), resolution: "720p") }
     assert_empty http.posts
   end
 end

@@ -64,7 +64,7 @@ class GenerateCreationJob < ApplicationJob
     # One clip, from the prompt alone or from a starting picture.
     def make_video(creation)
       start = creation.input_image
-      result = Ai::VideoGenerator.new(model: creation.model.model).call(
+      result = Ai::VideoGenerator.new(spec: creation.model).call(
         prompt: creation.prompt, style: creation.style, shape: creation.shape, duration: creation.duration,
         resolution: creation.resolution, sound: creation.sound?,
         image: (start.download if start.attached?), image_type: (start.content_type if start.attached?)

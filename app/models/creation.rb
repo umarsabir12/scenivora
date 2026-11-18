@@ -10,7 +10,6 @@ class Creation < ApplicationRecord
   IMAGE_SIZES = { "1536x1024" => "Landscape", "1024x1536" => "Portrait", "1024x1024" => "Square" }.freeze
   MAX_VIDEO_PROMPT = 1_000
   VIDEO_SHAPES = { "landscape" => "Landscape", "portrait" => "Portrait", "square" => "Square" }.freeze
-  VIDEO_QUALITIES = Ai::VideoGenerator::SIZES.keys.freeze
   START_IMAGE_TYPES = %w[image/jpeg image/png image/webp].freeze
   MAX_START_IMAGE_BYTES = 10.megabytes
 
@@ -86,8 +85,10 @@ class Creation < ApplicationRecord
     def video_options
       errors.add(:base, "Choose a style") unless IMAGE_STYLES.key?(style)
       errors.add(:base, "Choose a shape") unless VIDEO_SHAPES.key?(shape)
-      errors.add(:base, "Choose a length") unless Ai::VideoGenerator::DURATIONS.include?(duration)
-      errors.add(:base, "Choose a quality") unless VIDEO_QUALITIES.include?(resolution)
+      return unless model
+
+      errors.add(:base, "This engine doesn't make #{duration}-second clips") unless model.durations.include?(duration)
+      errors.add(:base, "This engine doesn't offer #{resolution}") unless model.qualities.include?(resolution)
       return unless input_image.attached?
 
       errors.add(:base, "The starting image must be a JPEG, PNG or WebP") unless START_IMAGE_TYPES.include?(input_image.content_type)

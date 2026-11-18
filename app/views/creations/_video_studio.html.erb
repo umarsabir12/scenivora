@@ -1,7 +1,8 @@
 <%# Create video's page: a console on the left (shot, start frame, look, format) and a monitor on the
     right that previews the frame's shape and look, reads back the settings, and shows the cost.
     video-studio keeps the monitor in step with the form; prompt-enhance runs AI Enhance. %>
-<% rates = @models.to_h { |model| [ model.key, model.credits_per_second || {} ] } %>
+<% engines = @models.to_h { |entry| [ entry.key, { rates: entry.credits_per_second.to_h, durations: entry.durations, qualities: entry.qualities, audio: entry.audio == true } ] } %>
+<% all_qualities = @models.flat_map(&:qualities).uniq.sort_by(&:to_i) %>
 <% samples = Creation::IMAGE_STYLES.keys.select { |look| Rails.root.join("app/assets/images/looks/#{look}.jpg").exist? }
                                         .to_h { |look| [ look, asset_path("looks/#{look}.jpg") ] } %>
 <% start_picture = @start_from && (@start_from.kind == "image" ? @start_from.file : @start_from.input_image) %>
@@ -29,7 +30,7 @@
   <%= form_with model: @creation, url: creations_path("video"), method: :post, id: "creation_form",
         class: "grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]",
         data: { controller: "video-studio", action: "change->video-studio#update",
-                video_studio_rates_value: rates.to_json, video_studio_looks_value: Creation::IMAGE_STYLES.to_json,
+                video_studio_engines_value: engines.to_json, video_studio_looks_value: Creation::IMAGE_STYLES.to_json,
                 video_studio_samples_value: samples.to_json, video_studio_balance_value: current_user.credits_balance } do |form| %>
 
     <%# The console %>
@@ -106,8 +107,9 @@
             <fieldset>
               <legend class="mb-1.5 text-xs text-zinc-500">Length</legend>
               <div class="flex gap-2">
-                <% Ai::VideoGenerator::DURATIONS.each do |seconds| %>
-                  <label class="<%= chip %> studio-mono py-4 text-xs">
+                <% CreationModels.video_durations.each do |seconds| %>
+                  <label class="<%= chip %> studio-mono py-4 text-xs" <%= "hidden" unless model.durations.include?(seconds) %>
+                         data-video-studio-target="durationChoice" data-value="<%= seconds %>">
                     <%= options.radio_button :duration, seconds, checked: @creation.duration == seconds, class: "sr-only" %><%= seconds %>s
                   </label>
                 <% end %>
@@ -116,8 +118,9 @@
             <fieldset>
               <legend class="mb-1.5 text-xs text-zinc-500">Quality</legend>
               <div class="flex gap-2">
-                <% Creation::VIDEO_QUALITIES.each do |quality| %>
-                  <label class="<%= chip %> studio-mono py-4 text-xs">
+                <% all_qualities.each do |quality| %>
+                  <label class="<%= chip %> studio-mono py-4 text-xs" <%= "hidden" unless model.qualities.include?(quality) %>
+                         data-video-studio-target="qualityChoice" data-value="<%= quality %>">
                     <%= options.radio_button :resolution, quality, checked: @creation.resolution == quality, class: "sr-only" %><%= quality %>
                   </label>
                 <% end %>
@@ -128,11 +131,14 @@
           <label class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/10 bg-black/20 px-4 py-3">
             <span>
               <span class="block text-sm text-zinc-200">Generate sound</span>
-              <span class="block text-xs text-zinc-500">Effects and ambience made with the clip, at no extra cost.</span>
+              <span class="block text-xs text-zinc-500" data-video-studio-target="soundNote">
+                <%= model.audio ? "Effects and ambience made with the clip, at no extra cost." : "This engine has no sound switch." %>
+              </span>
             </span>
             <%= options.hidden_field :sound, value: "0", id: nil %>
-            <%= options.check_box :sound, { checked: @creation.sound?, class: "peer sr-only" }, "1", nil %>
-            <span class="relative h-6 w-11 shrink-0 rounded-full bg-white/10 transition peer-checked:bg-[#f4b545] peer-focus-visible:ring-2 peer-focus-visible:ring-[#f4b545]/40 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" aria-hidden="true"></span>
+            <%= options.check_box :sound, { checked: @creation.sound?, disabled: !model.audio, class: "peer sr-only",
+                  data: { video_studio_target: "soundSwitch" } }, "1", nil %>
+            <span class="relative h-6 w-11 shrink-0 rounded-full bg-white/10 transition peer-checked:bg-[#f4b545] peer-focus-visible:ring-2 peer-focus-visible:ring-[#f4b545]/40 peer-disabled:opacity-40 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" aria-hidden="true"></span>
           </label>
         </section>
       <% end %>
@@ -177,7 +183,7 @@
 
         <div class="mt-3">
           <%= form.label :model_key, "Engine", class: "sr-only" %>
-          <%= form.select :model_key, @models.map { |entry| [ entry.name, entry.key ] }, {},
+          <%= form.select :model_key, @models.map { |entry| [ "#{entry.name} · #{entry.credit_label}", entry.key ] }, {},
                 class: "studio-mono block w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-xs text-zinc-200 focus:border-[#f4b545]/60 focus:outline-none",
                 data: { video_studio_target: "model" } %>
         </div>

@@ -469,11 +469,17 @@ credits by that model. The tabs are **Create video**, **Create image**, **Text t
     click opens a viewer with the whole prompt, details, download and "Use this prompt again"; a
     failed image has "Try again". Both open the form filled in from that result (`?from=<id>`).
     The viewer's **Animate** opens Create video with that image as the starting picture.
-  - **Create video:** FLUX 3 Video on Runware (`bfl:flux@3-video`, `Ai::VideoGenerator`), shown as
-    "Standard video". A shot description (up to 1,000 characters), an optional starting picture
-    (upload, or **Animate** on an image result), one of the five looks, shape (landscape 1280x704,
-    portrait or square), length 5/10/15/20 s, quality 720p or 1080p, and sound on or off (free).
-    Charged per second: 20 credits at 720p, 30 at 1080p (placeholders). The page is a "studio"
+  - **Create video:** four engines on Runware, each with its own lengths, sizes and settings in
+    `config/creation_models.yml` (`Ai::VideoGenerator` reads them): **Cinematic** (FLUX 3 Video,
+    720p/1080p, 5–20 s, sound switch), **Balanced** (Wan 3.0, 480p/720p/1080p, 5–30 s, sound
+    switch), **Fast** (LTX-2.3 Fast, 576p, 5–20 s, sizes in multiples of 64) and **Draft** (MiniMax
+    H3 Lite, 480p/768p, 5–15 s; with a starting picture it takes the picture's shape). A shot
+    description (up to 1,000 characters), an optional starting picture (upload, or **Animate** on
+    an image result), one of the five looks, shape, length, quality and sound where the engine has
+    a switch. The studio hides choices the chosen engine can't do.
+    Charged per second by engine and quality: 1 credit = $0.01 and a second costs 2x the list
+    price, rounded up (placeholders until pricing is decided): Cinematic 34/58, Balanced 10/20/40,
+    Fast 6, Draft 5/8 credits per second. The page is a "studio"
     (`creations/_video_studio`, styles in `studio.css`): a console (the shot, start frame, look,
     format) and a sticky monitor that reshapes its preview frame to the chosen shape, shows the
     start picture or the look's sample, reads the settings back, and shows the cost, disabling

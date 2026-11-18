@@ -146,28 +146,35 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "textarea[name=?]", "creation[prompt]", text: ""
   end
 
-  def video_params(duration: "5", resolution: "720p", **extra)
-    { creation: { model_key: "runware-flux-3-video", prompt: "Cavalry charging at dawn",
+  def video_params(duration: "5", resolution: "720p", model_key: "runware-flux-3-video", **extra)
+    { creation: { model_key: model_key, prompt: "Cavalry charging at dawn",
                   options: { style: "cinematic", shape: "landscape", duration: duration, resolution: resolution, sound: "1" } }.merge(extra) }
   end
 
-  test "create video charges credits per second at the chosen quality" do
-    @user.update!(credits_balance: 500)
+  test "create video charges each engine's credits per second at the chosen quality" do
+    @user.update!(credits_balance: 1_000)
 
     assert_enqueued_with(job: GenerateCreationJob) { post creations_url("video"), params: video_params(duration: "10", resolution: "1080p") }
-
-    creation = @user.creations.last
-    assert_equal 300, creation.credits_charged
-    assert_equal 200, @user.reload.credits_balance
+    creation = Creation.order(:id).last
+    assert_equal 580, creation.credits_charged
     assert_equal [ 10, "1080p", true ], [ creation.duration, creation.resolution, creation.sound? ]
+
+    post creations_url("video"), params: video_params(duration: "30", resolution: "480p", model_key: "runware-wan-3")
+    assert_equal 300, Creation.order(:id).last.credits_charged
+
+    post creations_url("video"), params: video_params(duration: "15", resolution: "768p", model_key: "runware-minimax-h3-lite")
+    assert_equal 120, Creation.order(:id).last.credits_charged
+    assert_equal 0, @user.reload.credits_balance
   end
 
-  test "a video length or quality the model doesn't offer is refused before charging" do
+  test "a length or quality the engine doesn't offer is refused before charging" do
     @user.update!(credits_balance: 500)
 
     post creations_url("video"), params: video_params(duration: "7")
+    assert_equal "This engine doesn't make 7-second clips", flash[:alert]
 
-    assert_equal "Choose a length", flash[:alert]
+    post creations_url("video"), params: video_params(duration: "20", model_key: "runware-minimax-h3-lite")
+    assert_equal "This engine doesn't make 20-second clips and This engine doesn't offer 720p", flash[:alert]
     assert_equal 500, @user.reload.credits_balance
   end
 

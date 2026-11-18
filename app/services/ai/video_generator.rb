@@ -3,19 +3,14 @@ require "net/http"
 require "securerandom"
 
 module Ai
-  # Makes one short AI clip for the Create video tool with FLUX 3 Video on Runware
-  # (https://runware.ai/docs/models/bfl-flux-3-video). Like Ai::ImageGenerator, it adds the look and
+  # Makes one short AI clip for the Create video tool with a video model on Runware (FLUX 3 Video,
+  # Wan 3.0, LTX-2.3 Fast, MiniMax H3 Lite). Each model's sizes, lengths and fixed settings come from
+  # its entry in config/creation_models.yml, since they differ (LTX wants multiples of 64, MiniMax
+  # takes no width/height with a starting picture). Like Ai::ImageGenerator, it adds the look and
   # the safety rules to every prompt. A clip takes Runware a minute or two, so the task is sent async
-  # and polled. Measured 2026-11-18: 5 s at 720p cost $0.8571 and took 80-100 s, 1280x704 at 24 fps.
+  # and polled. Measured 2026-11-18 (FLUX): 5 s at 720p cost $0.8571 and took 80-100 s, 24 fps.
   class VideoGenerator
     PROVIDER = "runware".freeze
-    DEFAULT_MODEL = "bfl:flux@3-video".freeze
-    # The only sizes FLUX 3 Video takes, by quality and shape.
-    SIZES = {
-      "720p" => { "landscape" => [ 1280, 704 ], "portrait" => [ 704, 1280 ], "square" => [ 960, 960 ] },
-      "1080p" => { "landscape" => [ 1920, 1088 ], "portrait" => [ 1088, 1920 ], "square" => [ 1440, 1440 ] }
-    }.freeze
-    DURATIONS = [ 5, 10, 15, 20 ].freeze
     POLL_SECONDS = 8
     MAX_WAIT_SECONDS = 15 * 60
 
@@ -36,12 +31,13 @@ module Ai
 
     Result = Data.define(:video, :content_type, :provider, :model, :cost_usd)
 
-    attr_reader :model
+    attr_reader :spec
 
-    # client: anything with post(tasks) returning [HTTP status, parsed body] (tests).
-    # wait: how to wait between polls (tests). download: url -> bytes (tests).
-    def initialize(model: nil, client: nil, wait: ->(seconds) { sleep(seconds) }, download: nil)
-      @model = model.presence || DEFAULT_MODEL
+    # spec: a CreationModels video model; the first one by default. client: anything with
+    # post(tasks) returning [HTTP status, parsed body] (tests). wait: how to wait between polls
+    # (tests). download: url -> bytes (tests).
+    def initialize(spec: CreationModels.for("video").first, client: nil, wait: ->(seconds) { sleep(seconds) }, download: nil)
+      @spec = spec
       @client = client
       @wait = wait
       @download = download || method(:fetch)
@@ -51,21 +47,28 @@ module Ai
     def call(prompt:, style:, shape:, duration:, resolution:, sound: true, image: nil, image_type: "image/jpeg")
       rules = STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown video style: #{style}" }
       rules = "#{rules} #{ImageGenerator::ANONYMOUS_RULE}" if prompt.match?(ImageGenerator::PEOPLE_WORDS)
-      width, height = SIZES.fetch(resolution) { raise ArgumentError, "Unknown quality: #{resolution}" }
-                           .fetch(shape) { raise ArgumentError, "Unknown shape: #{shape}" }
-      raise ArgumentError, "Unknown length: #{duration}" unless DURATIONS.include?(duration)
+      width, height = spec.sizes.to_h.fetch(resolution) { raise ArgumentError, "Unknown quality: #{resolution}" }
+                          .fetch(shape) { raise ArgumentError, "Unknown shape: #{shape}" }
+      raise ArgumentError, "Unknown length: #{duration}" unless spec.durations.include?(duration)
 
       task_uuid = SecureRandom.uuid
-      task = { taskType: "videoInference", taskUUID: task_uuid, model: model,
-               positivePrompt: "#{prompt.strip}\n\n#{rules} #{NO_MARKS}", duration: duration, width: width, height: height,
-               settings: { audio: sound, safetyTolerance: 2 }, outputFormat: "MP4", includeCost: true, deliveryMethod: "async" }
+      task = { taskType: "videoInference", taskUUID: task_uuid, model: spec.model,
+               positivePrompt: "#{prompt.strip}\n\n#{rules} #{NO_MARKS}", duration: duration,
+               outputFormat: "MP4", includeCost: true, deliveryMethod: "async" }
+      if image && spec.picture_sets_size
+        task[:resolution] = resolution
+      else
+        task.merge!(width: width, height: height)
+      end
+      settings = spec.settings.to_h.merge(spec.audio ? { "audio" => sound } : {})
+      task[:settings] = settings.transform_keys(&:to_sym) if settings.any?
       task[:inputs] = { frameImages: [ "data:#{image_type};base64,#{Base64.strict_encode64(image)}" ] } if image
 
       _status, body = client.post([ task ])
       raise_error(body["errors"]) if body["errors"].present?
 
       item = finished_task(task_uuid)
-      Result.new(video: @download.call(item["videoURL"]), content_type: "video/mp4", provider: PROVIDER, model: model,
+      Result.new(video: @download.call(item["videoURL"]), content_type: "video/mp4", provider: PROVIDER, model: spec.model,
                  cost_usd: item["cost"].to_d.round(6))
     end
 

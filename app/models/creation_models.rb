@@ -3,7 +3,10 @@ module CreationModels
   KINDS = %w[video image speech text].freeze
 
   Model = Data.define(:key, :name, :provider, :model, :price, :credits_per_1000_characters, :credits_per_image,
-                      :credits_per_second) do
+                      :credits_per_second, :durations, :sizes, :audio, :settings, :picture_sets_size) do
+    # Video models: the qualities offered, e.g. ["720p", "1080p"].
+    def qualities = sizes.to_h.keys
+
     # For the model picker, e.g. "1 credit per 1,000 characters".
     def credit_label
       if credits_per_second
@@ -20,6 +23,11 @@ module CreationModels
     Array(config[kind]).map do |entry|
       Model.new(**Model.members.index_with { |member| entry[member.to_s] })
     end
+  end
+
+  # Every length any video model offers, for the length choices on Create video.
+  def self.video_durations
+    self.for("video").flat_map(&:durations).compact.uniq.sort
   end
 
   def self.find(kind, key)

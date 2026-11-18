@@ -159,7 +159,7 @@ class GenerateCreationJobTest < ActiveJob::TestCase
   end
 
   def video_creation(image: nil)
-    @user.update!(credits_balance: 200)
+    @user.update!(credits_balance: 270)
     Creation.start!(@user, kind: "video", model_key: "runware-flux-3-video", prompt: "Cavalry charging at dawn", input_image: image,
                            options: { "style" => "vintage", "shape" => "landscape", "duration" => "5", "resolution" => "720p", "sound" => "0" })
   end
@@ -167,7 +167,7 @@ class GenerateCreationJobTest < ActiveJob::TestCase
   test "makes the clip with the chosen options, from the starting picture, and records its cost" do
     picture = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("\xFF\xD8jpeg".b), filename: "start.jpg", content_type: "image/jpeg")
     creation = video_creation(image: picture)
-    assert_equal 100, creation.credits_charged
+    assert_equal 170, creation.credits_charged
     videos = FakeVideos.new
 
     with_stubbed_new(Ai::VideoGenerator, videos) { GenerateCreationJob.perform_now(creation) }
@@ -185,13 +185,13 @@ class GenerateCreationJobTest < ActiveJob::TestCase
 
   test "a failed clip refunds its credits" do
     creation = video_creation
-    assert_equal 100, @user.reload.credits_balance
+    assert_equal 100, @user.reload.credits_balance, "270 less 170 for 5 s at 720p"
 
     with_stubbed_new(Ai::VideoGenerator, FakeVideos.new(error: Ai::Error.new("Video generation failed: Content flagged."))) do
       GenerateCreationJob.perform_now(creation)
     end
 
     assert creation.reload.failed?
-    assert_equal 200, @user.reload.credits_balance
+    assert_equal 270, @user.reload.credits_balance
   end
 end
