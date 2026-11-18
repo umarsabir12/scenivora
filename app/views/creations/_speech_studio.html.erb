@@ -1,0 +1,167 @@
+<%# Text to speech's page, styled like the video and image studios (studio.css): a console on the left
+    (engine, the script, voice, delivery) and a monitor on the right with a waveform that moves while a
+    voice sample plays, a readout, and the cost. speech-studio keeps the monitor in step and plays samples. %>
+<% model = @models.find { |entry| entry.key == @creation.model_key } || @models.first %>
+<% voice = @creation.voice.presence_in(Ai::SpeechGenerator::VOICES.keys) || Ai::SpeechGenerator::VOICES.keys.first %>
+<% speed = @creation.speed.nonzero? || 1.0 %>
+<% characters = @creation.prompt.to_s.length %>
+<% step = ->(number, title) { tag.p(class: "studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), title ], " ") } } %>
+
+<div class="studio space-y-6">
+  <header>
+    <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Create · Voice
+    </p>
+    <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
+      Give it a <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">voice</span>
+    </h1>
+    <p class="mt-2 max-w-xl text-sm text-zinc-400">Paste a script, pick a narrator and a pace, and get a mastered MP3. Separate from your YouTube projects.</p>
+  </header>
+
+  <%= form_with model: @creation, url: creations_path("speech"), method: :post, id: "creation_form",
+        class: "grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]",
+        data: { controller: "speech-studio", action: "change->speech-studio#update input->speech-studio#update",
+                speech_studio_prices_value: @models.to_h { |entry| [ entry.key, entry.credits_per_1000_characters.to_i ] }.to_json,
+                speech_studio_voices_value: Ai::SpeechGenerator::VOICES.to_json, speech_studio_balance_value: current_user.credits_balance } do |form| %>
+
+    <%# The console %>
+    <div class="studio-grid space-y-7 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7">
+      <section class="space-y-3">
+        <%= step.call("01", "Engine") %>
+        <div class="grid grid-cols-2 gap-2 xl:grid-cols-4">
+          <% @models.each do |entry| %>
+            <label class="flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]"
+                   data-speech-studio-target="engineCard" data-key="<%= entry.key %>" data-label="<%= [ entry.name, entry.product ].compact.join(" · ") %>">
+              <%= form.radio_button :model_key, entry.key, checked: entry.key == model.key, class: "sr-only" %>
+              <span class="studio-mono text-[10px] uppercase tracking-[.2em] text-[#f4b545]"><%= entry.name %></span>
+              <% if entry.product %><span class="text-sm font-semibold text-zinc-100"><%= entry.product %></span><% end %>
+              <% if entry.tagline %><span class="text-xs leading-snug text-zinc-500"><%= entry.tagline %></span><% end %>
+              <span class="mt-auto border-t border-white/5 pt-2">
+                <span class="studio-display text-2xl font-extrabold leading-none text-white"><%= entry.credits_per_1000_characters %></span>
+                <span class="text-xs text-zinc-400"><%= "credit".pluralize(entry.credits_per_1000_characters) %> per 1,000 characters</span>
+              </span>
+            </label>
+          <% end %>
+        </div>
+      </section>
+
+      <section class="space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <%= step.call("02", form.label(:prompt, "The script", class: "cursor-pointer")) %>
+          <p class="studio-mono text-[11px] text-zinc-500">
+            <span data-speech-studio-target="count"><%= number_with_delimiter(characters) %></span> / <%= number_with_delimiter(Creation::MAX_SPEECH_CHARACTERS) %>
+          </p>
+        </div>
+        <%= form.text_area :prompt, rows: 9, maxlength: Creation::MAX_SPEECH_CHARACTERS, required: true,
+              placeholder: "Paste or type what the narrator should read. Up to 10,000 characters; long text is voiced in parts and joined into one MP3.",
+              class: "block w-full resize-y rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10",
+              data: { speech_studio_target: "input" } %>
+        <p class="text-xs text-zinc-500">Write numbers and names the way they should be said. Line breaks make natural pauses.</p>
+      </section>
+
+      <%= form.fields_for :options do |options| %>
+        <section class="space-y-3">
+          <%= step.call("03", "Voice") %>
+          <fieldset>
+            <legend class="sr-only">Voice</legend>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              <% Ai::SpeechGenerator::VOICES.each do |name, description| %>
+                <% src = voice_sample_source(name, @samples[name]) %>
+                <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]">
+                  <%= options.radio_button :voice, name, checked: voice == name, class: "sr-only" %>
+                  <% if src %>
+                    <button type="button" class="group/play flex size-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/5 text-zinc-200 transition hover:border-[#f4b545]/60 hover:text-[#f4b545] aria-pressed:border-[#f4b545] aria-pressed:bg-[#f4b545] aria-pressed:text-zinc-950"
+                            aria-pressed="false" aria-label="Play the <%= name %> sample" data-src="<%= src %>" data-voice="<%= name %>"
+                            data-speech-studio-target="player" data-action="speech-studio#play">
+                      <svg class="size-4 group-aria-pressed/play:hidden" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28A1 1 0 0 0 8 5.14Z"/></svg>
+                      <svg class="hidden size-4 group-aria-pressed/play:block" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+                    </button>
+                  <% else %>
+                    <span id="voice_sample_<%= name %>" class="shrink-0"><%= render "voice_samples/sample", voice_name: name, sample: @samples[name] %></span>
+                  <% end %>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-semibold capitalize text-zinc-100"><%= name %></span>
+                    <span class="block text-xs text-zinc-500"><%= description %></span>
+                  </span>
+                </label>
+              <% end %>
+            </div>
+          </fieldset>
+        </section>
+
+        <section class="space-y-3">
+          <%= step.call("04", "Delivery") %>
+          <div class="rounded-xl border border-white/10 bg-black/20 px-4 py-4">
+            <div class="flex items-center justify-between">
+              <%= options.label :speed, "Speed", class: "text-sm text-zinc-200" %>
+              <output class="studio-display text-2xl font-extrabold leading-none text-[#f4b545]" data-speech-studio-target="speedOutput"><%= format("%.2f", speed) %>×</output>
+            </div>
+            <%= options.range_field :speed, value: speed, min: Creation::SPEED_RANGE.min, max: Creation::SPEED_RANGE.max, step: 0.05,
+                  class: "mt-3 w-full accent-[#f4b545]", data: { speech_studio_target: "speed" } %>
+            <div class="studio-mono mt-1 flex justify-between text-[10px] uppercase tracking-wider text-zinc-500">
+              <span>Slower · <%= Creation::SPEED_RANGE.min %>×</span><span>Natural · 1.00×</span><span><%= Creation::SPEED_RANGE.max %>× · Faster</span>
+            </div>
+          </div>
+        </section>
+      <% end %>
+    </div>
+
+    <%# The monitor %>
+    <aside class="lg:sticky lg:top-20 lg:self-start">
+      <div class="studio-glow rounded-2xl bg-[#0d0f15] p-4 sm:p-5">
+        <div class="mb-3 flex items-center justify-between">
+          <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.2em] text-zinc-400">
+            <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Monitor
+          </p>
+          <p class="studio-mono text-[11px] text-zinc-500" data-speech-studio-target="status">Ready</p>
+        </div>
+
+        <div class="relative flex h-56 flex-col items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#2a2140] via-[#15131c] to-[#3a2a12]">
+          <div class="studio-grid absolute inset-0 opacity-60"></div>
+          <div class="studio-wave relative flex h-20 items-center gap-[3px]" data-speech-studio-target="wave" aria-hidden="true">
+            <% 36.times do |bar| %>
+              <span class="w-[3px] rounded-full bg-gradient-to-t from-[#f4b545] to-[#c9a7ff]"
+                    style="height: <%= [ 18, 34, 56, 40, 72, 48, 26, 60, 84, 52 ][bar % 10] %>%; animation-delay: -<%= (bar * 0.07).round(2) %>s"></span>
+            <% end %>
+          </div>
+          <p class="studio-display relative mt-4 text-3xl font-extrabold uppercase leading-none tracking-wide text-white" data-speech-studio-target="voiceName"><%= voice %></p>
+          <p class="relative mt-1 text-xs text-zinc-400" data-speech-studio-target="voiceNote"><%= Ai::SpeechGenerator::VOICES[voice] %></p>
+        </div>
+
+        <dl class="studio-mono mt-4 divide-y divide-white/5 text-[12px]">
+          <% [ [ "Engine", "engine", [ model.name, model.product ].compact.join(" · ") ], [ "Voice", "readVoice", voice.capitalize ],
+               [ "Speed", "readSpeed", "#{format("%.2f", speed)}×" ], [ "Characters", "readLength", number_with_delimiter(characters) ],
+               [ "Length", "readDuration", "—" ] ].each do |label, target, value| %>
+            <div class="flex items-center justify-between gap-3 py-2">
+              <dt class="uppercase tracking-wider text-zinc-500"><%= label %></dt>
+              <dd class="truncate text-zinc-200" data-speech-studio-target="<%= target %>"><%= value %></dd>
+            </div>
+          <% end %>
+        </dl>
+
+        <% cost = CreationModels.credits_for(model, @creation.prompt) %>
+        <% short = cost > current_user.credits_balance %>
+        <div class="mt-5 flex items-end justify-between gap-3">
+          <div>
+            <p class="studio-mono text-[11px] uppercase tracking-wider text-zinc-500">Cost</p>
+            <p class="studio-display text-4xl font-extrabold leading-none text-white">
+              <span data-speech-studio-target="total"><%= cost %></span>
+              <span class="text-lg font-semibold text-zinc-400">credits</span>
+            </p>
+          </div>
+          <p class="text-right text-xs <%= short ? "text-red-300" : "text-zinc-500" %>" data-speech-studio-target="balance">
+            <%= short ? "You have #{current_user.credits_balance}. Not enough." : "You have #{pluralize(current_user.credits_balance, "credit")}" %>
+          </p>
+        </div>
+
+        <%= form.button type: "submit", disabled: short,
+              class: "studio-generate mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold uppercase tracking-[.14em] text-zinc-950 transition disabled:cursor-not-allowed disabled:opacity-50",
+              data: { speech_studio_target: "generate" } do %>
+          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z"/></svg>
+          Generate voice-over
+        <% end %>
+        <p class="mt-2 text-center text-[11px] text-zinc-500">Mastered to a steady loudness. Credits are refunded if it fails.</p>
+      </div>
+    </aside>
+  <% end %>
+</div>

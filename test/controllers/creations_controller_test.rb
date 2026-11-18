@@ -18,8 +18,13 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     get creations_url("speech")
 
     assert_response :success
-    assert_select "h1", "Text to speech"
-    assert_select "select[name=?] option", "creation[model_key]", text: /Standard voice · 1 credit per 1,000 characters/
+    assert_select "h1", /Give it a voice/i
+    assert_select "[data-key=openai-tts-1]" do
+      assert_select "input[type=radio][name=?][checked]", "creation[model_key]"
+      assert_select "span", text: "TTS-1"
+      assert_select "span", text: "credit per 1,000 characters"
+    end
+    assert_select "button[data-action='speech-studio#play'][data-voice]", count: Ai::SpeechGenerator::VOICES.size
     assert_select "input[type=radio][name=?]", "creation[options][voice]", count: Ai::SpeechGenerator::VOICES.size
     assert_select "li", text: /An older one/
   end

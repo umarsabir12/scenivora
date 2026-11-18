@@ -460,7 +460,12 @@ credits by that model. The tabs are **Create video**, **Create image**, **Text t
 
 - Models live in `config/creation_models.yml` (key, name, provider, model, price, credits). A tool
   with no models shows "Models coming soon" and a **Soon** badge in the sidebar. So far:
-  - **Text to speech:** OpenAI `tts-1`, 1 credit per started 1,000 characters (placeholder).
+  - **Text to speech:** OpenAI `tts-1`, shown as "Standard voice · TTS-1", 1 credit per started
+    1,000 characters (placeholder). A studio like the others (`creations/_speech_studio`,
+    `speech_studio_controller.js`): engine card, the script with a character count, nine voice
+    cards whose play buttons preview the sample (and pick the voice), and a speed slider; the
+    monitor's waveform moves while a sample plays, and it shows the voice, speed, characters,
+    estimated length (about 150 words a minute) and cost. Results are cards with the player.
   - **Create image:** OpenAI `gpt-image-1-mini` (medium quality), shown as "Standard image ·
     GPT Image 1 Mini", 5 credits per image (placeholder). One of five looks (below), size
     landscape, portrait or square, a description up to 1,000 characters. The page is a studio like

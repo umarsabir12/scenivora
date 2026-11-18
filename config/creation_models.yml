@@ -107,6 +107,8 @@ image:
 speech:
   - key: openai-tts-1
     name: Standard voice
+    product: TTS-1
+    tagline: Clear, natural narration in nine voices
     provider: openai
     model: tts-1
     price: "$15 per 1M characters"

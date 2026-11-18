@@ -9,6 +9,7 @@
 @keyframes studio-spin { to { --studio-angle: 360deg; } }
 @keyframes studio-scan { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
 @keyframes studio-pulse { 50% { opacity: .25; } }
+@keyframes studio-wave { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
 
 .studio {
   --studio-amber: #f4b545;
@@ -54,7 +55,11 @@
 
   .studio-rec { animation: studio-pulse 1.4s ease-in-out infinite; }
 
+  /* Text to speech's waveform: still and dim until a voice sample plays. */
+  .studio-wave span { opacity: .45; transform-origin: center; transition: opacity .3s; }
+  .studio-wave.is-playing span { opacity: 1; animation: studio-wave .9s ease-in-out infinite; }
+
   @media (prefers-reduced-motion: reduce) {
-    .studio-glow::before, .studio-scan, .studio-rec { animation: none; }
+    .studio-glow::before, .studio-scan, .studio-rec, .studio-wave.is-playing span { animation: none; }
   }
 }

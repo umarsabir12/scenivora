@@ -1,0 +1,34 @@
+<%# One Text to speech result: the start of the script, its voice, speed, length and cost, and the
+    player with Download once it's ready. %>
+<% shown = creation.ready? && creation.file.attached? %>
+<div class="studio flex flex-col gap-3 rounded-xl border border-white/[.07] bg-[#11131a] p-4 sm:flex-row sm:items-center">
+  <div class="flex size-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-[#f4b545]/15 to-[#8b7cf6]/20" aria-hidden="true">
+    <span class="flex h-5 items-center gap-[2px]">
+      <% [ 40, 75, 100, 60, 85, 45 ].each do |height| %><span class="w-[2px] rounded-full bg-[#f4b545]" style="height: <%= height %>%"></span><% end %>
+    </span>
+  </div>
+
+  <div class="min-w-0 flex-1 space-y-2">
+    <p class="line-clamp-2 text-sm text-zinc-200" title="<%= truncate(creation.prompt, length: 500) %>"><%= creation.prompt %></p>
+    <p class="studio-mono text-[11px] uppercase tracking-wider text-zinc-500">
+      <%= [ creation.voice.to_s.capitalize, "#{format("%.2f", creation.speed)}×", (format_timecode(creation.duration_ms.to_i) if shown),
+            creation.model&.product, (pluralize(creation.credits_charged, "credit") unless creation.failed?) ].compact.join(" · ") %>
+      · <span class="normal-case tracking-normal"><%= time_ago_in_words(creation.created_at) %> ago</span>
+    </p>
+
+    <% if shown %>
+      <audio controls preload="metadata" class="h-9 w-full" src="<%= rails_blob_path(creation.file, disposition: "inline") %>"></audio>
+    <% elsif creation.failed? %>
+      <p class="text-sm text-red-300" role="alert"><%= creation.error %> <%= "Credits refunded." if creation.credits_charged.positive? %></p>
+    <% else %>
+      <p class="flex items-center gap-3 text-sm font-medium text-amber-300" role="status"><%= render "scenes/spinner" %> Voicing it...</p>
+    <% end %>
+  </div>
+
+  <div class="flex shrink-0 gap-2 sm:flex-col sm:items-stretch">
+    <% if shown %>
+      <%= link_to "Download MP3", rails_blob_path(creation.file, disposition: "attachment"), class: small_button_classes %>
+    <% end %>
+    <%= link_to (creation.failed? ? "Try again" : "Use again"), creations_path("speech", from: creation.id, anchor: "creation_form"), class: small_button_classes %>
+  </div>
+</div>
