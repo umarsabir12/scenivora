@@ -1,12 +1,13 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Create video's monitor: as the form changes, it offers only the lengths, qualities and sound
-// switch the chosen engine supports, reshapes the preview frame, shows the start picture (or the
+// Create video's engine cards and monitor: as the form changes, each engine card shows what it would
+// cost for the length and quality picked (or the nearest it offers), the form offers only the
+// lengths, qualities and sound switch the chosen engine supports, the monitor reshapes its frame, shows the start picture (or the
 // look's sample), reads back the settings, and works out the cost (seconds times the engine's
 // credits per second at the chosen quality). Generate is disabled when the balance can't cover it;
 // the server checks again.
 export default class extends Controller {
-  static targets = ["model", "frame", "picture", "caption", "timecode", "engine", "look", "format", "length", "sound",
+  static targets = ["engineCard", "breakdown", "frame", "picture", "caption", "timecode", "engine", "look", "format", "length", "sound",
                     "total", "balance", "generate", "fileName", "durationChoice", "qualityChoice", "soundSwitch", "soundNote"]
   static values = { engines: Object, looks: Object, samples: Object, balance: Number }
 
@@ -25,7 +26,9 @@ export default class extends Controller {
   }
 
   update() {
-    const engine = this.enginesValue[this.modelTarget.value] || { rates: {}, durations: [], qualities: [], audio: false }
+    this.priceEngines(Number(this.option("duration") || 0), this.option("resolution") || "")
+    const key = this.element.querySelector("input[name='creation[model_key]']:checked")?.value
+    const engine = this.enginesValue[key] || { rates: {}, durations: [], qualities: [], audio: false }
     this.offer(this.durationChoiceTargets, engine.durations.map(String))
     this.offer(this.qualityChoiceTargets, engine.qualities)
     this.soundSwitchTarget.disabled = !engine.audio
@@ -44,13 +47,15 @@ export default class extends Controller {
     this.captionTarget.textContent = this.looksValue[look] || ""
     this.timecodeTarget.textContent = `00:00:${String(seconds).padStart(2, "0")}:00`
 
-    this.engineTarget.textContent = this.modelTarget.selectedOptions[0]?.text.split(" · ")[0] || "—"
+    this.engineTarget.textContent = this.engineCardTargets.find((card) => card.dataset.key === key)?.dataset.label || "—"
     this.lookTarget.textContent = this.looksValue[look] || "—"
     this.formatTarget.textContent = `${shape.label} · ${quality}`
     this.lengthTarget.textContent = `${seconds} s`
     this.soundTarget.textContent = engine.audio ? (sound ? "On" : "Off") : "—"
 
-    const credits = seconds * (engine.rates[quality] || 0)
+    const rate = engine.rates[quality] || 0
+    const credits = seconds * rate
+    this.breakdownTarget.textContent = `${seconds} s × ${rate} credits/s at ${quality}`
     const short = credits > this.balanceValue
     this.totalTarget.textContent = credits
     this.balanceTarget.textContent = short ? `You have ${this.balanceValue}. Not enough.` : `You have ${this.balanceValue} credits`
@@ -65,6 +70,21 @@ export default class extends Controller {
     this.uploadUrl = file ? URL.createObjectURL(file) : null
     if (this.hasFileNameTarget) this.fileNameTarget.textContent = file ? file.name : "Drop in a picture to animate"
     this.update()
+  }
+
+  // Each engine card's price for the length and quality picked, or the nearest it offers.
+  priceEngines(seconds, quality) {
+    this.engineCardTargets.forEach((card) => {
+      const engine = this.enginesValue[card.dataset.key]
+      if (!engine) return
+
+      const length = engine.durations.find((value) => value >= seconds) ?? Math.max(...engine.durations)
+      const fits = engine.qualities.includes(quality) ? quality
+        : engine.qualities.find((value) => parseInt(value) >= parseInt(quality)) ?? engine.qualities.at(-1)
+      const rate = engine.rates[fits] || 0
+      card.querySelector("[data-price]").textContent = length * rate
+      card.querySelector("[data-rate]").textContent = `${rate}/s at ${fits}${length < seconds ? ` · ${length} s max` : ""}`
+    })
   }
 
   // Shows only the choices the engine supports. If the picked one isn't, the nearest one that is

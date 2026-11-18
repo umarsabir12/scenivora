@@ -476,7 +476,10 @@ credits by that model. The tabs are **Create video**, **Create image**, **Text t
     H3 Lite, 480p/768p, 5–15 s; with a starting picture it takes the picture's shape). A shot
     description (up to 1,000 characters), an optional starting picture (upload, or **Animate** on
     an image result), one of the five looks, shape, length, quality and sound where the engine has
-    a switch. The studio hides choices the chosen engine can't do.
+    a switch. The engine is picked from four cards at the top, each showing the model's own name
+    (`product` in the config), what it's good for, its limits, and its price for the length and
+    quality picked now (or the nearest it offers); the studio hides choices the chosen engine
+    can't do, the monitor shows "5 s × 20 credits/s at 720p", and each result names its model.
     Charged per second by engine and quality: 1 credit = $0.01 and a second costs 2x the list
     price, rounded up (placeholders until pricing is decided): Cinematic 34/58, Balanced 10/20/40,
     Fast 6, Draft 5/8 credits per second. The page is a "studio"

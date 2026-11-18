@@ -3,7 +3,7 @@ module CreationModels
   KINDS = %w[video image speech text].freeze
 
   Model = Data.define(:key, :name, :provider, :model, :price, :credits_per_1000_characters, :credits_per_image,
-                      :credits_per_second, :durations, :sizes, :audio, :settings, :picture_sets_size) do
+                      :credits_per_second, :durations, :sizes, :audio, :settings, :picture_sets_size, :product, :tagline) do
     # Video models: the qualities offered, e.g. ["720p", "1080p"].
     def qualities = sizes.to_h.keys
 

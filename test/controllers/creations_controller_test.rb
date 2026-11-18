@@ -262,4 +262,24 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-controller=prompt-enhance][data-prompt-enhance-url-value=?]", enhance_creation_prompt_path("video")
     assert_select "button[data-action='prompt-enhance#enhance']", text: /AI Enhance/
   end
+
+  test "each engine card names its model and prices the picked settings, or the nearest it offers" do
+    get creations_url("video", from: @user.creations.create!(kind: "video", model_key: "runware-wan-3", prompt: "Dunes", status: "failed",
+                                                             options: { "style" => "photo", "shape" => "landscape", "duration" => 20, "resolution" => "720p" }).id)
+
+    assert_select "input[type=radio][name='creation[model_key]'][value=runware-wan-3][checked]"
+    { "runware-flux-3-video" => [ "FLUX 3 Video", "680", "34/s at 720p" ],
+      "runware-wan-3" => [ "Wan 3.0", "400", "20/s at 720p" ],
+      "runware-ltx-2-3-fast" => [ "LTX-2.3 Fast", "120", "6/s at 576p" ],
+      "runware-minimax-h3-lite" => [ "MiniMax H3 Lite", "120", "8/s at 768p · 15 s max" ] }.each do |key, (product, price, rate)|
+      assert_select "[data-key=?]", key do
+        assert_select "span", text: product
+        assert_select "[data-price]", text: price
+        assert_select "[data-rate]", text: rate
+      end
+    end
+    assert_select "[data-video-studio-target=engine]", text: "Balanced · Wan 3.0"
+    assert_select "[data-video-studio-target=breakdown]", text: "20 s × 20 credits/s at 720p"
+  end
 end
+

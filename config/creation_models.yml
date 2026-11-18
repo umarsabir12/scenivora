@@ -3,6 +3,8 @@
 #
 #   key:      stable id stored on each creation; don't rename one that's been used
 #   name:     shown in the model picker; keep providers' names out of it
+#   product:  the model's own name, shown next to it (e.g. "Wan 3.0"); never the provider's
+#   tagline:  one line on what the model is good for (video engine cards)
 #   provider: who is called (also recorded in api_usages)
 #   model:    the provider's model name
 #   price:    the provider's price, for docs/COSTS.md and the picker's note
@@ -25,6 +27,8 @@
 video:
   - key: runware-flux-3-video
     name: Cinematic
+    product: FLUX 3 Video
+    tagline: Richest, most cinematic look
     provider: runware
     model: "bfl:flux@3-video"
     price: "$0.17 per second at 720p, $0.29 at 1080p (measured $0.8571 for 5 s at 720p)"
@@ -40,6 +44,8 @@ video:
 
   - key: runware-wan-3
     name: Balanced
+    product: Wan 3.0
+    tagline: Strong all-rounder, up to 30 s
     provider: runware
     model: "alibaba:wan@3.0"
     price: "List $0.05 per second at 480p, $0.10 at 720p, $0.20 at 1080p (70% promotion in Nov 2026)"
@@ -57,6 +63,8 @@ video:
 
   - key: runware-ltx-2-3-fast
     name: Fast
+    product: LTX-2.3 Fast
+    tagline: Quick and cheap for simple scenes
     provider: runware
     model: "lightricks:ltx@2.3-fast"
     price: "$0.03 per second in its 720p tier; which sizes count as 720p is not stated (sizes are multiples of 64)"
@@ -70,6 +78,8 @@ video:
 
   - key: runware-minimax-h3-lite
     name: Draft
+    product: MiniMax H3 Lite
+    tagline: Cheapest, for drafts and backgrounds
     provider: runware
     model: "minimax:h3@lite"
     price: "List $0.025 per second at 480p, $0.04 at 768p (50% promotion in Nov 2026)"

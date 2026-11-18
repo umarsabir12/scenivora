@@ -1,6 +1,7 @@
-<%# Create video's page: a console on the left (shot, start frame, look, format) and a monitor on the
-    right that previews the frame's shape and look, reads back the settings, and shows the cost.
-    video-studio keeps the monitor in step with the form; prompt-enhance runs AI Enhance. %>
+<%# Create video's page: a console on the left (engine, shot, start frame, look, format) and a monitor
+    on the right that previews the frame's shape and look, reads back the settings, and shows the
+    cost. Each engine card names its model and what it costs for the settings picked now.
+    video-studio keeps the cards and monitor in step with the form; prompt-enhance runs AI Enhance. %>
 <% engines = @models.to_h { |entry| [ entry.key, { rates: entry.credits_per_second.to_h, durations: entry.durations, qualities: entry.qualities, audio: entry.audio == true } ] } %>
 <% all_qualities = @models.flat_map(&:qualities).uniq.sort_by(&:to_i) %>
 <% samples = Creation::IMAGE_STYLES.keys.select { |look| Rails.root.join("app/assets/images/looks/#{look}.jpg").exist? }
@@ -11,6 +12,12 @@
 <% frame_style = { "landscape" => "aspect-ratio: 16 / 9; width: 100%", "portrait" => "aspect-ratio: 9 / 16; width: 36%",
                    "square" => "aspect-ratio: 1 / 1; width: 64%" }.fetch(@creation.shape, "aspect-ratio: 16 / 9; width: 100%") %>
 <% first_picture = start_picture ? rails_blob_path(start_picture, disposition: "inline") : samples[@creation.style] %>
+<%# What an engine would make with the settings picked now: the nearest length and quality it offers, and the price. %>
+<% fit = lambda do |entry|
+     seconds = entry.durations.find { |length| length >= @creation.duration } || entry.durations.max
+     quality = entry.qualities.include?(@creation.resolution) ? @creation.resolution : (entry.qualities.find { |q| q.to_i >= @creation.resolution.to_i } || entry.qualities.last)
+     [ seconds, quality, seconds * entry.credits_per_second.to_h.fetch(quality, 0) ]
+   end %>
 <% step = ->(number, title) { tag.p(class: "studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), title ], " ") } } %>
 <% chip = "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2 py-2 text-sm text-zinc-300 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10 has-[:checked]:text-white" %>
 
@@ -35,9 +42,36 @@
 
     <%# The console %>
     <div class="studio-grid space-y-7 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7">
+      <section class="space-y-3">
+        <%= step.call("01", "Engine") %>
+        <div class="grid grid-cols-2 gap-2 xl:grid-cols-4">
+          <% @models.each do |entry| %>
+            <% seconds, quality, credits = fit.call(entry) %>
+            <label class="flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]"
+                   data-video-studio-target="engineCard" data-key="<%= entry.key %>" data-label="<%= entry.name %> · <%= entry.product %>">
+              <%= form.radio_button :model_key, entry.key, checked: entry.key == model.key, class: "sr-only" %>
+              <span class="studio-mono text-[10px] uppercase tracking-[.2em] text-[#f4b545]"><%= entry.name %></span>
+              <span class="text-sm font-semibold text-zinc-100"><%= entry.product %></span>
+              <span class="text-xs leading-snug text-zinc-500"><%= entry.tagline %></span>
+              <span class="studio-mono text-[10px] text-zinc-400">
+                <span class="whitespace-nowrap"><%= [ entry.qualities.first, entry.qualities.last ].uniq.join("–") %></span> ·
+                <span class="whitespace-nowrap">up to <%= entry.durations.max %> s</span><%= " · sound" if entry.audio %>
+              </span>
+              <span class="mt-auto border-t border-white/5 pt-2">
+                <span class="studio-display text-2xl font-extrabold leading-none text-white" data-price><%= credits %></span>
+                <span class="text-xs text-zinc-400">credits</span>
+                <span class="studio-mono block text-[10px] text-zinc-500" data-rate>
+                  <%= entry.credits_per_second.to_h.fetch(quality, 0) %>/s at <%= quality %><%= " · #{seconds} s max" if seconds < @creation.duration %>
+                </span>
+              </span>
+            </label>
+          <% end %>
+        </div>
+      </section>
+
       <section class="space-y-3" data-controller="prompt-enhance" data-prompt-enhance-url-value="<%= enhance_creation_prompt_path("video") %>">
         <div class="flex items-center justify-between gap-3">
-          <%= step.call("01", form.label(:prompt, "The shot", class: "cursor-pointer")) %>
+          <%= step.call("02", form.label(:prompt, "The shot", class: "cursor-pointer")) %>
           <div class="flex items-center gap-3">
             <button type="button" hidden class="studio-mono text-[11px] uppercase tracking-wider text-zinc-400 hover:text-zinc-100"
                     data-prompt-enhance-target="undo" data-action="prompt-enhance#undo">Undo</button>
@@ -58,7 +92,7 @@
       </section>
 
       <section class="space-y-3">
-        <%= step.call("02", safe_join([ "Start frame", tag.span("optional", class: "normal-case tracking-normal text-zinc-600") ], " ")) %>
+        <%= step.call("03", safe_join([ "Start frame", tag.span("optional", class: "normal-case tracking-normal text-zinc-600") ], " ")) %>
         <% if start_picture %>
           <div class="flex items-center gap-4 rounded-xl border border-white/10 bg-black/30 p-2.5">
             <%= image_tag rails_blob_path(start_picture, disposition: "inline"), alt: "", class: "h-16 w-28 rounded-lg object-cover",
@@ -84,12 +118,12 @@
 
       <%= form.fields_for :options do |options| %>
         <section class="space-y-3">
-          <%= step.call("03", "Look") %>
+          <%= step.call("04", "Look") %>
           <%= render "creations/look_picker", options: options, legend: false, columns: "grid-cols-2 sm:grid-cols-3 2xl:grid-cols-5" %>
         </section>
 
         <section class="space-y-4">
-          <%= step.call("04", "Format") %>
+          <%= step.call("05", "Format") %>
           <div class="grid gap-4 md:grid-cols-3">
             <fieldset>
               <legend class="mb-1.5 text-xs text-zinc-500">Shape</legend>
@@ -171,7 +205,7 @@
         </div>
 
         <dl class="studio-mono mt-4 divide-y divide-white/5 text-[12px]">
-          <% [ [ "Engine", "engine", model.name ], [ "Look", "look", Creation::IMAGE_STYLES[@creation.style] ],
+          <% [ [ "Engine", "engine", "#{model.name} · #{model.product}" ], [ "Look", "look", Creation::IMAGE_STYLES[@creation.style] ],
                [ "Format", "format", "#{shape_labels[@creation.shape]} · #{@creation.resolution}" ],
                [ "Length", "length", "#{@creation.duration} s" ], [ "Sound", "sound", @creation.sound? ? "On" : "Off" ] ].each do |label, target, value| %>
             <div class="flex items-center justify-between gap-3 py-2">
@@ -181,13 +215,6 @@
           <% end %>
         </dl>
 
-        <div class="mt-3">
-          <%= form.label :model_key, "Engine", class: "sr-only" %>
-          <%= form.select :model_key, @models.map { |entry| [ "#{entry.name} · #{entry.credit_label}", entry.key ] }, {},
-                class: "studio-mono block w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-xs text-zinc-200 focus:border-[#f4b545]/60 focus:outline-none",
-                data: { video_studio_target: "model" } %>
-        </div>
-
         <div class="mt-5 flex items-end justify-between gap-3">
           <div>
             <p class="studio-mono text-[11px] uppercase tracking-wider text-zinc-500">Cost</p>
@@ -195,6 +222,9 @@
               <% cost = CreationModels.credits_for(model, @creation.prompt, @creation.options) %>
               <span data-video-studio-target="total"><%= cost %></span>
               <span class="text-lg font-semibold text-zinc-400">credits</span>
+            </p>
+            <p class="studio-mono mt-1 text-[11px] text-zinc-500" data-video-studio-target="breakdown">
+              <%= @creation.duration %> s × <%= model.credits_per_second.to_h.fetch(@creation.resolution, 0) %> credits/s at <%= @creation.resolution %>
             </p>
           </div>
           <% short = cost > current_user.credits_balance %>
