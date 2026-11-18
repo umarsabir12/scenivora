@@ -4,13 +4,21 @@ class Creation < ApplicationRecord
   MAX_SPEECH_CHARACTERS = 10_000
   MAX_IMAGE_PROMPT = 1_000
   SPEED_RANGE = (0.75..1.25).freeze
-  # Styles the image tool offers; the generator adds its safety rules (made-up people only, no text or logos).
-  IMAGE_STYLES = { "photo" => "Photo", "illustration" => "Painted illustration" }.freeze
+  # Styles the image and video tools offer; the generators add their safety rules (made-up people
+  # only, no text or logos).
+  IMAGE_STYLES = Ai::ImageGenerator::LOOKS
   IMAGE_SIZES = { "1536x1024" => "Landscape", "1024x1536" => "Portrait", "1024x1024" => "Square" }.freeze
+  MAX_VIDEO_PROMPT = 1_000
+  VIDEO_SHAPES = { "landscape" => "Landscape", "portrait" => "Portrait", "square" => "Square" }.freeze
+  VIDEO_QUALITIES = Ai::VideoGenerator::SIZES.keys.freeze
+  START_IMAGE_TYPES = %w[image/jpeg image/png image/webp].freeze
+  MAX_START_IMAGE_BYTES = 10.megabytes
 
   belongs_to :user
   has_many :api_usages, dependent: :nullify
   has_one_attached :file
+  # Create video: the picture a clip starts from, uploaded or taken from an image result.
+  has_one_attached :input_image
 
   enum :status, { pending: "pending", processing: "processing", ready: "ready", failed: "failed" }, validate: true
 
@@ -18,9 +26,12 @@ class Creation < ApplicationRecord
   validates :prompt, presence: true
   validates :prompt, length: { maximum: MAX_SPEECH_CHARACTERS }, if: -> { kind == "speech" }
   validates :prompt, length: { maximum: MAX_IMAGE_PROMPT }, if: -> { kind == "image" }
+  validates :prompt, length: { maximum: MAX_VIDEO_PROMPT }, if: -> { kind == "video" }
   validate :known_model
   validate :speech_options, if: -> { kind == "speech" }
   validate :image_options, if: -> { kind == "image" }
+  validate :video_options, if: -> { kind == "video" }
+  before_validation :normalize_video_options, if: -> { kind == "video" }
 
   scope :recent, -> { order(created_at: :desc) }
 
@@ -32,11 +43,15 @@ class Creation < ApplicationRecord
   def speed = options["speed"].to_f
   def style = options["style"]
   def size = options["size"]
+  def shape = options["shape"]
+  def duration = options["duration"].to_i
+  def resolution = options["resolution"]
+  def sound? = options["sound"] != false
 
   # Charges the user and queues the work. Raises User::InsufficientCredits when the balance is too low.
   def self.start!(user, attributes)
     creation = user.creations.build(attributes)
-    creation.credits_charged = creation.model ? CreationModels.credits_for(creation.model, creation.prompt) : 0
+    creation.credits_charged = creation.model ? CreationModels.credits_for(creation.model, creation.prompt, creation.options) : 0
     return creation unless creation.valid?
 
     transaction do
@@ -60,5 +75,22 @@ class Creation < ApplicationRecord
     def image_options
       errors.add(:base, "Choose a style") unless IMAGE_STYLES.key?(style)
       errors.add(:base, "Choose a size") unless IMAGE_SIZES.key?(size)
+    end
+
+    # The form sends strings; store the length as a number and the sound switch as true or false.
+    def normalize_video_options
+      self.options = options.merge("duration" => options["duration"].to_i,
+                                   "sound" => ActiveModel::Type::Boolean.new.cast(options.fetch("sound", true)) != false)
+    end
+
+    def video_options
+      errors.add(:base, "Choose a style") unless IMAGE_STYLES.key?(style)
+      errors.add(:base, "Choose a shape") unless VIDEO_SHAPES.key?(shape)
+      errors.add(:base, "Choose a length") unless Ai::VideoGenerator::DURATIONS.include?(duration)
+      errors.add(:base, "Choose a quality") unless VIDEO_QUALITIES.include?(resolution)
+      return unless input_image.attached?
+
+      errors.add(:base, "The starting image must be a JPEG, PNG or WebP") unless START_IMAGE_TYPES.include?(input_image.content_type)
+      errors.add(:base, "The starting image must be under 10 MB") if input_image.byte_size > MAX_START_IMAGE_BYTES
     end
 end

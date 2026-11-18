@@ -63,16 +63,17 @@ module Ai
       raise Ai::Error.from(e, "Media catalog failed")
     end
 
-    # A Wikimedia file's small thumbnail, or the URL as it is for other sources.
-    def self.thumb_url(url)
+    # A Wikimedia file's small thumbnail, or the URL as it is for other sources. width: one of
+    # Wikimedia's fixed steps (250, 330, 500, 960...).
+    def self.thumb_url(url, width: THUMB_WIDTH)
       url = url.to_s.sub(/\?.*\z/, "")
       if url.include?("/commons/thumb/")
-        url.sub(%r{/\d+px-([^/]+)\z}, "/#{THUMB_WIDTH}px-\\1")
+        url.sub(%r{/\d+px-([^/]+)\z}, "/#{width}px-\\1")
       elsif (match = url.match(%r{\Ahttps://upload\.wikimedia\.org/wikipedia/commons/(\h/\h\h)/([^/]+)\z}))
         name = match[2]
         name += ".jpg" if name.match?(/\.(tiff?|pdf)\z/i)
         name += ".png" if name.match?(/\.svg\z/i)
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/#{match[1]}/#{match[2]}/#{THUMB_WIDTH}px-#{name}"
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/#{match[1]}/#{match[2]}/#{width}px-#{name}"
       else
         url
       end

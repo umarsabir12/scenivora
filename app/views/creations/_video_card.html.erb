@@ -1,0 +1,41 @@
+<%# One Create video result as a gallery tile: the clip in its own shape with the player's controls,
+    a one-line caption, and download or reuse below. %>
+<% shown = creation.ready? && creation.file.attached? %>
+<% aspect = { "portrait" => "aspect-[9/16]", "square" => "aspect-square" }.fetch(creation.shape, "aspect-video") %>
+<div class="space-y-2">
+  <div class="relative <%= aspect %> overflow-hidden rounded-xl border border-white/10 bg-[#161920]">
+    <% if shown %>
+      <video src="<%= rails_blob_path(creation.file, disposition: "inline") %>#t=0.1" controls playsinline preload="metadata"
+             class="size-full bg-black object-contain" aria-label="<%= creation.prompt.truncate(120) %>"></video>
+    <% elsif creation.failed? %>
+      <div class="flex size-full flex-col items-center justify-center gap-2 p-5 text-center" role="alert">
+        <p class="text-sm font-medium text-red-300">Couldn't make this one</p>
+        <p class="line-clamp-3 text-xs text-zinc-400"><%= creation.error %></p>
+        <% if creation.credits_charged.positive? %><p class="text-xs text-zinc-500">Credits refunded.</p><% end %>
+        <%= link_to "Try again", creations_path("video", from: creation.id, anchor: "creation_form"), class: "#{small_button_classes} mt-1" %>
+      </div>
+    <% else %>
+      <div class="flex size-full animate-pulse flex-col items-center justify-center gap-3 bg-gradient-to-br from-amber-400/10 to-transparent text-amber-300" role="status">
+        <%= render "scenes/spinner" %>
+        <span class="text-sm font-medium">Making the clip... about 2 minutes</span>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="px-0.5">
+    <p class="truncate text-sm text-zinc-200" title="<%= creation.prompt %>"><%= creation.prompt %></p>
+    <div class="mt-0.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-zinc-500">
+      <span>
+        <%= [ Creation::IMAGE_STYLES[creation.style], "#{creation.duration} s", creation.resolution,
+              (pluralize(creation.credits_charged, "credit") unless creation.failed?) ].compact.join(" · ") %>
+        · <%= time_ago_in_words(creation.created_at) %> ago
+      </span>
+      <span class="flex gap-3">
+        <%= link_to "Use again", creations_path("video", from: creation.id, anchor: "creation_form"), class: "font-medium text-zinc-400 hover:text-zinc-100" %>
+        <% if shown %>
+          <%= link_to "Download", rails_blob_path(creation.file, disposition: "attachment"), class: "font-medium text-[#f0b95a] hover:text-amber-300" %>
+        <% end %>
+      </span>
+    </div>
+  </div>
+</div>

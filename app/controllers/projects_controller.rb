@@ -38,7 +38,7 @@ class ProjectsController < ApplicationController
     end
 
     def project_params
-      params.expect(project: %i[prompt tone target_length_minutes instructions])
+      params.expect(project: %i[prompt tone target_length_minutes instructions ai_look])
     end
 
     def filtered(scope)

@@ -353,8 +353,12 @@ credits (`CreditPricing.ai_image`, a placeholder of 5 until pricing is decided).
 when you click **Generate**, and refunded automatically if generation fails. The prompt starts from
 the planner's description of the scene, and safety rules are always added (made-up people may show
 their faces but must not look like anyone real; in a scene about a real person every face is turned
-away; no text or logos). Scenes the planner marked as showing a real person are generated as
-painted illustrations (oil-painting style), never photorealistic, so they can't pass as real photos. AI images are stored in Active Storage, labelled **AI**, and the project's
+away; no text or logos). Each video has an **AI image look** (one of the five looks under "Single
+tools"), picked on the new-video form and changeable with **Generate all suggested**
+(`settings["ai_look"]`); a scene's AI generate tab can pick a different look for that scene only.
+Scenes the planner marked as showing a real person are never in a photo look (documentary,
+cinematic or vintage): those become an oil painting, so they can't pass as real photos; the two
+painted looks are kept. Revered religious figures always follow their depiction rule. AI images are stored in Active Storage, labelled **AI**, and the project's
 `settings["ai_images"]` is set so the description can say so.
 
 **Credits.** `users.credits_balance` is the balance; `credit_transactions` records every change
@@ -458,17 +462,31 @@ credits by that model. The tabs are **Create video**, **Create image**, **Text t
   with no models shows "Models coming soon" and a **Soon** badge in the sidebar. So far:
   - **Text to speech:** OpenAI `tts-1`, 1 credit per started 1,000 characters (placeholder).
   - **Create image:** OpenAI `gpt-image-1-mini` (medium quality), 5 credits per image
-    (placeholder). Style photo or painted illustration, size landscape, portrait or square, a
+    (placeholder). One of five looks (below), size landscape, portrait or square, a
     description up to 1,000 characters. `Ai::ImageGenerator`'s safety rules apply: made-up people
     only (faces allowed), no text or logos.
     Results show as a gallery (3 columns on desktop, 1 on a phone) in each image's own shape. A
     click opens a viewer with the whole prompt, details, download and "Use this prompt again"; a
     failed image has "Try again". Both open the form filled in from that result (`?from=<id>`).
-- A `Creation` row holds the tool, model, prompt, options (voice, speed), status and the file.
+    The viewer's **Animate** opens Create video with that image as the starting picture.
+  - **Create video:** FLUX 3 Video on Runware (`bfl:flux@3-video`, `Ai::VideoGenerator`), shown as
+    "Standard video". A shot description (up to 1,000 characters), an optional starting picture
+    (upload, or **Animate** on an image result), one of the five looks, shape (landscape 1280x704,
+    portrait or square), length 5/10/15/20 s, quality 720p or 1080p, and sound on or off (free).
+    Charged per second: 20 credits at 720p, 30 at 1080p (placeholders); the form shows the total
+    as the options change. Runware takes 1–2 minutes, so the task is sent async and polled every
+    8 s (15 minutes at most). The page reminds the user that realistic AI footage needs YouTube's
+    "altered or synthetic content" set to Yes.
+- **Looks** (`Ai::ImageGenerator::LOOKS`): Documentary photo, Cinematic film still, Vintage archive
+  photo, Oil painting, Ink & watercolour. Create image and Create video share them; each adds its
+  own style text to the prompt (`STYLE_RULES`, and the video versions in `Ai::VideoGenerator`).
+- A `Creation` row holds the tool, model, prompt, options (voice, speed; style, size; style, shape,
+  duration, resolution, sound), status, the file and, for a video, its `input_image`.
   `Creation.start!` charges the credits and queues `GenerateCreationJob`, which refunds them if it
   fails. Speech: up to 10,000 characters, voiced in parts with `NarrationParts`, joined with
-  ffmpeg into one MP3. Image: one `Ai::ImageGenerator` call, saved as a PNG. The real cost goes to
-  `ApiUsage` against the creation (`create_speech`, `create_image`).
+  ffmpeg into one MP3. Image: one `Ai::ImageGenerator` call, saved as a PNG. Video: one
+  `Ai::VideoGenerator` call, saved as an MP4. The real cost goes to `ApiUsage` against the creation
+  (`create_speech`, `create_image`, `create_video`).
 
 ### Captions (SRT)
 

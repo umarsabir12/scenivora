@@ -1,7 +1,7 @@
 require "tmpdir"
 
 # Makes one single-tool creation. Credits were charged when the user asked for it; they are
-# refunded here if it fails. Speech and image have models so far.
+# refunded here if it fails. Speech, image and video have models so far.
 class GenerateCreationJob < ApplicationJob
   queue_as :default
 
@@ -14,6 +14,7 @@ class GenerateCreationJob < ApplicationJob
     case creation.kind
     when "speech" then make_speech(creation)
     when "image" then make_image(creation)
+    when "video" then make_video(creation)
     else raise Ai::Error, "#{creation.kind.capitalize} has no model yet."
     end
 
@@ -58,6 +59,19 @@ class GenerateCreationJob < ApplicationJob
                                  .call(prompt: creation.prompt, style: creation.style, size: creation.size)
       creation.api_usages.create!(provider: result.provider, operation: "create_image", units: 1, cost_usd: result.cost_usd)
       creation.file.attach(io: StringIO.new(result.image), filename: "image-#{creation.id}.png", content_type: result.content_type)
+    end
+
+    # One clip, from the prompt alone or from a starting picture.
+    def make_video(creation)
+      start = creation.input_image
+      result = Ai::VideoGenerator.new(model: creation.model.model).call(
+        prompt: creation.prompt, style: creation.style, shape: creation.shape, duration: creation.duration,
+        resolution: creation.resolution, sound: creation.sound?,
+        image: (start.download if start.attached?), image_type: (start.content_type if start.attached?)
+      )
+      creation.api_usages.create!(provider: result.provider, operation: "create_video", units: creation.duration, cost_usd: result.cost_usd)
+      creation.file.attach(io: StringIO.new(result.video), filename: "video-#{creation.id}.mp4", content_type: result.content_type)
+      creation.update!(duration_ms: creation.duration * 1000)
     end
 
     def refund(creation)

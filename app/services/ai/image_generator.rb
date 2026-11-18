@@ -16,15 +16,28 @@ module Ai
     SIZES = { "1536x1024" => :landscape, "1024x1536" => :portrait, "1024x1024" => :square }.freeze
     SIZE = "1536x1024".freeze # landscape, closest to 16:9
 
-    # Added to every prompt. Photos never show a real person's face; real people are only ever shown
-    # as clearly painted illustrations, so no image can pass as a real photograph of them.
-    # Signatures are banned because FLUX copies painters' marks.
+    # The looks a user can pick, for Create image and for a video's AI images. Keys are stored on
+    # creations and projects, so don't rename one. "illustration" is the oil painting.
+    LOOKS = { "photo" => "Documentary photo", "cinematic" => "Cinematic film still", "vintage" => "Vintage archive photo",
+              "illustration" => "Oil painting", "watercolor" => "Ink & watercolour" }.freeze
+    # Looks that could pass as a photograph. A real person is never shown in one (Scene#ai_style).
+    PHOTO_LOOKS = %w[photo cinematic vintage].freeze
+
+    # Added to every prompt. Signatures are banned because FLUX copies painters' marks.
+    NO_MARKS = "No text, captions, signs, logos, watermarks or signatures; flags and banners are plain, " \
+               "with no writing or symbols. No graphic violence or injuries.".freeze
     STYLE_RULES = {
       "photo" => "Photorealistic documentary still. No text, captions, signs, logos, watermarks, signatures, " \
                  "flags or religious symbols. No graphic violence or injuries.",
+      "cinematic" => "Cinematic film still: colour-graded, dramatic natural light, shallow depth of field, " \
+                     "widescreen composition, true to the era and place described. #{NO_MARKS}",
+      "vintage" => "An authentic-looking vintage archive photograph from the era described: black-and-white or " \
+                   "faded sepia, film grain, soft focus and slight vignetting. #{NO_MARKS}",
       "illustration" => "A hand-painted historical illustration in an oil-painting style, with visible brush " \
                         "strokes: clearly a painting, never a photograph. No text, captions, signs, logos, " \
                         "watermarks or painter's signature. No graphic violence or injuries.",
+      "watercolor" => "An ink-and-watercolour illustration with loose ink linework and soft washes of colour: " \
+                      "clearly a drawing, never a photograph. #{NO_MARKS}",
       # Revered religious figures, such as the Prophet's companions: never a face.
       "no_face" => "A cinematic painted historical scene, true to the era and region described. People appear " \
                    "only from behind, in silhouette against the light, or far in the distance, never in profile: " \
@@ -50,7 +63,7 @@ module Ai
                        knights?|legion(s|aries)?|sailors?|guards?|figures?|
                        silhouettes?|boxers?|fighters?|players?|athletes?|workers?|family|families|couple|
                        he|she|his|her|him|they|them|their|hands?|faces?|crew|companions?|party)\b/ix
-    FACE_RULE_STYLES = %w[photo illustration].freeze
+    FACE_RULE_STYLES = LOOKS.keys.freeze
 
     # provider: a PROVIDERS name. model: that provider's model, or nil for its default.
     # options: passed to the provider, such as a fake client (tests).

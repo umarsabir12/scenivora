@@ -29,4 +29,21 @@ class SceneDepictionTest < ActiveSupport::TestCase
     assert_equal "no_face", scene({}).depiction
     assert_equal "no_figure", scene("depiction" => "no_figure").depiction
   end
+
+  test "AI images use the video's look, and a scene can pick its own" do
+    @project.update!(ai_look: "cinematic")
+
+    assert_equal "cinematic", scene({}).ai_style
+    assert_equal "vintage", scene({}).ai_style("vintage")
+    assert_equal "cinematic", scene({}).ai_style("cartoon"), "an unknown look falls back to the video's"
+  end
+
+  test "a real person is never in a photo look, but keeps a painted one" do
+    real = scene("ai_fallback_allowed" => false)
+
+    assert_equal "illustration", real.ai_style("cinematic")
+    assert_equal "illustration", real.ai_style("vintage")
+    assert_equal "watercolor", real.ai_style("watercolor")
+    assert_equal "no_face", scene("depiction" => "no_face").ai_style("watercolor"), "the depiction rule always wins"
+  end
 end

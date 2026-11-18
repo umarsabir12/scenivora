@@ -23,18 +23,18 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2", text: other.title, count: 0
   end
 
-  test "a project card shows its first scene's picture" do
+  test "a project card shows its first scene's picture, as a small Wikimedia thumbnail" do
     first = @project.scenes.create!(position: 1, text: "The tank burst.", start_ms: 0, duration_ms: 5_000)
     second = @project.scenes.create!(position: 2, text: "Molasses filled the street.", start_ms: 5_000, duration_ms: 5_000)
     second.images.create!(provider: "wikimedia_commons", image_url: "https://upload.wikimedia.org/second.jpg",
                           credit: "x", license: "Public domain", selected: true)
-    first.images.create!(provider: "wikimedia_commons", image_url: "https://upload.wikimedia.org/first.jpg",
+    first.images.create!(provider: "wikimedia_commons", image_url: "https://upload.wikimedia.org/wikipedia/commons/a/ab/First.jpg",
                          credit: "x", license: "Public domain", selected: true)
     sign_in @user
 
     get projects_url
 
-    assert_select "img[src='https://upload.wikimedia.org/first.jpg']"
+    assert_select "img[src=?]", "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/First.jpg/500px-First.jpg"
   end
 
   test "new renders the project form" do
@@ -47,6 +47,16 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "select[name='project[target_length_minutes]']"
     assert_select "select[name='project[category]']", count: 0
     assert_select "textarea[name='project[instructions]']"
+  end
+
+  test "create keeps the AI image look, and an unknown one becomes a documentary photo" do
+    sign_in @user
+
+    post projects_url, params: { project: { prompt: "The Ottoman siege of Vienna", tone: "documentary", target_length_minutes: 6, ai_look: "vintage" } }
+    assert_equal "vintage", Project.order(:created_at).last.ai_look
+
+    post projects_url, params: { project: { prompt: "The Ottoman siege of Vienna", tone: "documentary", target_length_minutes: 6, ai_look: "cartoon" } }
+    assert_equal "photo", Project.order(:created_at).last.ai_look
   end
 
   test "create saves the project for the current user and opens it" do

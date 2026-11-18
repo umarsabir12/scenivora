@@ -97,8 +97,12 @@ module Ai
         end
 
         # One POST of a task list. Reads the JSON body whatever the status: Runware puts its reasons
-        # in the body's errors.
+        # in the body's errors. action names the work in error messages (Ai::VideoGenerator uses it too).
         class Http
+          def initialize(action: "Image generation")
+            @action = action
+          end
+
           def post(tasks)
             uri = URI(URL)
             request = Net::HTTP::Post.new(uri, "Content-Type" => "application/json",
@@ -109,7 +113,7 @@ module Ai
             end
             [ response.code.to_i, JSON.parse(response.body) ]
           rescue SocketError, SystemCallError, Net::OpenTimeout, Net::ReadTimeout, JSON::ParserError => e
-            raise Ai::Error, "Image generation failed: Runware could not be reached (#{e.class.name})"
+            raise Ai::Error, "#{@action} failed: Runware could not be reached (#{e.class.name})"
           end
 
           private

@@ -135,4 +135,16 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
 
     assert_raises(ArgumentError) { generator_with(images).call(prompt: "A lighthouse", size: "4000x4000") }
   end
+
+  test "every look adds its own style and keeps the safety rules" do
+    images = FakeImages.new(response: response)
+
+    { "cinematic" => "Cinematic film still", "vintage" => "vintage archive photograph",
+      "watercolor" => "ink-and-watercolour" }.each do |look, phrase|
+      generator_with(images).call(prompt: "Riders crossing a river", style: look)
+      assert_includes images.parameters[:prompt], phrase
+      assert_includes images.parameters[:prompt], "No text, captions"
+      assert_includes images.parameters[:prompt], "looks like no real or famous individual"
+    end
+  end
 end

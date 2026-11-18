@@ -25,12 +25,12 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a tool without models says so and has no form" do
-    get creations_url("video")
+    get creations_url("text")
 
     assert_response :success
-    assert_select "h1", "Create video"
+    assert_select "h1", "Write text"
     assert_match "Models coming soon", response.body
-    assert_select "form[action=?]", creations_path("video"), count: 0
+    assert_select "form[action=?]", creations_path("text"), count: 0
   end
 
   test "an unknown tool is not found" do
@@ -79,7 +79,7 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     get creations_url("speech")
 
     assert_select "a[href=?][aria-current=page]", creations_path("speech"), text: /Text to speech/
-    assert_select "a[href=?]", creations_path("video"), text: /Soon/
+    assert_select "a[href=?]", creations_path("text"), text: /Soon/
   end
 
   def image_params(style: "photo", size: "1024x1024")
@@ -118,7 +118,7 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "img[alt=?]", "A lighthouse"
     assert_select "a", text: "Download PNG"
-    assert_select "li", text: "Painted illustration"
+    assert_select "li", text: "Oil painting"
     assert_select "li", text: "Portrait · 1024x1536"
   end
 
@@ -144,5 +144,61 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "textarea[name=?]", "creation[prompt]", text: ""
+  end
+
+  def video_params(duration: "5", resolution: "720p", **extra)
+    { creation: { model_key: "runware-flux-3-video", prompt: "Cavalry charging at dawn",
+                  options: { style: "cinematic", shape: "landscape", duration: duration, resolution: resolution, sound: "1" } }.merge(extra) }
+  end
+
+  test "create video charges credits per second at the chosen quality" do
+    @user.update!(credits_balance: 500)
+
+    assert_enqueued_with(job: GenerateCreationJob) { post creations_url("video"), params: video_params(duration: "10", resolution: "1080p") }
+
+    creation = @user.creations.last
+    assert_equal 300, creation.credits_charged
+    assert_equal 200, @user.reload.credits_balance
+    assert_equal [ 10, "1080p", true ], [ creation.duration, creation.resolution, creation.sound? ]
+  end
+
+  test "a video length or quality the model doesn't offer is refused before charging" do
+    @user.update!(credits_balance: 500)
+
+    post creations_url("video"), params: video_params(duration: "7")
+
+    assert_equal "Choose a length", flash[:alert]
+    assert_equal 500, @user.reload.credits_balance
+  end
+
+  test "Animate starts a video from an image result, and only from the user's own" do
+    @user.update!(credits_balance: 500)
+    image = @user.creations.create!(kind: "image", model_key: "openai-gpt-image-1-mini", prompt: "Riders at dawn", status: "ready",
+                                    options: { "style" => "cinematic", "size" => "1536x1024" })
+    image.file.attach(io: StringIO.new("\xFF\xD8jpeg".b), filename: "image.jpg", content_type: "image/jpeg")
+
+    get creations_url("video", animate: image.id)
+    assert_select "input[type=hidden][name=?][value=?]", "creation[start_from]", image.id.to_s
+
+    post creations_url("video"), params: video_params(start_from: image.id)
+    assert_equal image.file.blob, Creation.order(:id).last.input_image.blob
+
+    other = users(:two).creations.create!(kind: "image", model_key: "openai-gpt-image-1-mini", prompt: "Not yours", status: "ready",
+                                          options: { "style" => "photo", "size" => "1536x1024" })
+    other.file.attach(io: StringIO.new("\xFF\xD8jpeg".b), filename: "other.jpg", content_type: "image/jpeg")
+    post creations_url("video"), params: video_params(start_from: other.id)
+    assert_not Creation.order(:id).last.input_image.attached?
+  end
+
+  test "a starting picture can be uploaded, and only as an image" do
+    @user.update!(credits_balance: 500)
+    upload = Rack::Test::UploadedFile.new(StringIO.new("\xFF\xD8jpeg".b), "image/jpeg", true, original_filename: "start.jpg")
+
+    post creations_url("video"), params: video_params(input_image: upload)
+    assert @user.creations.last.input_image.attached?
+
+    text = Rack::Test::UploadedFile.new(StringIO.new("hello"), "text/plain", original_filename: "notes.txt")
+    post creations_url("video"), params: video_params(input_image: text)
+    assert_equal "The starting image must be a JPEG, PNG or WebP", flash[:alert]
   end
 end

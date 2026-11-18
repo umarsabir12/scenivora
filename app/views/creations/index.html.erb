@@ -34,10 +34,10 @@
     <h2 id="history-heading" class="text-lg font-semibold">Your results</h2>
     <% if @creations.empty? %>
       <p class="rounded-xl border border-dashed border-white/10 p-4 text-sm text-zinc-500">Nothing yet. What you make shows here.</p>
-    <% elsif @kind == "image" %>
+    <% elsif %w[image video].include?(@kind) %>
       <ul class="grid grid-cols-1 items-start gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3" role="list">
         <% @creations.each do |creation| %>
-          <li id="<%= dom_id(creation) %>"><%= render "creations/image_card", creation: creation %></li>
+          <li id="<%= dom_id(creation) %>"><%= render "creations/#{@kind}_card", creation: creation %></li>
         <% end %>
       </ul>
     <% else %>

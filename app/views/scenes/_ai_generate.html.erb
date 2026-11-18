@@ -15,17 +15,28 @@
     <% end %>
 
     <%= form_with url: scene_ai_image_path(scene), class: "space-y-3" do |form| %>
-      <% if scene.ai_style == "illustration" %>
+      <% if scene.depiction != "normal" %>
         <p class="rounded-xl border border-violet-400/30 bg-violet-500/10 p-3 text-xs text-violet-200">
-          This scene shows a real person, so the image is painted as an illustration, not a photo. A real photo
-          from Commons or your own upload is usually better for a real person.
+          This scene involves a revered religious figure, so it is always a painted scene that follows the depiction rule.
+        </p>
+      <% elsif scene.real_person? %>
+        <p class="rounded-xl border border-violet-400/30 bg-violet-500/10 p-3 text-xs text-violet-200">
+          This scene shows a real person, so a photo look is painted as an oil painting instead, with faces turned
+          away. A real photo from Commons or your own upload is usually better for a real person.
         </p>
       <% end %>
       <%= form.label :prompt, "Describe the image", class: "block text-xs font-medium uppercase tracking-wide text-zinc-500" %>
       <%= form.text_area :prompt, rows: 4, maxlength: SceneImagesController::MAX_PROMPT_LENGTH, required: true,
             value: scene.plan["visual_intent"].presence || scene.text, class: field_classes %>
+      <% if scene.depiction == "normal" %>
+        <div>
+          <%= form.label :look, "Look", class: "block text-xs font-medium uppercase tracking-wide text-zinc-500" %>
+          <%= form.select :look, options_for_select(Ai::ImageGenerator::LOOKS.invert, scene.project.ai_look), {}, class: field_classes %>
+          <p class="mt-1 text-xs text-zinc-500">Starts from this video's look; changing it here affects this scene only.</p>
+        </div>
+      <% end %>
       <p class="text-xs text-zinc-500">
-        Photos never show a real person's face; real people are only painted. Text, logos and watermarks are left out.
+        Made-up people can show their faces; a real person is never shown in a photo look. Text, logos and watermarks are left out.
       </p>
 
       <% if balance >= cost %>

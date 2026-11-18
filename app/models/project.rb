@@ -60,6 +60,15 @@ class Project < ApplicationRecord
     settings["image_mode"].presence_in(IMAGE_MODES) || "real_first"
   end
 
+  # The look of this video's AI images, picked when it's made and changeable on the storyboard.
+  def ai_look
+    settings["ai_look"].presence_in(Ai::ImageGenerator::LOOKS.keys) || "photo"
+  end
+
+  def ai_look=(look)
+    self.settings = settings.merge("ai_look" => look.presence_in(Ai::ImageGenerator::LOOKS.keys) || "photo")
+  end
+
   # Captions are burned into the video unless the user turned them off.
   def captions_enabled?
     settings["captions"] != false

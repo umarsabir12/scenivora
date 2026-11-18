@@ -31,6 +31,11 @@
           <%= form.select :target_length_minutes, target_length_options, {}, class: "#{field_classes} min-w-40" %>
         </div>
 
+        <div>
+          <%= form.label :ai_look, "AI image look", class: "block text-xs font-medium uppercase tracking-wide text-zinc-500" %>
+          <%= form.select :ai_look, Ai::ImageGenerator::LOOKS.invert, {}, class: "#{field_classes} min-w-40" %>
+        </div>
+
         <div class="ml-auto">
           <%= form.submit "Create video", class: button_classes %>
         </div>

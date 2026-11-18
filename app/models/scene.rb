@@ -28,12 +28,14 @@ class Scene < ApplicationRecord
     [ own, topic ].max_by { |rule| rules.index(rule) }
   end
 
-  # The style of this scene's AI image. Revered figures follow their depiction rule; other real
-  # people are painted illustrations, never photorealistic, so they can't pass as real photographs.
-  def ai_style
+  # The style of this scene's AI image: the look asked for (this scene's own pick, else the video's,
+  # else a documentary photo). Revered figures follow their depiction rule; other real people are
+  # always painted, never in a photo look, so they can't pass as real photographs.
+  def ai_style(look = nil)
     return depiction unless depiction == "normal"
 
-    real_person? ? "illustration" : "photo"
+    look = look.presence_in(Ai::ImageGenerator::LOOKS.keys) || project.ai_look
+    real_person? && Ai::ImageGenerator::PHOTO_LOOKS.include?(look) ? "illustration" : look
   end
 
   # The planner marks a close-up of a real person by allowing no AI fallback. Their AI image keeps
@@ -63,7 +65,7 @@ class Scene < ApplicationRecord
 
   # Charges the user and queues an AI image. Returns false when one is already being generated.
   # Raises User::InsufficientCredits when the balance is too low.
-  def start_ai_image!(user, prompt)
+  def start_ai_image!(user, prompt, look: nil)
     cost = CreditPricing.ai_image
     started = Scene.transaction do
       lock!
@@ -73,7 +75,7 @@ class Scene < ApplicationRecord
       update!(ai_status: "generating", ai_error: nil)
       true
     end
-    GenerateSceneImageJob.perform_later(self, prompt, cost) if started
+    GenerateSceneImageJob.perform_later(self, prompt, cost, look) if started
     started
   end
 

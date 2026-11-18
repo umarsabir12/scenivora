@@ -3,12 +3,13 @@
 class GenerateSceneImageJob < ApplicationJob
   queue_as :default
 
-  def perform(scene, prompt, credits_charged)
+  # look: the look picked for this one scene, or nil for the video's.
+  def perform(scene, prompt, credits_charged, look = nil)
     project = scene.project
-    style = scene.ai_style
+    style = scene.ai_style(look)
     result = Ai::ImageGenerator.new.call(prompt: prompt, style: style, real_person: scene.real_person?)
 
-    label = style == "photo" ? "AI generated" : "AI illustration"
+    label = Ai::ImageGenerator::PHOTO_LOOKS.include?(style) ? "AI generated" : "AI illustration"
     image = scene.images.build(provider: SceneImage::AI_PROVIDER, credit: label, license: label, prompt: prompt)
     extension = Rack::Mime::MIME_TYPES.invert.fetch(result.content_type, ".png")
     image.file.attach(io: StringIO.new(result.image), filename: "scene-#{scene.id}-ai#{extension}",

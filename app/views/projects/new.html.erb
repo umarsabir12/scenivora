@@ -32,7 +32,7 @@
             class: field_classes %>
     </div>
 
-    <div class="grid gap-6 sm:grid-cols-2">
+    <div class="grid gap-6 sm:grid-cols-3">
       <div>
         <%= form.label :tone, class: "block text-sm font-medium text-gray-700 dark:text-gray-300" %>
         <%= form.select :tone, tone_options, {}, class: field_classes %>
@@ -41,6 +41,11 @@
       <div>
         <%= form.label :target_length_minutes, "Target length", class: "block text-sm font-medium text-gray-700 dark:text-gray-300" %>
         <%= form.select :target_length_minutes, target_length_options, {}, class: field_classes %>
+      </div>
+
+      <div>
+        <%= form.label :ai_look, "AI image look", class: "block text-sm font-medium text-gray-700 dark:text-gray-300" %>
+        <%= form.select :ai_look, Ai::ImageGenerator::LOOKS.invert, {}, class: field_classes %>
       </div>
     </div>
 

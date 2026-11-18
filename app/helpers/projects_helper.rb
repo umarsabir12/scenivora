@@ -29,11 +29,19 @@ module ProjectsHelper
     THUMBNAIL_GRADIENTS[project.id % THUMBNAIL_GRADIENTS.size]
   end
 
+  # Wikimedia's thumbnail step for card pictures: sharp at card size without loading the original.
+  COVER_WIDTH = 500
+  # Wikimedia serves the same thumbnails from thumb.wikimedia.org, which loads when
+  # upload.wikimedia.org doesn't (it timed out from the user's connection on 2026-11-18).
+  WIKIMEDIA_THUMBS = %r{\Ahttps://upload\.wikimedia\.org/(?=wikipedia/commons/thumb/)}
+
   # The card picture: the first scene's picture, else the rendered thumbnail (a frame from the video,
-  # which can carry burned-in captions), else nil.
+  # which can carry burned-in captions), else nil. Wikimedia pictures load as a small thumbnail: the
+  # originals can be many megabytes and some failed to load on the dashboard.
   def project_cover_src(project)
     if (image = project.cover_image)
-      scene_image_src(image)
+      src = scene_image_src(image)
+      image.stored_file? ? src : Ai::MediaCatalog.thumb_url(src, width: COVER_WIDTH).sub(WIKIMEDIA_THUMBS, "https://thumb.wikimedia.org/")
     elsif project.thumbnail.attached?
       rails_blob_path(project.thumbnail, disposition: "inline")
     end

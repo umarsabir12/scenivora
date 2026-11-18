@@ -65,6 +65,10 @@
             <%= link_to "Download PNG", rails_blob_path(creation.file, disposition: "attachment"), class: button_classes %>
             <%= link_to "Use this prompt again", creations_path("image", from: creation.id, anchor: "creation_form"),
                   class: secondary_button_classes, data: { action: "lightbox#hide" } %>
+            <% if CreationModels.for("video").any? %>
+              <%= link_to "Animate", creations_path("video", animate: creation.id, anchor: "creation_form"),
+                    class: secondary_button_classes, data: { action: "lightbox#hide" } %>
+            <% end %>
           </div>
         </aside>
       </div>

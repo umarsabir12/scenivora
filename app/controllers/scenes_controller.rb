@@ -16,6 +16,7 @@ class ScenesController < ApplicationController
     scenes = @project.scenes.select { |scene| scene.ai_suggested? && !scene.ai_generating? }
     return redirect_to(project_scenes_path(@project), alert: "No scenes are waiting for an AI image.") if scenes.empty?
 
+    @project.update!(ai_look: params[:look]) if params[:look].present?
     total = scenes.size * CreditPricing.ai_image
     if current_user.credits_balance < total
       return redirect_to(project_scenes_path(@project),

@@ -140,4 +140,58 @@ class GenerateCreationJobTest < ActiveJob::TestCase
     assert_equal "Rejected by the safety system.", creation.error
     assert_equal 10, @user.reload.credits_balance
   end
+
+  class FakeVideos
+    attr_reader :calls
+
+    def initialize(error: nil)
+      @calls = []
+      @error = error
+    end
+
+    def call(**options)
+      raise @error if @error
+
+      @calls << options
+      Ai::VideoGenerator::Result.new(video: "mp4".b, content_type: "video/mp4", provider: "runware",
+                                     model: "bfl:flux@3-video", cost_usd: BigDecimal("0.8571"))
+    end
+  end
+
+  def video_creation(image: nil)
+    @user.update!(credits_balance: 200)
+    Creation.start!(@user, kind: "video", model_key: "runware-flux-3-video", prompt: "Cavalry charging at dawn", input_image: image,
+                           options: { "style" => "vintage", "shape" => "landscape", "duration" => "5", "resolution" => "720p", "sound" => "0" })
+  end
+
+  test "makes the clip with the chosen options, from the starting picture, and records its cost" do
+    picture = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("\xFF\xD8jpeg".b), filename: "start.jpg", content_type: "image/jpeg")
+    creation = video_creation(image: picture)
+    assert_equal 100, creation.credits_charged
+    videos = FakeVideos.new
+
+    with_stubbed_new(Ai::VideoGenerator, videos) { GenerateCreationJob.perform_now(creation) }
+
+    assert creation.reload.ready?
+    call = videos.calls.sole
+    assert_equal [ "Cavalry charging at dawn", "vintage", "landscape", 5, "720p", false ],
+                 call.values_at(:prompt, :style, :shape, :duration, :resolution, :sound)
+    assert_equal [ "\xFF\xD8jpeg".b, "image/jpeg" ], call.values_at(:image, :image_type)
+    assert_equal "video/mp4", creation.file.content_type
+    assert_equal 5_000, creation.duration_ms
+    usage = creation.api_usages.sole
+    assert_equal [ "create_video", 5, BigDecimal("0.8571") ], [ usage.operation, usage.units, usage.cost_usd ]
+  end
+
+  test "a failed clip refunds its credits" do
+    creation = video_creation
+    assert_equal 100, @user.reload.credits_balance
+
+    with_stubbed_new(Ai::VideoGenerator, FakeVideos.new(error: Ai::Error.new("Video generation failed: Content flagged."))) do
+      GenerateCreationJob.perform_now(creation)
+    end
+
+    assert creation.reload.failed?
+    assert_equal 200, @user.reload.credits_balance
+  end
 end

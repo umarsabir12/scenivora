@@ -95,6 +95,15 @@ length, or several hundred scripts with no voice-over.
   `includeCost`. About 12× cheaper than OpenAI. Used when `IMAGE_PROVIDER=runware` (the setting since
   2026-11-17). Runware is prepaid with a $20 minimum top-up; bought credit doesn't expire.
 
+- **Runware, FLUX 3 Video (`bfl:flux@3-video`), used by Create video.** Runware's model page
+  (2026-11-18): **$0.17 per second at 720p, $0.29 at 1080p** for text or image to video; sound is
+  included; 5–20 s clips; 720p or 1080p only. Draft mode ($0.04/s at 720p) can't take a starting
+  image. **Measured: $0.8571 for a 5 s 720p clip**, twice (once from an archive photo, once from an
+  AI picture), 78–99 s to make, 1280x704 at 24 fps. Not confirmed: the commercial-use licence for
+  the output. A still archive photo came out as little more than a slow zoom, which the render does
+  for free; it earns its cost on shots with movement (cavalry, water, fire).
+  Create video charges 20 credits per second at 720p and 30 at 1080p (placeholders).
+
 - Model: `gpt-image-1-mini` (cheapest image model on OpenAI's pricing page, checked 2026-10-26):
   $2.00 per 1M text input tokens, $8.00 per 1M image output tokens. The page gives no per-image price.
 - The app records each image's real cost from the token usage the API returns (`ApiUsage`, operation
@@ -161,6 +170,7 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-11-16 | Runware klein prompt-rule tests (4 images) | $0.0024 | Found the face rule made FLUX add people; fixed |
 | 2026-11-17 | Voice comparison (Inworld TTS-2 on Runware, tts-1), 424 chars each | $0.0212 | $0.0148 + $0.0064; kept tts-1 for cost |
 | 2026-11-18 | Full video, project 25 (Shackleton, 5:22) | $0.3072 | Script $0.085, voice $0.073, research $0.050, picture check $0.049, scout $0.028, 16 AI images on Runware $0.018 (8 redone), scene plan $0.003, metadata $0.0003 |
+| 2026-11-18 | FLUX 3 Video tests on Runware: 2 clips, 5 s at 720p, plus 1 starting picture | $1.7153 | Archive photo animated ($0.8571, a zoom only); Ottoman cavalry from an AI picture ($0.0011 + $0.8571, real action). A draft request was refused before running: draft mode can't take a starting image |
 |            |                                   |              |                                |
 
 ## Revision history
