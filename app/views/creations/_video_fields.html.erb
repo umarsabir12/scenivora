@@ -2,12 +2,23 @@
     The generator adds its safety rules (made-up people only, no text or logos), so the page says so. %>
 <% rates = @models.find { |model| model.key == @creation.model_key }&.credits_per_second || {} %>
 <div class="space-y-5" data-controller="video-cost" data-video-cost-rates-value="<%= rates.to_json %>" data-action="change->video-cost#update">
-  <div>
-    <%= form.label :prompt, "Describe the shot", class: "block text-xs font-medium uppercase tracking-wide text-zinc-500" %>
+  <div data-controller="prompt-enhance" data-prompt-enhance-url-value="<%= enhance_creation_prompt_path("video") %>">
+    <div class="flex items-end justify-between gap-3">
+      <%= form.label :prompt, "Describe the shot", class: "block text-xs font-medium uppercase tracking-wide text-zinc-500" %>
+      <div class="flex items-center gap-2">
+        <button type="button" hidden class="text-xs font-medium text-zinc-400 hover:text-zinc-100"
+                data-prompt-enhance-target="undo" data-action="prompt-enhance#undo">Undo</button>
+        <button type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-400/20 disabled:cursor-wait disabled:opacity-60"
+                data-prompt-enhance-target="button" data-action="prompt-enhance#enhance">
+          <span aria-hidden="true">&#10024;</span> AI Enhance
+        </button>
+      </div>
+    </div>
     <%= form.text_area :prompt, rows: 4, maxlength: Creation::MAX_VIDEO_PROMPT, required: true,
           placeholder: "e.g. Ottoman cavalry charging across a dusty plain at golden hour, the camera tracking behind the riders.",
-          class: "#{field_classes} text-sm" %>
-    <p class="mt-1 text-xs text-zinc-500">Say what moves and how the camera moves. People are made up and never look like a real or famous person. No text or logos.</p>
+          class: "#{field_classes} text-sm", data: { prompt_enhance_target: "input" } %>
+    <p class="mt-1 min-h-4 text-xs text-amber-200" role="status" data-prompt-enhance-target="status"></p>
+    <p class="text-xs text-zinc-500">Write a short idea and press <strong>AI Enhance</strong> to turn it into a detailed shot, free. Say what moves and how the camera moves. People are made up and never look like a real or famous person. No text or logos.</p>
   </div>
 
   <div>

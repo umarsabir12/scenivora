@@ -11,6 +11,8 @@ class CreationsController < ApplicationController
   }.freeze
 
   before_action :set_kind
+  rate_limit to: 10, within: 1.minute, only: :enhance,
+             with: -> { render json: { error: "Too many tries. Wait a minute and try again." }, status: :too_many_requests }
 
   def index
     @models = CreationModels.for(@kind)
@@ -33,6 +35,27 @@ class CreationsController < ApplicationController
     end
   rescue User::InsufficientCredits
     redirect_to creations_path(@kind), alert: "You don't have enough credits for this. You have #{current_user.reload.credits_balance}."
+  end
+
+  # AI Enhance (Create video): rewrites the user's idea as a detailed shot description. Free to the
+  # user for now; the call's cost is recorded against them.
+  def enhance
+    return head(:not_found) unless @kind == "video"
+
+    prompt = params[:prompt].to_s.strip
+    return render(json: { error: "Describe the shot first." }, status: :unprocessable_entity) if prompt.empty?
+
+    result = Ai::PromptEnhancer.new.call(
+      prompt: prompt.first(Creation::MAX_VIDEO_PROMPT),
+      duration: params[:duration].to_i.presence_in(Ai::VideoGenerator::DURATIONS) || Ai::VideoGenerator::DURATIONS.first,
+      shape: params[:shape].presence_in(Creation::VIDEO_SHAPES.keys) || "landscape",
+      starts_from_picture: params[:starts_from_picture] == "true"
+    )
+    current_user.api_usages.create!(provider: result.provider, operation: "enhance_prompt", units: 1, cost_usd: result.cost_usd)
+    render json: { prompt: result.prompt }
+  rescue Ai::Error => e
+    Rails.logger.error("AI Enhance failed: #{e.message}")
+    render json: { error: "AI Enhance isn't available right now. Your text is unchanged." }, status: :bad_gateway
   end
 
   private

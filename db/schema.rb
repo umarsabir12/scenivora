@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_11_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_19_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -51,9 +51,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_11_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "creation_id"
+    t.bigint "user_id"
     t.index ["creation_id"], name: "index_api_usages_on_creation_id"
     t.index ["project_id", "provider"], name: "index_api_usages_on_project_id_and_provider"
     t.index ["project_id"], name: "index_api_usages_on_project_id"
+    t.index ["user_id"], name: "index_api_usages_on_user_id"
   end
 
   create_table "audio_tracks", force: :cascade do |t|
@@ -203,6 +205,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_11_120000) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "api_usages", "creations"
   add_foreign_key "api_usages", "projects"
+  add_foreign_key "api_usages", "users"
   add_foreign_key "audio_tracks", "projects"
   add_foreign_key "creations", "users"
   add_foreign_key "credit_transactions", "projects", on_delete: :nullify

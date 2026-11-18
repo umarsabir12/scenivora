@@ -15,6 +15,7 @@ Rails.application.routes.draw do
   scope "create/:kind", constraints: { kind: Regexp.union(CreationModels::KINDS) } do
     get "/", to: "creations#index", as: :creations
     post "/", to: "creations#create"
+    post "enhance", to: "creations#enhance", as: :enhance_creation_prompt
   end
 
   resources :projects, only: %i[index new create show] do

@@ -1,0 +1,42 @@
+require "test_helper"
+
+class Ai::PromptEnhancerTest < ActiveSupport::TestCase
+  class FakeGenerator
+    attr_reader :system_prompt, :user_prompt
+
+    def initialize(text)
+      @text = text
+    end
+
+    def call(system_prompt:, user_prompt:, temperature:)
+      @system_prompt = system_prompt
+      @user_prompt = user_prompt
+      Ai::TextGenerator::Result.new(text: @text, provider: "openai", model: "gpt-4o-mini", total_tokens: 420,
+                                    cost_usd: BigDecimal("0.00018"))
+    end
+  end
+
+  test "sends the idea with the clip's length and shape, and returns the rewritten shot with its cost" do
+    generator = FakeGenerator.new(%("Ottoman cavalry thunder across a dusty plain at golden hour as the camera tracks behind them."\n))
+
+    result = Ai::PromptEnhancer.new(generator: generator).call(prompt: " cavalry charge ", duration: 10, shape: "portrait")
+
+    assert_equal "Ottoman cavalry thunder across a dusty plain at golden hour as the camera tracks behind them.", result.prompt
+    assert_equal [ "openai", "gpt-4o-mini", BigDecimal("0.00018") ], [ result.provider, result.model, result.cost_usd ]
+    assert_includes generator.user_prompt, "Clip length: 10 seconds."
+    assert_includes generator.user_prompt, "Shape: portrait."
+    assert_includes generator.user_prompt, "Idea: cavalry charge"
+    assert_not_includes generator.user_prompt, "starts from a picture"
+    assert_includes generator.system_prompt, "Never name a real or famous person"
+  end
+
+  test "a clip from a picture asks for motion only, and an overlong answer is cut to the prompt limit" do
+    generator = FakeGenerator.new("word " * 400)
+
+    result = Ai::PromptEnhancer.new(generator: generator).call(prompt: "make it move", duration: 5, shape: "landscape",
+                                                               starts_from_picture: true)
+
+    assert_includes generator.user_prompt, "The clip starts from a picture the user chose."
+    assert_operator result.prompt.length, :<=, Creation::MAX_VIDEO_PROMPT
+  end
+end

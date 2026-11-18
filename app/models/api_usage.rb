@@ -1,7 +1,9 @@
 class ApiUsage < ApplicationRecord
-  # A cost belongs to a YouTube project or to a single-tool creation.
+  # A cost belongs to a YouTube project, a single-tool creation, or a user (AI Enhance, made before
+  # any creation exists).
   belongs_to :project, optional: true
   belongs_to :creation, optional: true
+  belongs_to :user, optional: true
 
   validates :provider, :operation, presence: true
   validate :has_owner
@@ -10,6 +12,6 @@ class ApiUsage < ApplicationRecord
 
   private
     def has_owner
-      errors.add(:base, "A cost needs a project or a creation") unless project || creation
+      errors.add(:base, "A cost needs a project, a creation or a user") unless project || creation || user
     end
 end

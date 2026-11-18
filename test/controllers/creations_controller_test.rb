@@ -201,4 +201,58 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     post creations_url("video"), params: video_params(input_image: text)
     assert_equal "The starting image must be a JPEG, PNG or WebP", flash[:alert]
   end
+
+  class FakeEnhancer
+    attr_reader :options
+
+    def initialize(error: nil)
+      @error = error
+    end
+
+    def call(**options)
+      raise @error if @error
+
+      @options = options
+      Ai::PromptEnhancer::Result.new(prompt: "Cavalry thunder across the plain as the camera tracks behind.", provider: "openai",
+                                     model: "gpt-4o-mini", cost_usd: BigDecimal("0.00018"))
+    end
+  end
+
+  test "AI Enhance returns the rewritten shot and records its cost against the user, charging no credits" do
+    enhancer = FakeEnhancer.new
+
+    with_stubbed_new(Ai::PromptEnhancer, enhancer) do
+      post enhance_creation_prompt_url("video"), params: { prompt: "cavalry charge", duration: "10", shape: "portrait",
+                                                           starts_from_picture: "true" }, as: :json
+    end
+
+    assert_response :success
+    assert_equal "Cavalry thunder across the plain as the camera tracks behind.", response.parsed_body["prompt"]
+    assert_equal({ prompt: "cavalry charge", duration: 10, shape: "portrait", starts_from_picture: true }, enhancer.options)
+    usage = @user.api_usages.sole
+    assert_equal [ "enhance_prompt", BigDecimal("0.00018") ], [ usage.operation, usage.cost_usd ]
+    assert_equal 10, @user.reload.credits_balance
+  end
+
+  test "AI Enhance needs some text, works only for video, and says so when the provider fails" do
+    post enhance_creation_prompt_url("video"), params: { prompt: "  " }, as: :json
+    assert_response :unprocessable_entity
+
+    post enhance_creation_prompt_url("image"), params: { prompt: "a lighthouse" }, as: :json
+    assert_response :not_found
+
+    with_stubbed_new(Ai::PromptEnhancer, FakeEnhancer.new(error: Ai::Error.new("Text generation failed: busy"))) do
+      post enhance_creation_prompt_url("video"), params: { prompt: "cavalry charge" }, as: :json
+    end
+    assert_response :bad_gateway
+    assert_equal "AI Enhance isn't available right now. Your text is unchanged.", response.parsed_body["error"]
+    assert_empty @user.api_usages
+  end
+
+  test "the video form has the AI Enhance button" do
+    get creations_url("video")
+
+    assert_select "[data-controller=prompt-enhance][data-prompt-enhance-url-value=?]", enhance_creation_prompt_path("video")
+    assert_select "button[data-action='prompt-enhance#enhance']", text: /AI Enhance/
+  end
 end
