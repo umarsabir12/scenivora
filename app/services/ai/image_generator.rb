@@ -36,15 +36,18 @@ module Ai
                      "region described. No text, letters, calligraphy, logos, watermarks or painter's signature."
     }.freeze
 
-    # Added to a photo or illustration prompt that mentions people (the channels show no real faces,
-    # painted or not; no_face and no_figure carry their own). Only then: FLUX reads any talk of people as an
-    # order to add some, and filled an "empty boxing gym" with boxers. The prompt writers already
-    # describe people from behind; this repeats it as the rule.
+    # Added to a photo or illustration prompt that mentions people (no_face and no_figure carry their
+    # own). Only then: FLUX reads any talk of people as an order to add some, and filled an "empty
+    # boxing gym" with boxers. Made-up people may show their faces, so shots look natural; a scene
+    # about a real, named person keeps every face turned away, so no image can pass as them.
     # Said as what to show first: FLUX follows "faces away from the camera" better than "no faces".
     FACE_RULE = "Everyone in the picture faces away from the camera: we see their backs, or small figures far " \
                 "away, never in profile. Do not show a recognizable face of any person.".freeze
+    ANONYMOUS_RULE = "Everyone in the picture is an ordinary, made-up person who looks like no real or famous " \
+                     "individual.".freeze
     PEOPLE_WORDS = /\b(people|persons?|man|men|woman|women|boys?|girls?|child(ren)?|kids?|crowds?|audience|
-                       spectators?|fans?|soldiers?|troops|army|armies|warriors?|riders?|horsemen|figures?|
+                       spectators?|fans?|soldiers?|troops|army|armies|warriors?|riders?|horsemen|cavalry|infantry|
+                       knights?|legion(s|aries)?|sailors?|guards?|figures?|
                        silhouettes?|boxers?|fighters?|players?|athletes?|workers?|family|families|couple|
                        he|she|his|her|him|they|them|their|hands?|faces?|crew|companions?|party)\b/ix
     FACE_RULE_STYLES = %w[photo illustration].freeze
@@ -56,9 +59,13 @@ module Ai
       @provider = provider_class.new(model: model, **options)
     end
 
-    def call(prompt:, style: "photo", size: SIZE)
+    # real_person: the image stands in for a real, named person (a storyboard scene the planner
+    # marked so), whose face is never shown.
+    def call(prompt:, style: "photo", size: SIZE, real_person: false)
       rules = STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown image style: #{style}" }
-      rules = "#{FACE_RULE} #{rules}" if FACE_RULE_STYLES.include?(style) && prompt.match?(PEOPLE_WORDS)
+      if FACE_RULE_STYLES.include?(style) && prompt.match?(PEOPLE_WORDS)
+        rules = "#{real_person ? FACE_RULE : ANONYMOUS_RULE} #{rules}"
+      end
       shape = SIZES.fetch(size) { raise ArgumentError, "Unknown image size: #{size}" }
 
       image, content_type, cost_usd = @provider.generate(prompt: "#{prompt.strip}\n\n#{rules}", shape: shape)

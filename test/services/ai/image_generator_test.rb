@@ -58,21 +58,23 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
     assert_no_match(/people|face/i, images.parameters[:prompt])
   end
 
-  test "a photo with people in it gets the face rule" do
+  test "made-up people may show their faces but must look like no one real" do
     images = FakeImages.new(response: response)
 
-    generator_with(images).call(prompt: "A crowd of spectators around a boxing ring, seen from behind")
-    assert_includes images.parameters[:prompt], "Do not show a recognizable face"
+    generator_with(images).call(prompt: "Ottoman cavalry charging across a plain at dawn")
 
-    generator_with(images).call(prompt: "A boxer tapes his hands in a dressing room")
-    assert_includes images.parameters[:prompt], "never in profile"
+    assert_includes images.parameters[:prompt], "looks like no real or famous individual"
+    assert_no_match(/faces away|recognizable face/, images.parameters[:prompt])
   end
 
-  test "an illustration with people in it gets the face rule too" do
+  test "a real person's scene keeps every face turned away" do
     images = FakeImages.new(response: response)
 
-    generator_with(images).call(prompt: "The rescued crew on the deck of a tug", style: "illustration")
+    generator_with(images).call(prompt: "A boxer tapes his hands in a dressing room", real_person: true)
+    assert_includes images.parameters[:prompt], "Do not show a recognizable face"
+    assert_includes images.parameters[:prompt], "never in profile"
 
+    generator_with(images).call(prompt: "The rescued crew on the deck of a tug", style: "illustration", real_person: true)
     assert_includes images.parameters[:prompt], "Do not show a recognizable face"
     assert_includes images.parameters[:prompt], "oil-painting style"
   end

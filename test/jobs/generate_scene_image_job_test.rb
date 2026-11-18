@@ -6,10 +6,11 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
       @error = error
     end
 
-    attr_reader :style
+    attr_reader :style, :real_person
 
-    def call(prompt:, style:)
+    def call(prompt:, style:, real_person:)
       @style = style
+      @real_person = real_person
       raise @error if @error
 
       Ai::ImageGenerator::Result.new(image: "\x89PNG fake".b, content_type: "image/png", provider: "openai",
@@ -66,6 +67,7 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
     run_job(generator)
 
     assert_equal "illustration", generator.style
+    assert generator.real_person, "a real person's face stays turned away"
     assert_equal "AI illustration", @scene.images.find_by(provider: "ai").credit
   end
 end

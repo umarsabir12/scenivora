@@ -4,7 +4,7 @@ class Creation < ApplicationRecord
   MAX_SPEECH_CHARACTERS = 10_000
   MAX_IMAGE_PROMPT = 1_000
   SPEED_RANGE = (0.75..1.25).freeze
-  # Styles the image tool offers; the generator adds its safety rules (no real faces, text or logos).
+  # Styles the image tool offers; the generator adds its safety rules (made-up people only, no text or logos).
   IMAGE_STYLES = { "photo" => "Photo", "illustration" => "Painted illustration" }.freeze
   IMAGE_SIZES = { "1536x1024" => "Landscape", "1024x1536" => "Portrait", "1024x1024" => "Square" }.freeze
 

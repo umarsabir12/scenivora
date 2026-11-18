@@ -47,8 +47,8 @@ The channels are Great Men Stories and Daily Body Repair.
 - Facts need 2+ independent sources. Never invent a quote, number or scene.
 - Islamic history: **never show the faces of the Prophet ﷺ or the Sahaba**, in any medium (the
   `no_face` / `no_figure` depiction rules).
-- AI images and clips: people only from behind or in silhouette; no real faces, text, logos or
-  made-up scoreboards.
+- AI images and clips: made-up, unnamed people may show their faces, so shots look natural; a real,
+  named person only from behind or in silhouette, never faked. No text, logos or made-up scoreboards.
 - The user uploads, as private or scheduled, with "Made with AI" set to No. Realistic AI video
   footage may need Yes under YouTube's rules, so raise it before AI clips go into a video.
 

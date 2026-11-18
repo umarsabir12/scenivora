@@ -33,7 +33,13 @@ class Scene < ApplicationRecord
   def ai_style
     return depiction unless depiction == "normal"
 
-    plan.fetch("ai_fallback_allowed", true) == false ? "illustration" : "photo"
+    real_person? ? "illustration" : "photo"
+  end
+
+  # The planner marks a close-up of a real person by allowing no AI fallback. Their AI image keeps
+  # every face turned away; made-up people in other scenes may show theirs.
+  def real_person?
+    plan.fetch("ai_fallback_allowed", true) == false
   end
 
   def ai_generating?

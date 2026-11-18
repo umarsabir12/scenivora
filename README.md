@@ -351,8 +351,9 @@ filler footage until the AI image is made, so it doesn't hold approval up.
 **AI images.** The swap panel's **AI generate** tab lets you describe an image and generate it for
 credits (`CreditPricing.ai_image`, a placeholder of 5 until pricing is decided). Credits are charged
 when you click **Generate**, and refunded automatically if generation fails. The prompt starts from
-the planner's description of the scene, and safety rules are always added (no recognizable faces of
-real people, no text or logos). Scenes the planner marked as showing a real person are generated as
+the planner's description of the scene, and safety rules are always added (made-up people may show
+their faces but must not look like anyone real; in a scene about a real person every face is turned
+away; no text or logos). Scenes the planner marked as showing a real person are generated as
 painted illustrations (oil-painting style), never photorealistic, so they can't pass as real photos. AI images are stored in Active Storage, labelled **AI**, and the project's
 `settings["ai_images"]` is set so the description can say so.
 
@@ -458,8 +459,8 @@ credits by that model. The tabs are **Create video**, **Create image**, **Text t
   - **Text to speech:** OpenAI `tts-1`, 1 credit per started 1,000 characters (placeholder).
   - **Create image:** OpenAI `gpt-image-1-mini` (medium quality), 5 credits per image
     (placeholder). Style photo or painted illustration, size landscape, portrait or square, a
-    description up to 1,000 characters. `Ai::ImageGenerator`'s safety rules apply: no real faces,
-    text or logos.
+    description up to 1,000 characters. `Ai::ImageGenerator`'s safety rules apply: made-up people
+    only (faces allowed), no text or logos.
     Results show as a gallery (3 columns on desktop, 1 on a phone) in each image's own shape. A
     click opens a viewer with the whole prompt, details, download and "Use this prompt again"; a
     failed image has "Try again". Both open the form filled in from that result (`?from=<id>`).

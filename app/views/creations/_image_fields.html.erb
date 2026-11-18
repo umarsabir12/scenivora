@@ -1,10 +1,10 @@
-<%# Create image: the description, a style and a size. The generator adds its safety rules (no real
-    faces, text or logos), so the page says so. %>
+<%# Create image: the description, a style and a size. The generator adds its safety rules (made-up
+    people only, no text or logos), so the page says so. %>
 <div>
   <%= form.label :prompt, "Describe the image", class: "block text-xs font-medium uppercase tracking-wide text-zinc-500" %>
   <%= form.text_area :prompt, rows: 4, maxlength: Creation::MAX_IMAGE_PROMPT, required: true,
         placeholder: "e.g. A lighthouse on a rocky coast at dawn, waves breaking below.", class: "#{field_classes} text-sm" %>
-  <p class="mt-1 text-xs text-zinc-500">People are shown from behind or in silhouette, never as a real person's face. No text or logos.</p>
+  <p class="mt-1 text-xs text-zinc-500">People are made up and never look like a real or famous person. No text or logos.</p>
 </div>
 
 <%= form.fields_for :options do |options| %>
