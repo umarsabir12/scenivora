@@ -15,12 +15,13 @@
 <% icon = ->(path, css) { tag.svg(tag.path(stroke_linecap: "round", stroke_linejoin: "round", d: path), class: "size-[18px] shrink-0 #{css}", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: 1.6, aria: { hidden: true }) } %>
 <% heading = ->(number, title) { tag.p(class: "studio-mono flex items-center gap-2 px-3 pb-1.5 text-[10px] uppercase tracking-[.2em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), title ], " ") } } %>
 <%# Class names written out in full (not as hash values) so Tailwind's scanner finds them. %>
-<% nav_link = lambda do |label, path, icon_path, current|
+<% soon = tag.span("Soon", class: "studio-mono text-[9px] uppercase tracking-[.18em] text-zinc-600") %>
+<% nav_link = lambda do |label, path, icon_path, current, badge = nil|
      link_to path, class: "group relative flex items-center gap-3 rounded-lg px-3 py-2 transition #{current ? "bg-[#f4b545]/[.08] text-white" : "text-zinc-400 hover:bg-white/[.04] hover:text-zinc-100"}",
                    aria: { current: (current ? "page" : nil) } do
        safe_join([ (tag.span(class: "absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-[#f4b545] shadow-[0_0_12px_rgba(244,181,69,.8)]", aria: { hidden: true }) if current),
                    icon.call(icon_path, current ? "text-[#f4b545]" : "text-zinc-500 group-hover:text-zinc-300"),
-                   tag.span(label) ])
+                   tag.span(label, class: "flex-1"), badge ])
      end
    end %>
 
@@ -50,7 +51,8 @@
     <div class="space-y-0.5">
       <%= heading.call("02", "Create") %>
       <% CreationsController::TITLES.each do |kind, label| %>
-        <%= nav_link.call(label, creations_path(kind), icons[kind], controller_name == "creations" && params[:kind] == kind) %>
+        <%= nav_link.call(label, creations_path(kind), icons[kind], controller_name == "creations" && params[:kind] == kind,
+                        (soon if CreationModels.for(kind).empty?)) %>
       <% end %>
       <%= nav_link.call("My media", media_path, icons[:media], controller_name == "media") %>
     </div>
@@ -62,7 +64,7 @@
         <span class="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-zinc-600" aria-disabled="true">
           <%= icon.call(icons[label], "text-zinc-700") %>
           <span class="flex-1"><%= label %></span>
-          <span class="studio-mono text-[9px] uppercase tracking-[.18em] text-zinc-600">Soon</span>
+          <%= soon %>
         </span>
       <% end %>
     </div>
