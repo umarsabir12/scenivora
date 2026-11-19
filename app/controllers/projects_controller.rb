@@ -17,13 +17,14 @@ class ProjectsController < ApplicationController
   end
 
   def new
-    @project = current_user.projects.build(video_type: "documentary", tone: "documentary", target_length_minutes: 6, ai_thumbnail: true)
+    @project = current_user.projects.build(video_type: "documentary", target_length_minutes: 6, ai_thumbnail: true)
   end
 
   # "Create video": saves the brief and starts research, script, scenes and pictures, then opens
   # the storyboard, which shows the progress.
   def create
     @project = current_user.projects.build(project_params)
+    @project.tone = @project.video_type.tone
 
     if @project.save
       @project.start_production!
@@ -39,7 +40,7 @@ class ProjectsController < ApplicationController
     end
 
     def project_params
-      params.expect(project: %i[video_type prompt tone target_length_minutes instructions ai_look ai_hook ai_hook_look ai_thumbnail])
+      params.expect(project: %i[video_type prompt target_length_minutes instructions ai_look ai_hook ai_hook_look ai_thumbnail])
     end
 
     def filtered(scope)

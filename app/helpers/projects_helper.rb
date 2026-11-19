@@ -93,10 +93,6 @@ module ProjectsHelper
     format("≈ %d:%02d", minutes.floor, ((minutes % 1) * 60).round)
   end
 
-  def tone_options
-    Project::TONES.map { |tone| [ tone.humanize, tone ] }
-  end
-
   # What "Create video" does and may cost, shown under the button.
   def create_video_note
     "Researches the topic, writes the script and finds a picture for every scene (about 5 to 10 minutes). " \

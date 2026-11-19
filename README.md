@@ -137,17 +137,18 @@ the page shows "Generating..." or "Starting..." until it starts.
    - **Motivation**: a real person's story, then the lesson said plainly to the viewer.
    - **Mystery**: an unsolved case, the known facts, then the theories, each attributed; ends on
      what's still unknown.
-   - **Sleep story**: a calm, slow story with no hook or cliffhangers, ending softly (Calm tone,
-     watercolour look).
+   - **Sleep story**: a calm, slow story with no hook or cliffhangers, ending softly (watercolour
+     look, calm piano music).
 
    A type sets the script's structure and ending (`ScriptWriter`), what research looks for
    (`Ai::Researcher`; a type other than documentary is part of the research key) and the video
-   type given to the YouTube details. Picking one also picks its tone and look and shows an example
-   brief (`video_type_controller.js`); the user can change them. Storyboard, pictures, voice and
-   render are the same for every type. Then type a brief in "What's your next video about?",
-   optionally add instructions
-   ("Focus on the escape"), pick a tone, length and the look of the AI images, choose the extras,
-   and click **Create video**. Extras (settings on the project, each paid in credits when made):
+   type given to the YouTube details. It also sets the project's tone (`VideoType#tone`; no longer
+   picked on the form; it steers the script and the render's music search). Picking one also picks
+   its AI look and shows an example brief (`video_type_controller.js`); the user can change the
+   look. Storyboard, pictures, voice and render are the same for every type. Pick a length next to
+   the type, then type a brief in "What's your next video about?", optionally add instructions
+   ("Focus on the escape. Keep it light and playful": the place to steer the feel), pick the look of
+   the AI images, choose the extras, and click **Create video**. Extras (settings on the project, each paid in credits when made):
    - AI images aren't an option: every scene with no fitting real picture gets one while the
      user's credits last (no cap; about $0.001 each on Runware).
    - **AI video hook:** off, or a Video studio engine (`ai_hook`) for a moving opening shot that

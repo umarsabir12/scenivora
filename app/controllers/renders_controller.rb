@@ -2,7 +2,8 @@
 class RendersController < ApplicationController
   MUSIC_QUERIES = {
     "documentary" => "ambient documentary", "dramatic" => "cinematic dramatic",
-    "inspirational" => "inspirational piano", "casual" => "acoustic background"
+    "inspirational" => "inspirational piano", "casual" => "acoustic background",
+    "calm" => "calm ambient piano"
   }.freeze
 
   before_action :set_project

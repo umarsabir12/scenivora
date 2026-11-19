@@ -1,13 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 
-// The new-video form's type cards: picking a type picks the tone and AI look that suit it and shows
-// an example brief for it. The user can still change the tone and look afterwards.
+// The new-video form's type cards: picking a type picks the AI look that suits it and shows an
+// example brief for it. The user can still change the look afterwards.
 export default class extends Controller {
   static targets = ["prompt"]
 
   pick(event) {
-    const { tone, look, placeholder } = event.target.dataset
-    this.choose("tone", tone)
+    const { look, placeholder } = event.target.dataset
     this.choose("ai_look", look)
     if (placeholder) this.promptTarget.placeholder = placeholder
   }
