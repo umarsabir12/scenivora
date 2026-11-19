@@ -40,4 +40,14 @@ class CreditsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to new_user_session_url
   end
+
+  test "the sidebar's balance warns when credits run low" do
+    get credits_url
+    assert_select "#sidebar a[href=?]", credits_path, text: /Running low/
+
+    @user.grant_credits!(CreditsHelper::LOW_BALANCE, reason: "manual_grant")
+    get credits_url
+    assert_select "#sidebar", text: /Running low/, count: 0
+    assert_select "#sidebar a[aria-current=page]", text: "Credits"
+  end
 end

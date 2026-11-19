@@ -1,4 +1,7 @@
 module CreditsHelper
+  # Below this the sidebar's balance turns red ($0.50 of credits).
+  LOW_BALANCE = 50
+
   # What a ledger entry was for, in words. Unknown reasons are shown as they are stored.
   REASONS = {
     "ai_image" => "AI image",

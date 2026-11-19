@@ -1,58 +1,85 @@
+<%# The app's sidebar, styled like the studios (studio.css): mono section headings, an icon per link,
+    an amber bar on the current page, and the credit balance at the bottom. %>
+<% icons = {
+     new_project: "M12 9v6m3-3H9m12 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
+     recent_projects: "M6 6.878V6a2.25 2.25 0 0 1 2.25-2.25h7.5A2.25 2.25 0 0 1 18 6v.878m-12 0c.235-.083.487-.128.75-.128h10.5c.263 0 .515.045.75.128m-12 0A2.25 2.25 0 0 0 4.5 9v.878m13.5-3A2.25 2.25 0 0 1 19.5 9v.878m0 0a2.246 2.246 0 0 0-.75-.128H5.25c-.263 0-.515.045-.75.128m15 0A2.25 2.25 0 0 1 21 12v6a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 18v-6c0-1.007.661-1.859 1.572-2.145",
+     "video" => "m15.75 10.5 4.72-4.72a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25h-9A2.25 2.25 0 0 0 2.25 7.5v9a2.25 2.25 0 0 0 2.25 2.25Z",
+     "image" => "m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Z",
+     "speech" => "M3 12h1.5M7.5 8.25v7.5M12 4.5v15M16.5 8.25v7.5M21 12h-1.5",
+     media: "M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z",
+     credits: "M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125",
+     "Music library" => "m9 9 10.5-3m0 6.553v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66a2.25 2.25 0 0 0 1.632-2.163Zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 0 1-.99-3.467l2.31-.66A2.25 2.25 0 0 0 9 15.553Z",
+     "Analytics" => "M3 20.25h18M6.75 16.5v-6m5.25 6V6.75m5.25 9.75v-3.75",
+     "Settings" => "M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75"
+   } %>
+<% icon = ->(path, css) { tag.svg(tag.path(stroke_linecap: "round", stroke_linejoin: "round", d: path), class: "size-[18px] shrink-0 #{css}", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: 1.6, aria: { hidden: true }) } %>
+<% heading = ->(number, title) { tag.p(class: "studio-mono flex items-center gap-2 px-3 pb-1.5 text-[10px] uppercase tracking-[.2em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), title ], " ") } } %>
+<%# Class names written out in full (not as hash values) so Tailwind's scanner finds them. %>
+<% nav_link = lambda do |label, path, icon_path, current|
+     link_to path, class: "group relative flex items-center gap-3 rounded-lg px-3 py-2 transition #{current ? "bg-[#f4b545]/[.08] text-white" : "text-zinc-400 hover:bg-white/[.04] hover:text-zinc-100"}",
+                   aria: { current: (current ? "page" : nil) } do
+       safe_join([ (tag.span(class: "absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-[#f4b545] shadow-[0_0_12px_rgba(244,181,69,.8)]", aria: { hidden: true }) if current),
+                   icon.call(icon_path, current ? "text-[#f4b545]" : "text-zinc-500 group-hover:text-zinc-300"),
+                   tag.span(label) ])
+     end
+   end %>
+
 <div class="fixed inset-0 z-30 hidden bg-black/60 md:hidden" data-sidebar-target="backdrop" data-action="click->sidebar#close"></div>
 
 <aside id="sidebar"
-       class="fixed inset-y-0 left-0 z-40 flex w-60 -translate-x-full flex-col border-r border-white/5 bg-[#0f1116] transition-transform duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0"
+       class="studio fixed inset-y-0 left-0 z-40 flex w-60 -translate-x-full flex-col border-r border-white/5 bg-[#0d0f15] transition-transform duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0"
        data-sidebar-target="panel">
-  <div class="flex h-16 items-center px-5">
+  <div class="flex h-16 items-center border-b border-white/5 px-5">
     <%= link_to root_path, aria: { label: "Scenivora home" } do %><%= render "layouts/logo", size: "1.2rem" %><% end %>
   </div>
 
-  <nav class="flex-1 space-y-1 px-3 py-3 text-sm" aria-label="Main">
+  <nav class="flex-1 space-y-5 overflow-y-auto px-3 py-5 text-sm" aria-label="Main">
     <%# Documentaries: start one, or open one already started (its storyboard, voice, render and
         publish pages count as inside Recent projects). %>
-    <p class="px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Projects</p>
-    <% starting = controller_name == "projects" && action_name.in?(%w[new create]) %>
-    <% inside = !starting && controller_name.in?(%w[projects scenes scene_images storyboard_scenes voices music renders publish]) %>
-    <% [ [ "New project", new_project_path, starting ], [ "Recent projects", projects_path, inside ] ].each do |label, path, current| %>
-      <%= link_to label, path,
-            class: "flex items-center rounded-lg px-3 py-2 #{current ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'}",
-            aria: { current: (current ? "page" : nil) } %>
-    <% end %>
+    <div class="space-y-0.5">
+      <%= heading.call("01", "Projects") %>
+      <% starting = controller_name == "projects" && action_name.in?(%w[new create]) %>
+      <% inside = !starting && controller_name.in?(%w[projects scenes scene_images storyboard_scenes voices music renders publish]) %>
+      <%= nav_link.call("New project", new_project_path, icons[:new_project], starting) %>
+      <%= nav_link.call("Recent projects", projects_path, icons[:recent_projects], inside) %>
+    </div>
 
     <%# Single tools, separate from YouTube projects: each makes one thing (a clip, a picture, a
-        voice-over, a text) with a model the user picks, charged in credits by that model. %>
-    <p class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Create</p>
-    <% CreationsController::TITLES.each do |kind, label| %>
-      <% current = controller_name == "creations" && params[:kind] == kind %>
-      <%= link_to creations_path(kind),
-            class: "flex items-center justify-between rounded-lg px-3 py-2 #{current ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'}",
-            aria: { current: (current ? "page" : nil) } do %>
-        <span><%= label %></span>
-        <% if CreationModels.for(kind).empty? %>
-          <span class="rounded-full border border-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Soon</span>
-        <% end %>
+        voice-over) with a model the user picks, charged in credits by that model. My media holds
+        what they've made. %>
+    <div class="space-y-0.5">
+      <%= heading.call("02", "Create") %>
+      <% CreationsController::TITLES.each do |kind, label| %>
+        <%= nav_link.call(label, creations_path(kind), icons[kind], controller_name == "creations" && params[:kind] == kind) %>
       <% end %>
-    <% end %>
-    <% on_media = controller_name == "media" %>
-    <%= link_to "My media", media_path,
-          class: "flex items-center rounded-lg px-3 py-2 #{on_media ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'}",
-          aria: { current: (on_media ? "page" : nil) } %>
+      <%= nav_link.call("My media", media_path, icons[:media], controller_name == "media") %>
+    </div>
 
-    <p class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Account</p>
-    <% on_credits = controller_name == "credits" %>
-    <%= link_to "Credits", credits_path,
-          class: "flex items-center rounded-lg px-3 py-2 #{on_credits ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'}",
-          aria: { current: (on_credits ? "page" : nil) } %>
-    <% [ "Music library", "Analytics", "Settings" ].each do |label| %>
-      <span class="flex cursor-not-allowed items-center justify-between rounded-lg px-3 py-2 text-zinc-600" aria-disabled="true">
-        <span><%= label %></span>
-        <span class="rounded-full border border-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Soon</span>
-      </span>
-    <% end %>
+    <div class="space-y-0.5">
+      <%= heading.call("03", "Account") %>
+      <%= nav_link.call("Credits", credits_path, icons[:credits], controller_name == "credits") %>
+      <% [ "Music library", "Analytics", "Settings" ].each do |label| %>
+        <span class="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-zinc-600" aria-disabled="true">
+          <%= icon.call(icons[label], "text-zinc-700") %>
+          <span class="flex-1"><%= label %></span>
+          <span class="studio-mono text-[9px] uppercase tracking-[.18em] text-zinc-600">Soon</span>
+        </span>
+      <% end %>
+    </div>
   </nav>
 
-  <%= link_to credits_path, class: "m-3 block rounded-xl border border-white/5 bg-white/[0.03] p-4 hover:bg-white/[0.06]" do %>
-    <p class="text-xs uppercase tracking-wide text-zinc-500">Credit balance</p>
-    <p class="mt-1 text-lg font-semibold"><%= number_with_delimiter(current_user.credits_balance) %> <span class="text-sm font-normal text-zinc-400">credits</span></p>
+  <% balance = current_user.credits_balance %>
+  <% low = balance < CreditsHelper::LOW_BALANCE %>
+  <%= link_to credits_path, class: "studio-grid group m-3 block rounded-xl border p-4 transition #{low ? "border-red-400/30 bg-red-500/[.06] hover:border-red-400/50" : "border-white/[.07] bg-[#11131a] hover:border-[#f4b545]/40"}" do %>
+    <p class="studio-mono flex items-center gap-2 text-[10px] uppercase tracking-[.2em] text-zinc-500">
+      <span class="studio-rec size-1.5 rounded-full <%= low ? "bg-red-500" : "bg-[#f4b545]" %>"></span> Credit balance
+    </p>
+    <p class="mt-1.5 flex items-baseline gap-1.5">
+      <span class="studio-display text-3xl font-extrabold leading-none <%= low ? "text-red-300" : "text-white" %>"><%= number_with_delimiter(balance) %></span>
+      <span class="text-xs text-zinc-400">credits</span>
+    </p>
+    <p class="mt-2 text-[11px] <%= low ? "text-red-300/80" : "text-zinc-500 group-hover:text-zinc-300" %>">
+      <%= low ? "Running low. See prices and history →" : "Prices and history →" %>
+    </p>
   <% end %>
 </aside>
