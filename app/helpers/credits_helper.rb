@@ -16,7 +16,8 @@ module CreditsHelper
     "create_video_refund" => "Refund: video failed",
     "create_speech" => "Text to speech",
     "create_speech_refund" => "Refund: speech failed",
-    "manual_grant" => "Credits added"
+    "manual_grant" => "Credits added",
+    "dev_test_grant" => "Credits added"
   }.freeze
 
   # What making a video costs nothing for, during early access.
@@ -32,14 +33,57 @@ module CreditsHelper
   # What costs credits, as [action, where, price] rows, from CreditPricing and
   # config/creation_models.yml. The Credits and Pricing pages both show this list.
   def credit_prices
-    rows = [ [ "AI image for a scene", "Storyboard", "#{pluralize(CreditPricing.ai_image, "credit")} per image" ] ]
+    low, high = hook_credit_range
+    rows = [ [ "AI image for a scene", "Storyboard", "#{pluralize(CreditPricing.ai_image, "credit")} per image" ],
+             [ "AI video hook", "New project", "#{low}–#{high} credits per clip, by engine" ],
+             [ "AI thumbnail", "New project", "#{pluralize(CreditPricing.ai_image, "credit")} per thumbnail" ] ]
     CreationModels::KINDS.each do |kind|
       CreationModels.for(kind).each { |model| rows << [ model.name, CreationsController::TITLES.fetch(kind), model.credit_label ] }
     end
     rows
   end
 
+  # The Credits page's price list, grouped by where the credits are spent. Each item is
+  # [name, product or nil, note or nil, [[credits, unit], ...]], one rate per quality for video.
+  def credit_price_groups
+    image = CreditPricing.ai_image
+    low, high = hook_credit_range
+    groups = { "New project" => [
+      [ "AI image", nil, "For any scene no real picture fits", [ [ image, "per image" ] ] ],
+      [ "AI video hook", nil, "An opening clip of up to #{Project::HOOK_MAX_SECONDS} s, if you turn it on", [ [ "#{low}–#{high}", "per clip, by engine" ] ] ],
+      [ "AI thumbnail", nil, "A 1280 × 720 cover in your video's look", [ [ image, "per thumbnail" ] ] ]
+    ] }
+    CreationModels::KINDS.each do |kind|
+      groups[CreationsController::TITLES.fetch(kind)] = CreationModels.for(kind).map do |model|
+        rates = if model.credits_per_second then model.credits_per_second.map { |quality, credits| [ credits, "per second · #{quality}" ] }
+        elsif model.credits_per_1000_characters then [ [ model.credits_per_1000_characters, "per 1,000 characters" ] ]
+        else [ [ model.credits_per_image, "per image" ] ]
+        end
+        [ model.name, model.product, model.tagline, rates ]
+      end
+    end
+    groups
+  end
+
+  # What a balance pays for, as [count, what] rows: AI images, seconds of Balanced (or the first)
+  # video engine at 720p, and characters of voice-over.
+  def credit_buys(balance)
+    video = CreationModels.find("video", "runware-wan-3") || CreationModels.for("video").first
+    per_second = video&.credits_per_second.to_h.fetch("720p") { video&.credits_per_second.to_h.values&.min }
+    speech = CreationModels.for("speech").first
+    [ [ balance / CreditPricing.ai_image, "AI images" ],
+      ([ balance / per_second, "seconds of #{video.name} video at 720p" ] if per_second.to_i.positive?),
+      ([ balance / speech.credits_per_1000_characters * 1000, "characters of voice-over" ] if speech&.credits_per_1000_characters) ].compact
+  end
+
   def credit_reason(transaction)
     REASONS.fetch(transaction.reason) { transaction.reason.humanize }
+  end
+
+  private
+
+  # The cheapest and dearest AI video hook across the Video studio engines.
+  def hook_credit_range
+    CreationModels.for("video").map { |engine| Project.hook_format(engine).last }.minmax
   end
 end

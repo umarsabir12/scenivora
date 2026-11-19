@@ -15,9 +15,11 @@ class CreditsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "[data-testid=credits-page-balance]", text: /#{@user.reload.credits_balance}/
-    assert_select "td", text: "#{CreditPricing.ai_image} credits per image"
-    assert_select "td", text: "Standard voice"
-    assert_select "td", text: "1 credit per 1,000 characters"
+    assert_select "[data-testid=credit-prices] li", text: /AI image.*#{CreditPricing.ai_image}\s+credits/m
+    assert_select "[data-testid=credit-prices] li", text: /AI thumbnail/
+    assert_select "[data-testid=credit-prices] li", text: /Standard voice.*TTS-1.*per 1,000 characters/m
+    assert_select "[data-testid=credit-prices] li", text: /Balanced.*Wan 3\.0.*per second · 720p\s+20\s+credits/m
+    assert_select "[data-testid=credit-totals]", text: /Spent\s+−#{CreditPricing.ai_image}.*Added\s+\+40/m
     rows = css_select("[data-testid=credit-history] tbody tr").map(&:text)
     assert_equal 2, rows.size
     assert_match "AI image", rows.first

@@ -1,102 +1,179 @@
 <% content_for :title, "Credits · Scenivora" %>
+<%# The Credits page, styled like the studios (studio.css): the balance and what it buys, the last 30
+    days, the price of every paid action grouped by where it's spent, and the credit history. %>
+<% balance = current_user.credits_balance %>
+<% low = balance < CreditsHelper::LOW_BALANCE %>
+<% label = ->(text, css = "") { tag.p(text, class: "studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500 #{css}") } %>
 
-<div class="mx-auto max-w-5xl space-y-6">
+<div class="studio mx-auto max-w-6xl space-y-8">
   <header>
-    <h1 class="text-2xl font-semibold tracking-tight">Credits</h1>
-    <p class="mt-1 text-sm text-zinc-400">Credits pay for the AI work that costs us money. You see the price before you click, and a failed job gives its credits back.</p>
+    <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Account · Credits
+    </p>
+    <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
+      Your <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">credits</span>
+    </h1>
+    <p class="mt-2 max-w-xl text-sm text-zinc-400">Credits pay for the AI work that costs us money. You see the price before you click, and a failed job gives its credits back.</p>
   </header>
 
-  <section class="grid gap-4 sm:grid-cols-2">
-    <div class="rounded-2xl border border-white/5 bg-[#161920] p-6">
-      <p class="text-xs uppercase tracking-wide text-zinc-500">Your balance</p>
-      <p class="mt-2 text-3xl font-semibold" data-testid="credits-page-balance">
-        <%= number_with_delimiter(current_user.credits_balance) %> <span class="text-base font-normal text-zinc-400">credits</span>
-      </p>
-    </div>
-    <div class="rounded-2xl border border-dashed border-white/10 bg-[#161920] p-6">
-      <p class="text-xs uppercase tracking-wide text-zinc-500">Buying credits</p>
-      <p class="mt-2 font-medium text-zinc-200">Coming soon</p>
-      <p class="mt-1 text-sm text-zinc-500">Plans and credit packs aren't on sale yet.</p>
-    </div>
-  </section>
+  <section class="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+    <%# The balance and what it makes %>
+    <div class="studio-glow rounded-2xl bg-[#0d0f15] p-6 sm:p-7">
+      <div class="flex flex-wrap items-end justify-between gap-6">
+        <div>
+          <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.2em] text-zinc-400">
+            <span class="studio-rec size-1.5 rounded-full <%= low ? "bg-red-500" : "bg-[#f4b545]" %>"></span> Balance
+          </p>
+          <p class="mt-2 flex items-baseline gap-2" data-testid="credits-page-balance">
+            <span class="studio-display text-7xl font-extrabold leading-none <%= low ? "text-red-300" : "text-white" %>"><%= number_with_delimiter(balance) %></span>
+            <span class="text-lg font-semibold text-zinc-400">credits</span>
+          </p>
+          <% if low %><p class="mt-2 text-sm text-red-300">Running low. Jobs that cost more than your balance won't start.</p><% end %>
+        </div>
+        <div class="rounded-xl border border-dashed border-white/10 px-4 py-3 text-right">
+          <p class="studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500">Buying credits</p>
+          <p class="mt-0.5 text-sm font-medium text-zinc-300">Coming soon</p>
+        </div>
+      </div>
 
-  <section class="rounded-2xl border border-white/5 bg-[#161920] p-6">
-    <h2 class="font-semibold">What costs credits</h2>
-    <table class="mt-4 w-full text-sm">
-      <thead>
-        <tr class="text-left text-xs uppercase tracking-wide text-zinc-500">
-          <th class="pb-2 font-medium">Action</th>
-          <th class="pb-2 font-medium">Where</th>
-          <th class="pb-2 text-right font-medium">Price</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-white/5">
-        <% credit_prices.each do |action, where, price| %>
-          <tr>
-            <td class="py-3 text-zinc-200"><%= action %></td>
-            <td class="py-3 text-zinc-400"><%= where %></td>
-            <td class="py-3 text-right text-zinc-200"><%= price %></td>
-          </tr>
+      <div class="mt-6 border-t border-white/5 pt-5">
+        <%= label.call("Your balance makes about") %>
+        <ul class="mt-3 grid gap-3 sm:grid-cols-3" role="list">
+          <% credit_buys(balance).each do |count, what| %>
+            <li class="rounded-xl border border-white/[.07] bg-black/30 px-4 py-3">
+              <p class="studio-display text-3xl font-extrabold leading-none text-[#f4b545]"><%= number_with_delimiter(count) %></p>
+              <p class="mt-1 text-xs leading-snug text-zinc-400"><%= what %></p>
+            </li>
+          <% end %>
+        </ul>
+      </div>
+    </div>
+
+    <%# The last 30 days %>
+    <div class="studio-grid flex flex-col rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-6 sm:p-7">
+      <%= label.call("Last 30 days") %>
+      <dl class="mt-4 flex-1 divide-y divide-white/5" data-testid="credit-totals">
+        <% [ [ "Spent", @totals[:used], "−", "text-zinc-100" ], [ "Refunded", @totals[:refunded], "+", "text-emerald-400" ],
+             [ "Added", @totals[:added], "+", "text-[#f4b545]" ] ].each do |name, amount, sign, color| %>
+          <div class="flex items-baseline justify-between gap-3 py-3">
+            <dt class="text-sm text-zinc-400"><%= name %></dt>
+            <dd class="studio-display text-3xl font-extrabold leading-none <%= amount.zero? ? "text-zinc-600" : color %>">
+              <%= sign unless amount.zero? %><%= number_with_delimiter(amount) %>
+            </dd>
+          </div>
         <% end %>
-      </tbody>
-    </table>
+      </dl>
+      <a href="#history" class="mt-3 text-xs font-medium text-[#f0b95a] hover:text-amber-300">See every entry →</a>
+    </div>
   </section>
 
-  <section class="rounded-2xl border border-white/5 bg-[#161920] p-6">
-    <h2 class="font-semibold">Free for now</h2>
-    <p class="mt-1 text-sm text-zinc-400">While Scenivora is in early access, the rest of making a video costs no credits:</p>
-    <ul class="mt-3 grid gap-2 text-sm text-zinc-300 sm:grid-cols-2">
-      <% CreditsHelper::FREE_ITEMS.each do |item| %>
-        <li><%= item %></li>
+  <%# How charging works %>
+  <section aria-labelledby="charging-heading">
+    <h2 id="charging-heading" class="sr-only">How charging works</h2>
+    <ol class="grid gap-3 sm:grid-cols-3" role="list">
+      <% [ [ "Price first", "The cost is on the button before you click. If you don't have enough, nothing starts and nothing is charged." ],
+           [ "Taken at the start", "Credits come off your balance when the job starts, not when you open a page." ],
+           [ "Refunded on failure", "If a job fails, its credits come back automatically. You'll see the refund in your history." ] ].each_with_index do |(title, text), index| %>
+        <li class="rounded-2xl border border-white/[.07] bg-[#11131a] p-5">
+          <p class="studio-mono text-[11px] uppercase tracking-[.18em]"><span class="text-[#f4b545]"><%= format("%02d", index + 1) %></span> <span class="text-zinc-700">—</span> <span class="text-zinc-300"><%= title %></span></p>
+          <p class="mt-2 text-sm leading-relaxed text-zinc-400"><%= text %></p>
+        </li>
       <% end %>
-    </ul>
+    </ol>
   </section>
 
-  <section class="rounded-2xl border border-white/5 bg-[#161920] p-6">
-    <h2 class="font-semibold">How charging works</h2>
-    <ul class="mt-3 list-disc space-y-2 pl-5 text-sm text-zinc-300">
-      <li>The price is shown on the button before you click, and taken when the job starts.</li>
-      <li>If a job fails, its credits come back to you automatically. You'll see the refund below.</li>
-      <li>If you don't have enough credits, nothing starts and nothing is charged.</li>
-    </ul>
+  <%# Prices %>
+  <section class="space-y-5" aria-labelledby="prices-heading">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <h2 id="prices-heading" class="studio-display text-3xl font-extrabold uppercase leading-none">What costs credits</h2>
+      <p class="text-xs text-zinc-500">Early-access prices; they may change before launch.</p>
+    </div>
+    <div class="grid gap-4 lg:grid-cols-2" data-testid="credit-prices">
+      <% credit_price_groups.each do |where, items| %>
+        <%# A group with several items spans the row; class names written out in full for Tailwind. %>
+        <div class="studio-grid rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 <%= "lg:col-span-2" if items.size > 1 %>">
+          <%= label.call(where) %>
+          <ul class="mt-3 grid gap-3 <%= items.size > 3 ? "sm:grid-cols-2 xl:grid-cols-4" : items.size > 1 ? "sm:grid-cols-3" : "" %>" role="list">
+            <% items.each do |name, product, note, rates| %>
+              <li class="flex flex-col gap-2 rounded-xl border border-white/[.07] bg-black/30 p-4">
+                <div>
+                  <p class="font-semibold text-zinc-100"><%= name %><% if product %> <span class="font-normal text-zinc-500">· <%= product %></span><% end %></p>
+                  <% if note %><p class="mt-0.5 text-xs leading-snug text-zinc-500"><%= note %></p><% end %>
+                </div>
+                <div class="mt-auto space-y-1 border-t border-white/5 pt-2">
+                  <% rates.each do |credits, unit| %>
+                    <p class="flex items-baseline justify-between gap-3">
+                      <span class="text-xs text-zinc-400"><%= unit %></span>
+                      <span><span class="studio-display text-xl font-extrabold text-white"><%= credits %></span> <span class="text-[11px] text-zinc-500">credits</span></span>
+                    </p>
+                  <% end %>
+                </div>
+              </li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <div class="rounded-2xl border border-emerald-400/15 bg-emerald-500/[.04] p-5 lg:col-span-2">
+        <%= label.call("Free for now", "!text-emerald-300/80") %>
+        <p class="mt-1 text-xs text-zinc-500">While Scenivora is in early access, the rest of making a video costs no credits.</p>
+        <ul class="mt-3 grid gap-2 text-sm text-zinc-300 sm:grid-cols-2 xl:grid-cols-3" role="list">
+          <% CreditsHelper::FREE_ITEMS.each do |item| %>
+            <li class="flex items-start gap-2">
+              <svg class="mt-0.5 size-4 shrink-0 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              <%= item %>
+            </li>
+          <% end %>
+        </ul>
+      </div>
+    </div>
   </section>
 
-  <section class="rounded-2xl border border-white/5 bg-[#161920] p-6">
-    <h2 class="font-semibold">History</h2>
+  <%# History %>
+  <section id="history" class="scroll-mt-20 space-y-4" aria-labelledby="history-heading">
+    <h2 id="history-heading" class="studio-display text-3xl font-extrabold uppercase leading-none">History</h2>
     <% if @transactions.empty? %>
-      <p class="mt-3 text-sm text-zinc-500">No credits used or added yet.</p>
+      <div class="studio-grid rounded-2xl border border-dashed border-white/10 px-6 py-12 text-center text-sm text-zinc-500">No credits used or added yet.</div>
     <% else %>
-      <div class="mt-4 overflow-x-auto">
-        <table class="w-full min-w-[32rem] text-sm" data-testid="credit-history">
+      <div class="overflow-x-auto rounded-2xl border border-white/[.07] bg-[#11131a]">
+        <table class="w-full min-w-[36rem] text-sm" data-testid="credit-history">
           <thead>
-            <tr class="text-left text-xs uppercase tracking-wide text-zinc-500">
-              <th class="pb-2 font-medium">Date</th>
-              <th class="pb-2 font-medium">What</th>
-              <th class="pb-2 text-right font-medium">Credits</th>
-              <th class="pb-2 text-right font-medium">Balance</th>
+            <tr class="studio-mono border-b border-white/5 text-left text-[10px] uppercase tracking-[.18em] text-zinc-500">
+              <th class="px-5 py-3 font-medium">Date</th>
+              <th class="px-5 py-3 font-medium">What</th>
+              <th class="px-5 py-3 text-right font-medium">Credits</th>
+              <th class="px-5 py-3 text-right font-medium">Balance</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-white/5">
             <% @transactions.each do |transaction| %>
-              <tr>
-                <td class="py-3 text-zinc-400"><%= l(transaction.created_at, format: :short) %></td>
-                <td class="py-3 text-zinc-200">
-                  <%= credit_reason(transaction) %>
-                  <% if transaction.project %>
-                    <span class="text-zinc-500">· <%= link_to transaction.project.title, project_path(transaction.project), class: "hover:text-zinc-300" %></span>
-                  <% end %>
+              <% refund = transaction.reason.end_with?("_refund") %>
+              <%# Class names written out in full (not as hash values) so Tailwind's scanner finds them. %>
+              <% dot = refund ? "bg-emerald-400" : transaction.amount.positive? ? "bg-[#f4b545]" : "bg-zinc-600" %>
+              <tr class="transition hover:bg-white/[.02]">
+                <td class="studio-mono whitespace-nowrap px-5 py-3 text-xs text-zinc-500"><%= l(transaction.created_at, format: :short) %></td>
+                <td class="px-5 py-3 text-zinc-200">
+                  <span class="flex items-center gap-2.5">
+                    <span class="size-1.5 shrink-0 rounded-full <%= dot %>" aria-hidden="true"></span>
+                    <span>
+                      <%= credit_reason(transaction) %>
+                      <% if transaction.project %>
+                        <span class="text-zinc-500">· <%= link_to transaction.project.title, project_path(transaction.project), class: "hover:text-zinc-300" %></span>
+                      <% end %>
+                    </span>
+                  </span>
                 </td>
-                <td class="py-3 text-right font-medium <%= transaction.amount.positive? ? "text-emerald-400" : "text-zinc-200" %>">
+                <td class="studio-mono whitespace-nowrap px-5 py-3 text-right font-medium <%= transaction.amount.positive? ? "text-emerald-400" : "text-zinc-200" %>">
                   <%= transaction.amount.positive? ? "+" : "−" %><%= number_with_delimiter(transaction.amount.abs) %>
                 </td>
-                <td class="py-3 text-right text-zinc-400"><%= number_with_delimiter(transaction.balance_after) %></td>
+                <td class="studio-mono whitespace-nowrap px-5 py-3 text-right text-zinc-500"><%= number_with_delimiter(transaction.balance_after) %></td>
               </tr>
             <% end %>
           </tbody>
         </table>
       </div>
       <% if @transactions.size == CreditsController::HISTORY_LIMIT %>
-        <p class="mt-3 text-xs text-zinc-500">Showing the latest <%= CreditsController::HISTORY_LIMIT %>.</p>
+        <p class="text-xs text-zinc-500">Showing the latest <%= CreditsController::HISTORY_LIMIT %>.</p>
       <% end %>
     <% end %>
   </section>

@@ -384,11 +384,17 @@ painted looks are kept. Revered religious figures always follow their depiction 
 requests can't spend the same credits. Grant credits with
 `bin/rails "credits:grant[test@example.com,20]"`. There is no purchase flow yet.
 The **Credits** page (`/credits`, from the sidebar or the balance in the top bar) shows the
-balance, what costs credits (read from `CreditPricing` and `config/creation_models.yml`, so it
-follows price changes), what is free during early access, how charges and refunds work, and the
-latest 50 ledger entries in words (`CreditsHelper::REASONS`). The public **Pricing** page
-(`/pricing`, a tab in the landing page's top menu) explains credits to visitors with the same
-price list (`CreditsHelper#credit_prices`) and says plans and credit packs are coming soon.
+balance and roughly what it makes (AI images, seconds of Balanced video at 720p, characters of
+voice-over; `CreditsHelper#credit_buys`), what was spent, refunded and added in the last 30 days,
+how charges and refunds work, every price grouped by where it's spent (New project, each studio,
+with a rate per quality for video engines; `CreditsHelper#credit_price_groups`, read from
+`CreditPricing`, `Project.hook_format` and `config/creation_models.yml`, so it follows price
+changes), what is free during early access, and the latest 50 ledger entries in words
+(`CreditsHelper::REASONS`). Below 50 credits (`CreditsHelper::LOW_BALANCE`) the balance there and
+in the sidebar turns red. The public **Pricing** page (`/pricing`, a tab in the landing page's
+top menu) explains credits to visitors with the same prices as a flat list
+(`CreditsHelper#credit_prices`, including the AI video hook and AI thumbnail) and says plans and
+credit packs are coming soon.
 
 Commons uses `api.wikimedia.org` (search), `en.wikipedia.org` (metadata and license) and
 `upload.wikimedia.org` (files). These work from networks that block `commons.wikimedia.org`.
