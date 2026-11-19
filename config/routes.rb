@@ -11,6 +11,9 @@ Rails.application.routes.draw do
   root "landing#show"
   get "pricing", to: "pricing#show"
 
+  # Everything made in the studios, in one place (sidebar: Create > My media).
+  get "media", to: "media#index", as: :media
+
   # Single tools (sidebar's Create group): /create/speech, /create/image, ...
   scope "create/:kind", constraints: { kind: Regexp.union(CreationModels::KINDS) } do
     get "/", to: "creations#index", as: :creations

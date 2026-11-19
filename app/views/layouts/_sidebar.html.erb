@@ -8,11 +8,15 @@
   </div>
 
   <nav class="flex-1 space-y-1 px-3 py-3 text-sm" aria-label="Main">
-    <% on_projects = controller_name == "projects" %>
-    <%= link_to projects_path,
-          class: "flex items-center gap-3 rounded-lg px-3 py-2 font-medium #{on_projects ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'}",
-          aria: { current: (on_projects ? "page" : nil) } do %>
-      <span>Projects</span>
+    <%# Documentaries: start one, or open one already started (its storyboard, voice, render and
+        publish pages count as inside Recent projects). %>
+    <p class="px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Projects</p>
+    <% starting = controller_name == "projects" && action_name.in?(%w[new create]) %>
+    <% inside = !starting && controller_name.in?(%w[projects scenes scene_images storyboard_scenes voices music renders publish]) %>
+    <% [ [ "New project", new_project_path, starting ], [ "Recent projects", projects_path, inside ] ].each do |label, path, current| %>
+      <%= link_to label, path,
+            class: "flex items-center rounded-lg px-3 py-2 #{current ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'}",
+            aria: { current: (current ? "page" : nil) } %>
     <% end %>
 
     <%# Single tools, separate from YouTube projects: each makes one thing (a clip, a picture, a
@@ -29,6 +33,10 @@
         <% end %>
       <% end %>
     <% end %>
+    <% on_media = controller_name == "media" %>
+    <%= link_to "My media", media_path,
+          class: "flex items-center rounded-lg px-3 py-2 #{on_media ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'}",
+          aria: { current: (on_media ? "page" : nil) } %>
 
     <p class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Account</p>
     <% on_credits = controller_name == "credits" %>

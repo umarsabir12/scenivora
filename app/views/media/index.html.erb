@@ -1,0 +1,56 @@
+<% content_for :title, "My media · Scenivora" %>
+<%# My media, styled like the studios (studio.css): every finished clip, image and voice-over, newest
+    first, in one section per kind, using each studio's own result card. %>
+
+<div class="studio mx-auto max-w-6xl space-y-8">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+        <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Create · Library
+      </p>
+      <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
+        My <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">media</span>
+      </h1>
+      <p class="mt-2 max-w-xl text-sm text-zinc-400">Everything you've made in the studios: clips, images and voice-overs, ready to download.</p>
+    </div>
+    <nav class="flex gap-1 rounded-xl border border-white/10 bg-black/20 p-1 text-sm" aria-label="Filter media">
+      <% [ [ "All", nil, @counts.values.sum ] ].concat(MediaController::KINDS.map { |kind, label| [ label, kind, @counts.fetch(kind, 0) ] }).each do |label, kind, count| %>
+        <%= link_to media_path(kind: kind),
+              class: "flex items-center gap-2 rounded-lg px-3 py-1.5 transition #{@kind == kind ? "bg-[#f4b545] font-semibold text-zinc-950" : "text-zinc-300 hover:bg-white/5"}",
+              aria: { current: (@kind == kind ? "page" : nil) } do %>
+          <%= label %>
+          <span class="studio-mono text-[11px] <%= @kind == kind ? "text-zinc-800" : "text-zinc-500" %>"><%= count %></span>
+        <% end %>
+      <% end %>
+    </nav>
+  </header>
+
+  <% if @creations.empty? %>
+    <div class="studio-grid rounded-2xl border border-dashed border-white/10 px-6 py-16 text-center">
+      <p class="studio-display text-2xl font-extrabold uppercase">Nothing here yet</p>
+      <p class="mx-auto mt-2 max-w-sm text-sm text-zinc-400">What you make in the studios shows up here.</p>
+      <div class="mt-4 flex flex-wrap justify-center gap-4 text-sm font-medium">
+        <% CreationsController::TITLES.each do |kind, title| %>
+          <%= link_to "#{title} →", creations_path(kind), class: "text-[#f0b95a] hover:text-amber-300" %>
+        <% end %>
+      </div>
+    </div>
+  <% else %>
+    <% MediaController::KINDS.each do |kind, label| %>
+      <% items = @creations[kind] or next %>
+      <section class="space-y-4" aria-labelledby="media-<%= kind %>">
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="media-<%= kind %>" class="studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500">
+            <%= label %> <span class="text-zinc-600">· <%= @counts.fetch(kind, 0) %></span>
+          </h2>
+          <%= link_to "Open #{CreationsController::TITLES[kind]} →", creations_path(kind), class: "text-xs font-medium text-[#f0b95a] hover:text-amber-300" %>
+        </div>
+        <ul class="<%= kind == "speech" ? "space-y-3" : "grid grid-cols-1 items-start gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3" %>" role="list">
+          <% items.each do |creation| %>
+            <li id="<%= dom_id(creation, :media) %>"><%= render "creations/#{kind}_card", creation: creation %></li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+  <% end %>
+</div>

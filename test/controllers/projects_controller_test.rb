@@ -48,21 +48,32 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", project_publish_path(rendered), text: /Write the YouTube details/
     assert_select "nav[aria-label='Filter projects'] a", text: /All\s+2/
     assert_select "nav[aria-label='Filter projects'] a", text: /Rendered\s+1/
-    assert_select "input[type=radio][name='project[tone]'][value=documentary][checked]"
-    assert_select "input[type=radio][name='project[target_length_minutes]'][value='6'][checked]"
-    assert_select "input[type=radio][name='project[ai_look]'][value=photo][checked]"
+    assert_select "form[action=?]", projects_path, count: 0
+    assert_select "a[href=?]", new_project_path, text: /New project/
   end
 
-  test "new renders the project form" do
+  test "new renders the project form with its defaults" do
     sign_in @user
 
     get new_project_url
 
     assert_response :success
-    assert_select "select[name='project[tone]']"
-    assert_select "select[name='project[target_length_minutes]']"
-    assert_select "select[name='project[category]']", count: 0
+    assert_select "form[action=?] textarea[name='project[prompt]']", projects_path
     assert_select "textarea[name='project[instructions]']"
+    assert_select "input[type=radio][name='project[tone]'][value=documentary][checked]"
+    assert_select "input[type=radio][name='project[target_length_minutes]'][value='6'][checked]"
+    assert_select "input[type=radio][name='project[ai_look]'][value=photo][checked]"
+    assert_select "#sidebar a[aria-current=page]", text: "New project"
+  end
+
+  test "the sidebar groups New project and Recent projects, and a project's pages count as recent" do
+    sign_in @user
+
+    get projects_url
+    assert_select "#sidebar a[aria-current=page]", text: "Recent projects"
+
+    get project_scenes_url(@project)
+    assert_select "#sidebar a[aria-current=page]", text: "Recent projects"
   end
 
   test "create keeps the AI image look, and an unknown one becomes a documentary photo" do
@@ -92,7 +103,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
   test "the form shows the most the run can cost, with the thumbnail on and no hook by default" do
     sign_in @user
 
-    get projects_url
+    get new_project_url
 
     # 6 minutes is about 36 scenes; at most each needs an AI image.
     assert_select "[data-brief-estimate-target=imagesLabel]", text: "AI images, only for gaps (≤ 36)"

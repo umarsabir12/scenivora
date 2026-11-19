@@ -128,7 +128,8 @@ the page shows "Generating..." or "Starting..." until it starts.
 1. **Sign up or sign in.** Signed-out visitors to `/` see the landing page, with **Get started**
    (sign up) and **Sign in**; signed-in users get their projects there. Password reset emails are not sent through a mail service in
    development. Open `log/development.log` and copy the reset link from the email.
-2. **Dashboard.** Type a brief in "What's your next video about?", optionally add instructions
+2. **New project** (sidebar: Projects > New project, `/projects/new`). Type a brief in "What's
+   your next video about?", optionally add instructions
    ("Focus on the escape"), pick a tone, length and the look of the AI images, choose the extras,
    and click **Create video**. Extras (settings on the project, each paid in credits when made):
    - AI images aren't an option: every scene with no fitting real picture gets one while the
@@ -148,8 +149,9 @@ the page shows "Generating..." or "Starting..." until it starts.
    the hook; the thumbnail), against the balance. The project opens on its storyboard straight away, which shows the
    progress (about 5 to 10 minutes; measured 8.5 minutes for a 3-minute video with 21 scenes):
    researching and writing the script, finding and checking a picture for each scene, and
-   starting AI images where no real picture fits. Each card on the dashboard shows the four
-   steps and links to the next one. Filter the list with All, In progress or Rendered.
+   starting AI images where no real picture fits. **Recent projects** (Projects > Recent projects,
+   `/projects`, where signed-in users land) lists every project; each card shows the four steps
+   and links to the next one. Filter the list with All, In progress or Rendered.
 3. **Storyboard.** One card per scene (one short paragraph of narration, one picture). Edit a
    scene's narration and **Save text**, **Delete scene**, swap, upload or generate an AI image for
    its picture. **Rewrite storyboard** writes a new script and storyboard for the same brief (the
@@ -468,6 +470,10 @@ The narrator list is read from `Ai::SpeechGenerator::VOICES`. The page shows no 
 until pricing is decided.
 
 ### Single tools (sidebar: Create)
+
+**My media** (Create > My media, `/media`, `MediaController`) shows everything finished in the
+studios in one place, a section per kind (Videos, Images, Voice-overs) with counts and a filter,
+using each studio's result card. The studios still list their own results too.
 
 Separate from YouTube projects: each tool makes one thing with a model the user picks, charged in
 credits by that model. The tabs are **Video studio**, **Image studio** and **Text to speech**
