@@ -16,7 +16,7 @@ module Ai
     MAX_SCRIPT_CHARACTERS = 8_000
 
     SYSTEM_PROMPT = <<~PROMPT.freeze
-      You write YouTube metadata for a faceless documentary-style video. Input: the topic, tone and narration.
+      You write YouTube metadata for a faceless video. Input: the video type, topic, tone and narration.
 
       Return a JSON object:
       {
@@ -39,9 +39,9 @@ module Ai
       @generator = generator
     end
 
-    def call(topic:, tone:, script:)
+    def call(topic:, tone:, script:, video_type: "Documentary")
       result = @generator.call(system_prompt: SYSTEM_PROMPT, temperature: 0.7, json: true,
-        user_prompt: "Topic: #{topic}\nTone: #{tone}\n\nNarration:\n#{script.to_s.first(MAX_SCRIPT_CHARACTERS)}")
+        user_prompt: "Video type: #{video_type}\nTopic: #{topic}\nTone: #{tone}\n\nNarration:\n#{script.to_s.first(MAX_SCRIPT_CHARACTERS)}")
       data = JSON.parse(result.text)
       raise Ai::Error, "Metadata response was not a JSON object" unless data.is_a?(Hash)
 

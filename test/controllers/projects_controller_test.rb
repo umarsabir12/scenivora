@@ -63,7 +63,24 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=radio][name='project[tone]'][value=documentary][checked]"
     assert_select "input[type=radio][name='project[target_length_minutes]'][value='6'][checked]"
     assert_select "input[type=radio][name='project[ai_look]'][value=photo][checked]"
+    assert_select "input[type=radio][name='project[video_type]'][value=documentary][checked]"
+    assert_select "input[type=radio][name='project[video_type]']", VideoType.all.size
+    assert_select "input[type=radio][name='project[video_type]'][value=sleep][data-tone=calm][data-look=watercolor]"
     assert_select "#sidebar a[aria-current=page]", text: "New project"
+  end
+
+  test "create keeps the type of video, and an unknown one becomes a documentary" do
+    sign_in @user
+
+    post projects_url, params: { project: { video_type: "countdown", prompt: "The greatest cavalry charges", tone: "dramatic", target_length_minutes: 6 } }
+    project = Project.order(:created_at).last
+    assert_equal "countdown", project.video_type.key
+
+    post projects_url, params: { project: { video_type: "vlog", prompt: "The greatest cavalry charges", tone: "dramatic", target_length_minutes: 6 } }
+    assert_equal "documentary", Project.order(:created_at).last.video_type.key
+
+    get projects_url
+    assert_select "li", text: /Countdown · ~6 min/
   end
 
   test "the sidebar groups New project and Recent projects, and a project's pages count as recent" do

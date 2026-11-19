@@ -34,7 +34,7 @@ module Ai
     KINDS = %w[person place ship building object document event].freeze
 
     PROMPT = <<~PROMPT.freeze
-      You research the topic of a documentary video before its script is written. Search English
+      You research the topic of a faceless YouTube video before its script is written. Search English
       Wikipedia first for what really happened: the people, places, ships, buildings, objects,
       documents and events involved, with dates. Use the news and reference sites you can search for
       what Wikipedia leaves out, such as interviews and personal stories. Search only for what you
@@ -75,8 +75,12 @@ module Ai
     end
 
     # Identifies "this brief": research is reused while the brief and instructions stay the same.
+    # A documentary's key leaves the type out, so research from before types is still reused.
     def self.key_for(project)
-      Digest::SHA256.hexdigest([ project.prompt, project.instructions ].map(&:to_s).join("\n"))
+      type = project.video_type.key
+      parts = [ project.prompt, project.instructions ].map(&:to_s)
+      parts << type unless type == "documentary"
+      Digest::SHA256.hexdigest(parts.join("\n"))
     end
 
     def call(project)
@@ -93,7 +97,8 @@ module Ai
 
     private
       def input_for(project)
-        lines = [ "Brief: #{project.prompt}" ]
+        type = project.video_type
+        lines = [ "Video type: #{type.name}. #{type.research}", "Brief: #{project.prompt}" ]
         lines << "The creator's instructions: #{project.instructions}" if project.instructions.present?
         lines << "Target length: #{project.target_length_minutes} minutes"
         lines.join("\n")

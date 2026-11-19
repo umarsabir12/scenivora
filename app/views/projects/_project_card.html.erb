@@ -10,7 +10,7 @@
              class="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105">
       <% end %>
       <span class="absolute inset-0 bg-gradient-to-t from-[#11131a] via-transparent to-black/30" aria-hidden="true"></span>
-      <span class="studio-mono absolute left-3 top-3 rounded-md bg-black/60 px-2 py-0.5 text-[11px] text-white backdrop-blur">~<%= project.target_length_minutes %> min</span>
+      <span class="studio-mono absolute left-3 top-3 rounded-md bg-black/60 px-2 py-0.5 text-[11px] text-white backdrop-blur"><%= project.video_type.name %> · ~<%= project.target_length_minutes %> min</span>
       <span class="absolute right-3 top-3 rounded-full bg-black/75 shadow-lg backdrop-blur"><%= status_badge(project) %></span>
       <% if project.producing? %>
         <span class="studio-mono absolute bottom-3 left-3 flex items-center gap-2 rounded-md bg-black/60 px-2 py-1 text-[11px] text-amber-200 backdrop-blur">

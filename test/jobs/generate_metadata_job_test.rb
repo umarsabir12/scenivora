@@ -6,9 +6,12 @@ class GenerateMetadataJobTest < ActiveJob::TestCase
       @error = error
     end
 
-    def call(topic:, tone:, script:)
+    attr_reader :video_type
+
+    def call(topic:, tone:, script:, video_type:)
       raise @error if @error
 
+      @video_type = video_type
       Ai::MetadataGenerator::Result.new(title: "Why the Sea Rises", description: "A hook about tides.",
         tags: %w[tides moon], category: "Education", total_tokens: 800, cost_usd: BigDecimal("0.0003"))
     end
@@ -20,8 +23,11 @@ class GenerateMetadataJobTest < ActiveJob::TestCase
   end
 
   test "saves the details with the credits footer and records the cost" do
-    with_stubbed_new(Ai::MetadataGenerator, FakeMetadata.new) { GenerateMetadataJob.perform_now(@project) }
+    @project.update!(video_type: "countdown")
+    fake = FakeMetadata.new
+    with_stubbed_new(Ai::MetadataGenerator, fake) { GenerateMetadataJob.perform_now(@project) }
 
+    assert_equal "Countdown", fake.video_type
     @project.reload
     assert_equal "Why the Sea Rises", @project.yt_title
     assert @project.yt_description.start_with?("A hook about tides.\n\nNarration is AI-generated.")

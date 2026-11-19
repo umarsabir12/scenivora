@@ -1,5 +1,5 @@
 class Project < ApplicationRecord
-  TONES = %w[documentary dramatic inspirational casual].freeze
+  TONES = %w[documentary dramatic inspirational casual calm].freeze
   MAX_INSTRUCTIONS = 1_000
   TARGET_LENGTH_MINUTES = (3..10).freeze
   WORDS_PER_MINUTE = 150
@@ -61,6 +61,15 @@ class Project < ApplicationRecord
   # "real_first" (default): checked real pictures, AI suggested where none fits. "ai_all": AI for every scene.
   def image_mode
     settings["image_mode"].presence_in(IMAGE_MODES) || "real_first"
+  end
+
+  # The kind of video (VideoType): how its script is built. Documentary for projects from before types.
+  def video_type
+    VideoType.find(settings["video_type"]) || VideoType.all.first
+  end
+
+  def video_type=(key)
+    self.settings = settings.merge("video_type" => (VideoType.find(key) || VideoType.all.first).key)
   end
 
   # The look of this video's AI images, picked when it's made and changeable on the storyboard.

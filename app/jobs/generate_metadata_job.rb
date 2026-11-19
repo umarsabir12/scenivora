@@ -3,7 +3,8 @@ class GenerateMetadataJob < ApplicationJob
   queue_as :default
 
   def perform(project)
-    result = Ai::MetadataGenerator.new.call(topic: project.prompt, tone: project.tone, script: project.latest_script&.body)
+    result = Ai::MetadataGenerator.new.call(topic: project.prompt, tone: project.tone, script: project.latest_script&.body,
+                                                video_type: project.video_type.name)
 
     project.update!(
       yt_title: result.title,

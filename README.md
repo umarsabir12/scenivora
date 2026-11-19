@@ -128,8 +128,24 @@ the page shows "Generating..." or "Starting..." until it starts.
 1. **Sign up or sign in.** Signed-out visitors to `/` see the landing page, with **Get started**
    (sign up) and **Sign in**; signed-in users get their projects there. Password reset emails are not sent through a mail service in
    development. Open `log/development.log` and copy the reset link from the email.
-2. **New project** (sidebar: Projects > New project, `/projects/new`). Type a brief in "What's
-   your next video about?", optionally add instructions
+2. **New project** (sidebar: Projects > New project, `/projects/new`). Pick the **type of video**
+   (`VideoType`, stored as `settings["video_type"]`; projects from before types are documentaries):
+   - **Documentary**: a true story, start to finish, with a hook and a turning point.
+   - **Explainer**: teaches how or why something works, one idea at a time, ending on the answer.
+   - **Countdown**: a ranked list counted down to number one (5 items up to 4 minutes, 7 up to 7,
+     else 10).
+   - **Motivation**: a real person's story, then the lesson said plainly to the viewer.
+   - **Mystery**: an unsolved case, the known facts, then the theories, each attributed; ends on
+     what's still unknown.
+   - **Sleep story**: a calm, slow story with no hook or cliffhangers, ending softly (Calm tone,
+     watercolour look).
+
+   A type sets the script's structure and ending (`ScriptWriter`), what research looks for
+   (`Ai::Researcher`; a type other than documentary is part of the research key) and the video
+   type given to the YouTube details. Picking one also picks its tone and look and shows an example
+   brief (`video_type_controller.js`); the user can change them. Storyboard, pictures, voice and
+   render are the same for every type. Then type a brief in "What's your next video about?",
+   optionally add instructions
    ("Focus on the escape"), pick a tone, length and the look of the AI images, choose the extras,
    and click **Create video**. Extras (settings on the project, each paid in credits when made):
    - AI images aren't an option: every scene with no fitting real picture gets one while the

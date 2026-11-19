@@ -113,6 +113,27 @@ class ScriptWriterTest < ActiveSupport::TestCase
     assert_includes generator.received[:user_prompt], "4 minutes (about 600 words)"
   end
 
+  test "the video type sets the script's structure and ending" do
+    @project.update!(video_type: "countdown", target_length_minutes: 6)
+    generator = FakeGenerator.new(generation_result)
+    perform_with(generator)
+
+    prompt = generator.received[:system_prompt]
+    assert_includes prompt, "of one kind: countdown"
+    assert_includes prompt, "7 items, counted down from number 7 to number one"
+    assert_includes prompt, "End on number one's strongest fact."
+    assert_not_includes prompt, "turning point about halfway"
+    assert_includes generator.received[:user_prompt], "Video type: Countdown"
+  end
+
+  test "a project from before types writes a documentary" do
+    generator = FakeGenerator.new(generation_result)
+    perform_with(generator)
+
+    assert_includes generator.received[:system_prompt], "turning point about halfway"
+    assert_includes generator.received[:system_prompt], "End on a concrete fact, place or image rather than a moral."
+  end
+
   test "a rewrite saves a new version and keeps the previous one" do
     @project.scripts.create!(body: "Original draft", version: 1)
     @project.update!(status: :script_ready)

@@ -62,6 +62,7 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
     assert_equal Ai::Researcher::MAX_SEARCHES, generator.args[:max_searches]
     assert_equal "low", generator.args[:effort]
     assert_includes generator.args[:input], "Brief: Prince Philip: the baby smuggled"
+    assert_includes generator.args[:input], "Video type: Documentary. Research the story the brief asks for"
     assert_includes generator.args[:input], "The creator's instructions: Focus on the escape."
   end
 
@@ -120,5 +121,14 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
 
     @project.instructions = "Focus on his naval career."
     assert_not_equal key, Ai::Researcher.key_for(@project)
+  end
+
+  test "the key keeps research from before types for a documentary, and changes with another type" do
+    @project.instructions = nil
+    old_key = Digest::SHA256.hexdigest([ @project.prompt, @project.instructions ].map(&:to_s).join("\n"))
+    assert_equal old_key, Ai::Researcher.key_for(@project)
+
+    @project.video_type = "mystery"
+    assert_not_equal old_key, Ai::Researcher.key_for(@project)
   end
 end

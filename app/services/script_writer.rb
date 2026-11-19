@@ -2,15 +2,16 @@
 # video. When the Director is on, the topic is researched on Wikipedia first (or the stored
 # research is reused while the brief is unchanged) and a strong model writes from those facts,
 # naming things that can be shown. If research or that model fails, the cheap model writes from
-# the brief alone. Saves the next Script version and records its cost.
+# the brief alone. The project's VideoType sets the script's structure and ending. Saves the next
+# Script version and records its cost.
 class ScriptWriter
+  # %{type}, %{structure} and %{ending} come from the project's VideoType.
   SYSTEM_PROMPT = <<~PROMPT.freeze
-    You write narration scripts for faceless YouTube videos. The script will be read aloud by a synthetic voice, so write for the ear: short, clear sentences and natural rhythm.
+    You write narration scripts for faceless YouTube videos of one kind: %{type}. The script will be read aloud by a synthetic voice, so write for the ear: short, clear sentences and natural rhythm.
 
     Structure:
-    - Hook: the first 15 seconds (roughly the first 35 words) must grab attention with a surprising fact, a sharp question, or a bold claim.
-    - Story: build a clear narrative with setup, rising tension, a turning point about halfway through, then payoff and a memorable closing takeaway.
-    - Length: about 150 words per minute of the requested target length.
+    %{structure}- Length: about 150 words per minute of the requested target length.
+    - Ending: %{ending}
 
     Output rules:
     - Plain narration text only, in short paragraphs separated by blank lines. Each paragraph is one
@@ -23,20 +24,18 @@ class ScriptWriter
   RESEARCH_RULES = <<~PROMPT.freeze
 
     Research rules:
-    - Tell the story the brief asks for. Most of the script stays on that story; background and
-      what came after get a sentence or two, not paragraphs of their own.
+    - Stay on what the brief asks for. Background and what came after get a sentence or two, not
+      paragraphs of their own.
     - Write between the minimum and maximum word counts given, in about the number of paragraphs
       given. Do not exceed the maximum.
-    - Tell each moment once. Don't retell an event already narrated, and don't end with a recap of
-      the story.
+    - Tell each moment once. Don't retell an event already narrated, and don't end with a recap.
     - Never describe pictures or footage ("images showed ..."): narrate what happened.
     - Use only the facts in the research below. When the brief disagrees with the research (a date,
       a detail), follow the research. Attribute uncertain items ("according to ...") or leave them out.
     - Every paragraph names at least one concrete visual subject from the research (a person, place,
       ship, building, object, document or event, with the year when it matters), so every shot can
       be shown.
-    - No abstract moral or "legacy" paragraphs, no "As we reflect", no "stay to the end", no calls to
-      like or subscribe. End on a concrete fact, place or image rather than a moral.
+    - No "As we reflect", no "stay to the end", no calls to like or subscribe.
     - Follow the creator's instructions when they are given.
     - Attributed stories: tell them as what the person said ("Ronaldo has said that ..."), not as
       plain fact.
@@ -73,12 +72,12 @@ class ScriptWriter
 
   private
     def write_from_brief(project)
-      Ai::TextGenerator.new.call(system_prompt: SYSTEM_PROMPT, user_prompt: user_prompt_for(project))
+      Ai::TextGenerator.new.call(system_prompt: system_prompt_for(project), user_prompt: user_prompt_for(project))
     end
 
     def write_from_research(project, research)
       writer = Ai::ResearchGenerator.new(model: script_model)
-      results = [ writer.call(instructions: SYSTEM_PROMPT + RESEARCH_RULES, input: research_prompt_for(project, research),
+      results = [ writer.call(instructions: system_prompt_for(project) + RESEARCH_RULES, input: research_prompt_for(project, research),
                               effort: "low") ]
       if results.first.text.split.size > project.target_word_count * MAX_LENGTH_RATIO
         results << writer.call(instructions: SHORTEN_PROMPT, effort: "low",
@@ -91,6 +90,11 @@ class ScriptWriter
     rescue Ai::Error => e
       Rails.logger.warn("Script from research failed for project #{project.id}: #{e.message}; writing from the brief")
       nil
+    end
+
+    def system_prompt_for(project)
+      type = project.video_type
+      format(SYSTEM_PROMPT, type: type.name.downcase, structure: type.structure_for(project.target_length_minutes), ending: type.ending)
     end
 
     def script_model
@@ -122,7 +126,7 @@ class ScriptWriter
     end
 
     def user_prompt_for(project)
-      lines = [ "Brief: #{project.prompt}", "Tone: #{project.tone}",
+      lines = [ "Video type: #{project.video_type.name}", "Brief: #{project.prompt}", "Tone: #{project.tone}",
                 "Target length: #{project.target_length_minutes} minutes (about #{project.target_word_count} words)" ]
       lines << "The creator's instructions: #{project.instructions}" if project.instructions.present?
       lines.join("\n")
