@@ -61,6 +61,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action=?] textarea[name='project[prompt]']", projects_path
     assert_select "textarea[name='project[instructions]']"
     assert_select "input[name='project[tone]']", 0
+    assert_select "[data-brief-estimate-target=hookOptions][hidden] select[name='project[ai_hook_look]'][disabled]"
     assert_select "input[type=radio][name='project[target_length_minutes]'][value='6'][checked]"
     assert_select "input[type=radio][name='project[ai_look]'][value=photo][checked]"
     assert_select "input[type=radio][name='project[video_type]'][value=documentary][checked]"

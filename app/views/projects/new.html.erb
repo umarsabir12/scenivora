@@ -123,16 +123,26 @@
               </label>
             <% end %>
           </div>
-          <div class="mt-2 flex flex-wrap items-center gap-3">
-            <%= form.label :ai_hook_look, "Hook look", class: "text-xs text-zinc-400" %>
-            <%= form.select :ai_hook_look, Ai::ImageGenerator::LOOKS.invert, {},
-                  class: "rounded-lg border border-white/10 bg-black/40 px-2.5 py-1.5 text-xs text-zinc-200 focus:border-[#f4b545]/60 focus:outline-none",
-                  data: { brief_estimate_target: "hookLook" } %>
-            <p class="text-xs text-amber-300/90" data-brief-estimate-target="hookWarning" <%= "hidden" unless Ai::ImageGenerator::PHOTO_LOOKS.include?(@project.ai_hook_look) %>>
+          <%# The hook's look, shown only once an engine is picked (brief-estimate). %>
+          <div class="mt-3 rounded-xl border border-white/10 bg-black/20 p-3" data-brief-estimate-target="hookOptions" <%= "hidden" unless hook_engine %>>
+            <div class="flex flex-wrap items-center gap-3">
+              <img src="<%= samples[@project.ai_hook_look] %>" alt="" class="h-11 w-16 shrink-0 rounded-md object-cover ring-1 ring-white/10" data-brief-estimate-target="hookSample">
+              <div class="min-w-0 flex-1">
+                <%= form.label :ai_hook_look, "Hook look", class: "studio-mono block text-[10px] uppercase tracking-[.18em] text-zinc-500" %>
+                <div class="relative mt-1 max-w-xs">
+                  <%= form.select :ai_hook_look, Ai::ImageGenerator::LOOKS.invert, {},
+                        disabled: hook_engine.nil?,
+                        class: "w-full cursor-pointer appearance-none rounded-lg border border-white/10 bg-[#0d0f15] py-2 pl-3 pr-9 text-sm text-zinc-100 transition hover:border-white/25 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10 [&>option]:bg-[#11131a]",
+                        data: { brief_estimate_target: "hookLook", samples: samples.to_json } %>
+                  <svg class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#f4b545]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
+                </div>
+              </div>
+            </div>
+            <p class="mt-2.5 text-xs text-amber-300/90" data-brief-estimate-target="hookWarning" <%= "hidden" unless Ai::ImageGenerator::PHOTO_LOOKS.include?(@project.ai_hook_look) %>>
               A realistic AI clip may need YouTube's "altered or synthetic content" set to Yes.
             </p>
+            <p class="mt-2 text-xs text-zinc-500">Made from the scene's description, never by animating a real photo. Painted looks read as illustration, not real footage.</p>
           </div>
-          <p class="mt-1.5 text-xs text-zinc-500">Made from the scene's description, never by animating a real photo. Painted looks read as illustration, not real footage.</p>
         </fieldset>
 
         <label class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/10 bg-black/20 px-4 py-3">
