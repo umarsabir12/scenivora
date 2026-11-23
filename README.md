@@ -292,7 +292,10 @@ before the storyboard keep the old order (script → voice → scenes).
    plain narration only), plus: only facts from the research, uncertain items attributed, a
    visual subject named in every paragraph, no abstract "legacy" paragraphs, and the story the
    brief asks for. The prompt gives a word range (90-110% of the target); a script over 110% is
-   shortened once by the same model.
+   cut to length: the same model lists which numbered paragraphs can go, least important first
+   (never the hook's first two or the ending), and `ScriptWriter#cut_paragraphs` removes them in
+   that order until the script is at its target. Asking the model to rewrite it shorter barely cut
+   anything (775 to 765 words).
 3. If research or the strong model fails, or the Director is `off`, `Ai::TextGenerator`
    (`gpt-4o-mini`) writes from the brief alone, as before.
 

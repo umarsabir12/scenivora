@@ -37,7 +37,7 @@ class VideoType
           - Hook: the first 15 seconds (roughly the first 35 words) ask the question the video answers, or state the surprising part of the answer.
           - Teaching: build understanding one idea at a time, from simple to complex, each idea resting on the one before. Use an everyday comparison when an idea is abstract.
           - Plain words for a curious viewer with no background: at most four technical terms in the whole script, each explained in plain words the first time. Say what a thing does ("a growth signal", "scar-making cells") rather than its scientific name, and leave out molecules, receptors and pathways the viewer doesn't need to follow the idea.
-          - Each paragraph explains one idea, tied to something that can be shown (an organ, a machine, a place, a diagram's subject).
+          - Each paragraph explains one idea about something that can be shown (an organ, a cell, a machine, a place). Name the thing itself; never mention a diagram, chart, scan or picture.
         TEXT
         ending: "No abstract moral. End with the answer to the opening question in one or two plain sentences.",
         research: "Research how and why it works: the mechanism, the causes, the key numbers, and the things involved that can be shown.",

@@ -183,18 +183,31 @@ class ScriptWriterTest < ActiveSupport::TestCase
     assert_includes writer.args[:instructions], "framed as what is told"
   end
 
-  test "asks for the target length, and shortens a script that is much too long once" do
-    long = "word " * 700
-    writer = FakeWriter.new(texts: [ long, "A tight script." ])
+  test "asks for the target length, and cuts the paragraphs the model picks from a script that is much too long" do
+    paragraphs = (1..30).map { |number| "Paragraph #{number} " + ("word " * 23).strip }
+    writer = FakeWriter.new(texts: [ paragraphs.join("\n\n"), 'Cut these: {"cut": [1, 30, 99, 5, 6, 7, 8, 9, 10, 11, 12]}' ])
 
     perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new, writer: writer)
 
     assert_includes writer.calls.first[:input], "Word count: between 540 and 660 words, in about 24 paragraphs."
     assert_equal 2, writer.calls.size
-    assert_includes writer.calls.second[:instructions], "Shorten this narration script"
-    assert_includes writer.calls.second[:input], "Word count: about 600"
-    assert_equal "A tight script.", @project.reload.latest_script.body
+    assert_includes writer.calls.second[:instructions], "Never list paragraph 1 or 2"
+    assert_includes writer.calls.second[:input], "This draft has 750 words in 30 paragraphs, about 150 too many: list at least 9 paragraphs."
+    assert_includes writer.calls.second[:input], "[30] Paragraph 30"
+    body = @project.reload.latest_script.body
+    kept = body.split("\n\n").map { |paragraph| paragraph[/Paragraph (\d+)/, 1].to_i }
+    assert_equal [ 1, 2, 3, 4, *11..30 ], kept, "the hook and ending stay; 5 to 10 go, then it stops at the target"
+    assert_equal 600, body.split.size
     assert_equal BigDecimal("0.1"), @project.api_usages.find_by(operation: "script").cost_usd
+  end
+
+  test "a cut reply that isn't JSON keeps the long script" do
+    long = (1..30).map { |number| "Paragraph #{number} " + ("word " * 23).strip }.join("\n\n")
+    writer = FakeWriter.new(texts: [ long, "Sorry, I can't." ])
+
+    perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new, writer: writer)
+
+    assert_equal long, @project.reload.latest_script.body
   end
 
   test "lists the media catalog's usable pictures for the writer, and asks for each moment once" do

@@ -10,8 +10,8 @@ relying on these numbers. The app's price constants live in code and must match:
 
 - **One script (6 minutes):** about **$0.60** with research. Measured on "Prince Philip: the baby
   smuggled out of Greece in an orange box": Wikipedia research $0.48-0.51 (about 61k tokens), then
-  `gpt-5.5` writing from it $0.06-0.10 (a second, shortening call adds about $0.05 when the first
-  draft runs long). Rewrites with the same brief reuse the research. With
+  `gpt-5.5` writing from it $0.06-0.10 (a second call that picks paragraphs to cut adds about $0.02
+  when the first draft runs over 110%). Rewrites with the same brief reuse the research. With
   the Director `off`, `gpt-4o-mini` writes from the brief alone for about **$0.0007**.
 - **One voice-over (5 minutes, `tts-1`):** about **$0.07**. This is almost all of the cost of a video.
 - **Running the test suite:** **$0**. Tests never call OpenAI.
@@ -199,6 +199,8 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-11-19 | AI Enhance live test (1 gpt-4o-mini call, "cavalry charge") | $0.000096 | 80-word shot with a tracking camera; no real names, text or gore |
 | 2026-11-24 | Video type tests: research + script for 5 types (projects 27–31, test user) | $0.4759 | Countdown 4 min $0.1004, Explainer 4 min $0.1098, Motivation 3 min $0.0788, Mystery 4 min $0.1253, Sleep story 4 min $0.0616. Scripts ran 3–30% over the word target |
 | 2026-11-24 | Look samples for the 8 drawn looks: 12 Runware klein images (8 plus 4 retries) | $0.0132 | Stickman needed 3 tries (clothed bodies until the style was also named before the subject); anime and pixel art 2. Pixel art is only partly pixelated. Saved to app/assets/images/looks |
+| 2026-11-24 | Explainer re-run with plain-words rules (project 32, research reused from 28) | $0.0754 | Jargon gone (no receptors or pathways), but it described "diagrams"; rule reworded. 767 words for 600 |
+| 2026-11-24 | Length tests on the stored Mystery script (775 words, target 600) | $0.0598 | Rewrite-shorter call $0.0369: 765 words. Pick-paragraphs-to-cut call $0.0229: 586 words, reads cleanly |
 |            |                                   |              |                                |
 
 ## Revision history

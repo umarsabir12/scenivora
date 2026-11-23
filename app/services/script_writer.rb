@@ -52,11 +52,19 @@ class ScriptWriter
 
   # A script longer than the prompt's maximum (10% over its target) is shortened once.
   MAX_LENGTH_RATIO = 1.1
-  SHORTEN_PROMPT = <<~PROMPT.freeze
-    Shorten this narration script to the word count given. Keep the hook, the story's order, the
-    facts and the names of the people, places and things it shows; cut repetition, background and
-    side stories first. Keep the short paragraphs (one or two sentences each) separated by blank
-    lines. Return only the shortened script.
+  # Drafts ran 3-30% long (2026-11-24), and asking the model to shorten one barely cut it (775 to
+  # 765 words): it rewrites rather than drops. So it only picks which numbered paragraphs to cut,
+  # and the code removes them, in its order, until the script is at its target length.
+  CUT_PROMPT = <<~PROMPT.freeze
+    This narration script is too long. Its paragraphs are numbered. List the paragraphs that can be
+    cut with the least loss, least important first: background, side stories, repeated points, and
+    any paragraph that restates an earlier one.
+
+    - Never list paragraph 1 or 2 (the hook) or the last paragraph (the ending).
+    - Don't list a paragraph that a later one needs to make sense.
+    - List at least the number of paragraphs asked for.
+
+    Return only JSON: {"cut": [<paragraph numbers>]}
   PROMPT
 
   def write(project)
@@ -79,11 +87,12 @@ class ScriptWriter
       writer = Ai::ResearchGenerator.new(model: script_model)
       results = [ writer.call(instructions: system_prompt_for(project) + RESEARCH_RULES, input: research_prompt_for(project, research),
                               effort: "low") ]
-      if results.first.text.split.size > project.target_word_count * MAX_LENGTH_RATIO
-        results << writer.call(instructions: SHORTEN_PROMPT, effort: "low",
-                               input: "Word count: about #{project.target_word_count}\n\n#{results.first.text}")
+      text = results.first.text
+      if text.split.size > project.target_word_count * MAX_LENGTH_RATIO
+        results << writer.call(instructions: CUT_PROMPT, effort: "low", input: cut_input(project, text))
+        text = cut_paragraphs(text, results.last.text, project.target_word_count)
       end
-      Ai::TextGenerator::Result.new(text: results.last.text, provider: results.last.provider, model: results.last.model,
+      Ai::TextGenerator::Result.new(text: text, provider: results.first.provider, model: results.first.model,
                                     total_tokens: results.sum(&:total_tokens), cost_usd: results.sum(&:cost_usd))
     rescue Ai::OutOfCredits
       raise
@@ -95,6 +104,39 @@ class ScriptWriter
     def system_prompt_for(project)
       type = project.video_type
       format(SYSTEM_PROMPT, type: type.name.downcase, structure: type.structure_for(project.target_length_minutes), ending: type.ending)
+    end
+
+    def paragraphs_of(text)
+      text.split(/\n\s*\n/).map(&:strip).reject(&:empty?)
+    end
+
+    # The draft with numbered paragraphs, and how many to list: enough to remove the extra words,
+    # plus a few spare.
+    def cut_input(project, draft)
+      paragraphs = paragraphs_of(draft)
+      extra = draft.split.size - project.target_word_count
+      needed = (extra / (draft.split.size / paragraphs.size.to_f)).ceil + 3
+      numbered = paragraphs.each_with_index.map { |paragraph, index| "[#{index + 1}] #{paragraph}" }
+      "Target: about #{project.target_word_count} words. This draft has #{draft.split.size} words in #{paragraphs.size} " \
+        "paragraphs, about #{extra} too many: list at least #{needed} paragraphs.\n\n#{numbered.join("\n\n")}"
+    end
+
+    # Removes the listed paragraphs, in the order given, until the script is at its target length.
+    # The hook (paragraphs 1 and 2) and the ending are always kept. A reply that isn't the JSON
+    # asked for leaves the draft as it is.
+    def cut_paragraphs(draft, reply, target)
+      paragraphs = paragraphs_of(draft)
+      kept = [ 0, 1, paragraphs.size - 1 ]
+      numbers = Array(JSON.parse(reply[/\{.*\}/m].to_s)["cut"]).map(&:to_i).map(&:pred).uniq
+      cut = []
+      numbers.each do |index|
+        break if (paragraphs.values_at(*(paragraphs.each_index.to_a - cut))).join(" ").split.size <= target
+        cut << index if index.between?(0, paragraphs.size - 1) && !kept.include?(index)
+      end
+      paragraphs.reject.with_index { |_, index| cut.include?(index) }.join("\n\n")
+    rescue JSON::ParserError, TypeError, NoMethodError
+      Rails.logger.warn("Couldn't read the paragraphs to cut; keeping the long script")
+      draft
     end
 
     def script_model
