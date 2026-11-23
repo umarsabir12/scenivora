@@ -23,7 +23,7 @@ class PublishController < ApplicationController
       return redirect_back_or_to(project_publish_path(@project), notice: "The details are already being written.")
     end
 
-    @project.update!(settings: @project.settings.except("metadata_error").merge("metadata_generating" => true))
+    @project.merge_settings!({ "metadata_generating" => true }, remove: [ "metadata_error" ])
     GenerateMetadataJob.perform_later(@project)
     redirect_back_or_to project_publish_path(@project), notice: "Writing the YouTube details..."
   end

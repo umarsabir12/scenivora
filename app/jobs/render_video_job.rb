@@ -80,17 +80,16 @@ class RenderVideoJob < ApplicationJob
   private
     # Writes the caption file, or returns nil when captions are off or ffmpeg can't draw them.
     def write_captions(project, voice, ffmpeg, path)
-      settings = project.settings.except("render_warning")
       unless project.captions_enabled?
-        project.update!(settings: settings)
+        project.merge_settings!(remove: [ "render_warning" ])
         return
       end
       unless ffmpeg.supports_captions?
-        project.update!(settings: settings.merge("render_warning" => CAPTIONS_SKIPPED))
+        project.merge_settings!({ "render_warning" => CAPTIONS_SKIPPED })
         return
       end
 
-      project.update!(settings: settings)
+      project.merge_settings!(remove: [ "render_warning" ])
       words = Captions::WordTimings.new(voice, project.latest_script).words
       Captions::AssBuilder.new(words, hook: project.yt_title).write(path)
     end

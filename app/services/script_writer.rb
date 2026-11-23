@@ -116,7 +116,7 @@ class ScriptWriter
       if research.dropped_articles.any?
         Rails.logger.info("Research named articles that don't exist for project #{project.id}: #{research.dropped_articles.inspect}")
       end
-      project.update!(settings: project.settings.merge("research" => research.to_settings(key)))
+      project.merge_settings!({ "research" => research.to_settings(key) })
       project.settings["research"]
     rescue Ai::OutOfCredits
       raise

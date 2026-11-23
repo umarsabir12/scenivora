@@ -86,7 +86,7 @@ class FindSceneImagesJob < ApplicationJob
       record_sources(project)
     end
   ensure
-    project.update!(settings: project.settings.except("scenes_searching"))
+    project.merge_settings!(remove: [ "scenes_searching" ])
     Turbo::StreamsChannel.broadcast_refresh_to([ project, :scenes ])
   end
 
@@ -106,7 +106,7 @@ class FindSceneImagesJob < ApplicationJob
       split_scenes(project, track) unless project.storyboard?
       return unless plan_scenes(project)
 
-      project.update!(settings: project.settings.merge("scene_key" => key))
+      project.merge_settings!({ "scene_key" => key })
     end
 
     def split_scenes(project, track)
@@ -130,8 +130,7 @@ class FindSceneImagesJob < ApplicationJob
         record_usage(project, result, "scene_plan")
         facts = Array(research && research["facts"])
       end
-      project.update!(settings: project.settings.merge("topic_depiction" => result.topic_depiction,
-                                                       "articles" => result.articles, "facts" => facts || []))
+      project.merge_settings!({ "topic_depiction" => result.topic_depiction, "articles" => result.articles, "facts" => facts || [] })
 
       scenes.each do |scene|
         plan = result.plans.fetch(scene.position)
@@ -308,7 +307,7 @@ class FindSceneImagesJob < ApplicationJob
     # {"wikimedia_commons" => 13, "wikipedia_article" => 2, "filler" => 3, "needs_ai" => 1}.
     def record_sources(project)
       sources = project.scenes.reload.includes(:images).map { |scene| source_of(scene) }.tally
-      project.update!(settings: project.settings.merge("picture_sources" => sources))
+      project.merge_settings!({ "picture_sources" => sources })
       Rails.logger.info("Picture sources for project #{project.id}: #{sources.inspect}")
     end
 

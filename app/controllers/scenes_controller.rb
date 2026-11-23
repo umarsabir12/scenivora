@@ -86,7 +86,7 @@ class ScenesController < ApplicationController
         redirect_to project_scenes_path(@project), notice: "Already finding images."
       else
         mode = params[:image_mode].presence_in(Project::IMAGE_MODES) || @project.image_mode
-        @project.update!(settings: @project.settings.merge("scenes_searching" => true, "image_mode" => mode))
+        @project.merge_settings!({ "scenes_searching" => true, "image_mode" => mode })
         FindSceneImagesJob.perform_later(@project)
         redirect_to project_scenes_path(@project), notice: "Finding images for each scene. This page refreshes when it's done."
       end

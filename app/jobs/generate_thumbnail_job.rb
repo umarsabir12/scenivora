@@ -21,11 +21,11 @@ class GenerateThumbnailJob < ApplicationJob
       project.ai_thumbnail_image.attach(io: File.open(path, "rb"), filename: "#{project.title.parameterize.first(60)}-ai-thumbnail.jpg",
                                   content_type: "image/jpeg")
     end
-    project.update!(settings: project.settings.merge("thumbnail" => { "status" => "done" }))
+    project.merge_settings!({ "thumbnail" => { "status" => "done" } })
   rescue StandardError => e
     Rails.logger.error("AI thumbnail failed for project #{project.id}: #{e.class}: #{e.message}")
     project.user.grant_credits!(credits, reason: "ai_thumbnail_refund", project: project)
-    project.update!(settings: project.settings.merge("thumbnail" => { "status" => "failed" }))
+    project.merge_settings!({ "thumbnail" => { "status" => "failed" } })
   ensure
     Turbo::StreamsChannel.broadcast_refresh_to([ project, :scenes ])
   end

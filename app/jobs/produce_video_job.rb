@@ -21,18 +21,18 @@ class ProduceVideoJob < ApplicationJob
     advance(project, "ai_images")
     note = [ story_note(project), start_ai_images(project), project.start_ai_hook!, project.start_ai_thumbnail! ].compact.join(" ").presence
 
-    project.update!(status: :script_ready, settings: project.settings.merge("production" => { "step" => "done", "note" => note }.compact))
+    project.merge_settings!({ "production" => { "step" => "done", "note" => note }.compact }, status: :script_ready)
   rescue StandardError => e
     Rails.logger.error("Creating the video failed for project #{project.id}: #{e.class}: #{e.message}")
     error = e.is_a?(Ai::OutOfCredits) ? OUT_OF_CREDITS : FAILED
-    project.update!(settings: project.settings.merge("production" => { "step" => "failed", "error" => error }))
+    project.merge_settings!({ "production" => { "step" => "failed", "error" => error } })
   ensure
     Turbo::StreamsChannel.broadcast_refresh_to([ project, :scenes ])
   end
 
   private
     def advance(project, step)
-      project.update!(settings: project.settings.merge("production" => { "step" => step }))
+      project.merge_settings!({ "production" => { "step" => step } })
       Turbo::StreamsChannel.broadcast_refresh_to([ project, :scenes ])
     end
 
@@ -46,7 +46,7 @@ class ProduceVideoJob < ApplicationJob
                                  duration_ms: scene.duration_ms, search_query: Scene.query_for(scene.text))
         end
         project.voice_track&.update!(confirmed_at: nil)
-        project.update!(settings: project.settings.merge("storyboard" => true).except("scene_key"))
+        project.merge_settings!({ "storyboard" => true }, remove: [ "scene_key" ])
       end
     end
 

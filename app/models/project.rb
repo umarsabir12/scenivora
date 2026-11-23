@@ -140,7 +140,7 @@ class Project < ApplicationRecord
 
     seconds, quality, credits = self.class.hook_format(engine, (first.duration_ms / 1000.0).ceil)
     user.charge_credits!(credits, reason: "ai_hook", project: self)
-    update!(settings: settings.merge("hook" => { "status" => "generating", "credits" => credits }))
+    merge_settings!({ "hook" => { "status" => "generating", "credits" => credits } })
     GenerateHookJob.perform_later(self, engine.key, seconds, quality, credits)
     nil
   rescue User::InsufficientCredits
@@ -154,7 +154,7 @@ class Project < ApplicationRecord
 
     credits = CreditPricing.ai_image
     user.charge_credits!(credits, reason: "ai_thumbnail", project: self)
-    update!(settings: settings.merge("thumbnail" => { "status" => "generating" }))
+    merge_settings!({ "thumbnail" => { "status" => "generating" } })
     GenerateThumbnailJob.perform_later(self, credits)
     nil
   rescue User::InsufficientCredits
@@ -257,6 +257,13 @@ class Project < ApplicationRecord
 
     update!(status: :draft, settings: settings.merge("production" => { "step" => "writing" }))
     ProduceVideoJob.perform_later(self)
+  end
+
+  # Merges keys into the latest saved settings (and removes any in `remove`) under a row lock. Jobs
+  # run side by side (hook, thumbnail, AI images, metadata), each holding its own copy of the
+  # project; writing back a whole stale copy once put a finished thumbnail back to "generating".
+  def merge_settings!(changes = {}, remove: [], **attributes)
+    with_lock { update!(settings: settings.except(*remove).merge(changes), **attributes) }
   end
 
   def target_word_count

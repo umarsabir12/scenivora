@@ -113,4 +113,18 @@ class ProjectTest < ActiveSupport::TestCase
       end
     end
   end
+
+  test "merge_settings! keeps what another copy of the project saved meanwhile" do
+    @project.merge_settings!({ "hook" => { "status" => "generating" }, "thumbnail" => { "status" => "generating" } })
+    thumbnail_job = Project.find(@project.id)
+    hook_job = Project.find(@project.id)
+
+    thumbnail_job.merge_settings!({ "thumbnail" => { "status" => "done" } })
+    hook_job.merge_settings!({ "hook" => { "status" => "done" } }, remove: [ "missing" ], status: :script_ready)
+
+    settings = @project.reload.settings
+    assert_equal "done", settings.dig("thumbnail", "status"), "the hook job's older copy must not undo the thumbnail"
+    assert_equal "done", settings.dig("hook", "status")
+    assert @project.script_ready?
+  end
 end

@@ -18,7 +18,7 @@ class GenerateMetadataJob < ApplicationJob
   rescue StandardError => e
     Rails.logger.error("Metadata failed for project #{project.id}: #{e.class}: #{e.message}")
     message = e.is_a?(Ai::Error) ? e.message : "Writing the details failed. Please try again."
-    project.update!(settings: project.settings.except("metadata_generating").merge("metadata_error" => message))
+    project.merge_settings!({ "metadata_error" => message }, remove: [ "metadata_generating" ])
   ensure
     Turbo::StreamsChannel.broadcast_refresh_to([ project, :publish ])
   end

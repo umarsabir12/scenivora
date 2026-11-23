@@ -20,7 +20,7 @@ class GenerateVoiceJob < ApplicationJob
     track.update!(status: :ready, duration_ms: duration_ms, timings: timings)
     # A storyboard's voice counts once the user confirms it; older projects moved on here.
     status = project.storyboard? ? project.status : :voice_ready
-    project.update!(status: status, settings: project.settings.merge("ai_voice" => true))
+    project.merge_settings!({ "ai_voice" => true }, status: status)
     record_usage(project, parts)
     refresh(track)
   rescue StandardError => e

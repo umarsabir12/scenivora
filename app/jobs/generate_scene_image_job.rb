@@ -18,7 +18,7 @@ class GenerateSceneImageJob < ApplicationJob
     image.select!
 
     project.api_usages.create!(provider: result.provider, operation: "ai_image", units: 1, cost_usd: result.cost_usd)
-    project.update!(settings: project.settings.merge("ai_images" => true))
+    project.merge_settings!({ "ai_images" => true })
     scene.update!(ai_status: nil, ai_error: nil, search_error: nil, media_check: "ai", media_note: nil)
   rescue StandardError => e
     Rails.logger.error("AI image failed for scene #{scene.id}: #{e.class}: #{e.message}")
