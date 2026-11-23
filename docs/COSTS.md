@@ -197,6 +197,7 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-11-18 | FLUX 3 Video tests on Runware: 2 clips, 5 s at 720p, plus 1 starting picture | $1.7153 | Archive photo animated ($0.8571, a zoom only); Ottoman cavalry from an AI picture ($0.0011 + $0.8571, real action). A draft request was refused before running: draft mode can't take a starting image |
 | 2026-11-19 | Look samples for the style picker: 5 Runware klein images, one per look | $0.0055 | Same desert-caravan scene in each look; saved to app/assets/images/looks |
 | 2026-11-19 | AI Enhance live test (1 gpt-4o-mini call, "cavalry charge") | $0.000096 | 80-word shot with a tracking camera; no real names, text or gore |
+| 2026-11-24 | Video type tests: research + script for 5 types (projects 27–31, test user) | $0.4759 | Countdown 4 min $0.1004, Explainer 4 min $0.1098, Motivation 3 min $0.0788, Mystery 4 min $0.1253, Sleep story 4 min $0.0616. Scripts ran 3–30% over the word target |
 |            |                                   |              |                                |
 
 ## Revision history
