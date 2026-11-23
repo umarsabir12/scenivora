@@ -11,7 +11,7 @@ class GenerateThumbnailJob < ApplicationJob
     real_person = project.scenes.any?(&:real_person?)
     style = project.scenes.map(&:depiction).find { |rule| rule != "normal" } ||
             (real_person && Ai::ImageGenerator::PHOTO_LOOKS.include?(project.ai_look) ? "illustration" : project.ai_look)
-    result = Ai::ImageGenerator.new.call(prompt: prompt, style: style, real_person: real_person)
+    result = Ai::ImageGenerator.new.call(prompt: prompt, style: style, real_person: real_person, custom_style: project.custom_look)
     project.api_usages.create!(provider: result.provider, operation: "ai_thumbnail", units: 1, cost_usd: result.cost_usd)
 
     Dir.mktmpdir("thumbnail-#{project.id}") do |dir|

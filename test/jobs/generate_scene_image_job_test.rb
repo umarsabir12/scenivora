@@ -6,10 +6,11 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
       @error = error
     end
 
-    attr_reader :style, :real_person
+    attr_reader :style, :real_person, :custom_style
 
-    def call(prompt:, style:, real_person:)
+    def call(prompt:, style:, real_person:, custom_style: nil)
       @style = style
+      @custom_style = custom_style
       @real_person = real_person
       raise @error if @error
 

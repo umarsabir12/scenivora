@@ -84,22 +84,57 @@
 
 
       <section class="space-y-3">
-        <%= step.call("03", "Look of the AI images") %>
-        <fieldset>
+        <%= step.call("03", "Look & pictures") %>
+        <%# A drawn look (or the user's own style) picks AI pictures for every scene, and a photo or
+            painted look real pictures first (video-type#look); the user can still change it. %>
+        <% tile = "group relative block aspect-[4/3] cursor-pointer overflow-hidden rounded-lg border border-white/10 bg-gradient-to-br from-[#2a2140] to-[#3a2a12] transition hover:border-white/30 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/60 has-[:checked]:border-[#f4b545] has-[:checked]:shadow-[0_0_0_1px_#f4b545,0_10px_24px_-12px_rgba(244,181,69,.7)]" %>
+        <% drawn = Ai::ImageGenerator::DRAWN_LOOKS %>
+        <fieldset data-action="change->video-type#look">
           <legend class="sr-only">AI image look</legend>
-          <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
-            <% Ai::ImageGenerator::LOOKS.each do |value, label| %>
-              <label class="group relative block aspect-[4/3] cursor-pointer overflow-hidden rounded-lg border border-white/10 bg-gradient-to-br from-[#2a2140] to-[#3a2a12] transition hover:border-white/30 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/60 has-[:checked]:border-[#f4b545] has-[:checked]:shadow-[0_0_0_1px_#f4b545,0_10px_24px_-12px_rgba(244,181,69,.7)]">
-                <%= form.radio_button :ai_look, value, checked: @project.ai_look == value, class: "peer sr-only" %>
-                <% if samples[value] %>
-                  <img src="<%= samples[value] %>" alt="" loading="lazy" class="absolute inset-0 size-full object-cover opacity-70 transition group-hover:opacity-90 peer-checked:opacity-100">
-                <% end %>
-                <span class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" aria-hidden="true"></span>
-                <span class="absolute inset-x-0 bottom-0 p-2 text-[11px] font-semibold leading-tight text-white"><%= label %></span>
+          <% [ [ "Photo & painting", Ai::ImageGenerator::LOOKS.except(*drawn) ], [ "Drawn & animated", Ai::ImageGenerator::LOOKS.slice(*drawn) ] ].each do |group, looks| %>
+            <p class="studio-mono mb-2 mt-3 text-[10px] uppercase tracking-[.18em] text-zinc-600 first:mt-0"><%= group %></p>
+            <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
+              <% looks.each do |value, label| %>
+                <label class="<%= tile %>">
+                  <%= form.radio_button :ai_look, value, checked: @project.ai_look == value, class: "peer sr-only", data: { drawn: drawn.include?(value) } %>
+                  <% if samples[value] %>
+                    <img src="<%= samples[value] %>" alt="" loading="lazy" class="absolute inset-0 size-full object-cover opacity-70 transition group-hover:opacity-90 peer-checked:opacity-100">
+                  <% end %>
+                  <span class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" aria-hidden="true"></span>
+                  <span class="absolute inset-x-0 bottom-0 p-2 text-[11px] font-semibold leading-tight text-white"><%= label %></span>
+                </label>
+              <% end %>
+              <% if group == "Drawn & animated" %>
+                <label class="<%= tile %> border-dashed from-[#15131c] to-[#15131c]">
+                  <%= form.radio_button :ai_look, Ai::ImageGenerator::CUSTOM_LOOK, checked: @project.ai_look == Ai::ImageGenerator::CUSTOM_LOOK,
+                        class: "peer sr-only", data: { drawn: true } %>
+                  <span class="absolute inset-0 flex items-center justify-center text-2xl text-[#f4b545]/80" aria-hidden="true">+</span>
+                  <span class="absolute inset-x-0 bottom-0 p-2 text-[11px] font-semibold leading-tight text-white">Your own style</span>
+                </label>
+              <% end %>
+            </div>
+          <% end %>
+          <div class="mt-3" data-video-type-target="custom" <%= "hidden" unless @project.ai_look == Ai::ImageGenerator::CUSTOM_LOOK %>>
+            <%= form.label :custom_look, "Describe your style", class: "studio-mono block text-[10px] uppercase tracking-[.18em] text-zinc-500" %>
+            <%= form.text_field :custom_look, maxlength: Ai::ImageGenerator::MAX_CUSTOM_STYLE,
+                  placeholder: "e.g. Paper cut-out collage with torn edges and muted earth colours",
+                  class: "mt-1 block w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-[#f4b545]/60 focus:outline-none" %>
+            <p class="mt-1 text-xs text-zinc-500">Describe how it looks, not what's in it. No real people, text or logos are drawn, whatever the style.</p>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="studio-mono mb-2 text-[10px] uppercase tracking-[.18em] text-zinc-600">Pictures</legend>
+          <div class="grid gap-2 sm:grid-cols-2">
+            <% [ [ "real_first", "Real pictures first", "Archive photos and footage, checked against each scene. AI only where nothing real fits." ],
+                 [ "ai_all", "AI image for every scene", "Every scene drawn in your look, #{pluralize(image_credits, "credit")} each. Best for drawn and animated looks." ] ].each do |value, title, text| %>
+              <label class="flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]">
+                <%= form.radio_button :image_mode, value, checked: @project.image_mode == value, class: "sr-only" %>
+                <span class="text-sm font-semibold text-zinc-100"><%= title %></span>
+                <span class="text-xs leading-snug text-zinc-500"><%= text %></span>
               </label>
             <% end %>
           </div>
-          <p class="mt-2 text-xs text-zinc-500">Real archive pictures come first; this look is for scenes that need an AI image. You can change it later.</p>
         </fieldset>
       </section>
 
@@ -181,7 +216,7 @@
             <div class="flex justify-between gap-3"><dt class="text-zinc-400">Research, script, storyboard</dt><dd class="text-emerald-300">Free</dd></div>
             <div class="flex justify-between gap-3"><dt class="text-zinc-400">Archive pictures</dt><dd class="text-emerald-300">Free</dd></div>
             <div class="flex justify-between gap-3">
-              <dt class="text-zinc-400" data-brief-estimate-target="imagesLabel">AI images, only for gaps (≤ <%= most_images %>)</dt>
+              <dt class="text-zinc-400" data-brief-estimate-target="imagesLabel"><%= @project.image_mode == "ai_all" ? "AI images, every scene (~#{most_images})" : "AI images, only for gaps (≤ #{most_images})" %></dt>
               <dd class="text-zinc-200" data-brief-estimate-target="images"><%= most_images * image_credits %></dd>
             </div>
             <div class="flex justify-between gap-3"><dt class="text-zinc-400">AI video hook</dt><dd class="text-zinc-200" data-brief-estimate-target="hook"><%= hook_credits.positive? ? hook_credits : "—" %></dd></div>

@@ -7,7 +7,8 @@ class GenerateSceneImageJob < ApplicationJob
   def perform(scene, prompt, credits_charged, look = nil)
     project = scene.project
     style = scene.ai_style(look)
-    result = Ai::ImageGenerator.new.call(prompt: prompt, style: style, real_person: scene.real_person?)
+    result = Ai::ImageGenerator.new.call(prompt: prompt, style: style, real_person: scene.real_person?,
+                                         custom_style: project.custom_look)
 
     label = Ai::ImageGenerator::PHOTO_LOOKS.include?(style) ? "AI generated" : "AI illustration"
     image = scene.images.build(provider: SceneImage::AI_PROVIDER, credit: label, license: label, prompt: prompt)

@@ -24,7 +24,18 @@ module Ai
       "illustration" => "An animated oil painting with visible brush strokes: clearly a painting in motion, " \
                         "never live footage.",
       "watercolor" => "An animated ink-and-watercolour illustration with loose ink lines and soft washes of " \
-                      "colour: clearly a drawing in motion."
+                      "colour: clearly a drawing in motion.",
+      "stickman" => "A simple animated stick-figure cartoon: round heads, single black lines for bodies, on a plain " \
+                    "off-white background.",
+      "whiteboard" => "A whiteboard animation: marker line drawings appearing and moving on a clean white board, " \
+                      "with no words or labels.",
+      "cartoon" => "A flat 2D cartoon animation with bold outlines, bright flat colours and simple shapes.",
+      "anime" => "Hand-drawn anime-style animation with clean line art, cel shading and painted backgrounds.",
+      "comic" => "A moving comic-book panel with bold ink outlines, halftone dots and strong flat colours, with no " \
+                 "speech bubbles or words.",
+      "animated_3d" => "3D animated film footage with soft, rounded stylised characters and warm cinematic lighting.",
+      "clay" => "Stop-motion clay animation with handmade plasticine characters and sets.",
+      "pixel" => "Retro 16-bit pixel-art animation with a limited colour palette."
     }.freeze
     NO_MARKS = "No text, captions, signs, logos, watermarks or signatures; flags and banners are plain, with no " \
                "writing or symbols. No graphic violence, blood or injuries.".freeze

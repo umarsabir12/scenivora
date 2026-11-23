@@ -34,7 +34,7 @@ class Scene < ApplicationRecord
   def ai_style(look = nil)
     return depiction unless depiction == "normal"
 
-    look = look.presence_in(Ai::ImageGenerator::LOOKS.keys) || project.ai_look
+    look = look.presence_in(project.look_options.keys) || project.ai_look
     real_person? && Ai::ImageGenerator::PHOTO_LOOKS.include?(look) ? "illustration" : look
   end
 

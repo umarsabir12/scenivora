@@ -35,7 +35,12 @@ class SceneDepictionTest < ActiveSupport::TestCase
 
     assert_equal "cinematic", scene({}).ai_style
     assert_equal "vintage", scene({}).ai_style("vintage")
-    assert_equal "cinematic", scene({}).ai_style("cartoon"), "an unknown look falls back to the video's"
+    assert_equal "cartoon", scene({}).ai_style("cartoon")
+    assert_equal "cinematic", scene({}).ai_style("crayon"), "an unknown look falls back to the video's"
+    assert_equal "cinematic", scene({}).ai_style("custom"), "no own style was described"
+
+    @project.update!(custom_look: "Paper cut-out collage", ai_look: "custom")
+    assert_equal "custom", scene({}).ai_style
   end
 
   test "a real person is never in a photo look, but keeps a painted one" do

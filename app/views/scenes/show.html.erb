@@ -177,7 +177,7 @@
             <%= form_with url: generate_suggested_project_scenes_path(@project), method: :post, class: "flex flex-wrap items-center gap-2",
                   data: { turbo_confirm: "Generate #{pluralize(suggested.size, "AI image")} for #{suggested.size * CreditPricing.ai_image} credits?" } do |form| %>
               <%= form.label :look, "Look", class: "sr-only" %>
-              <%= form.select :look, options_for_select(Ai::ImageGenerator::LOOKS.invert, @project.ai_look), {}, class: "#{field_classes} mt-0 w-auto py-2 text-sm" %>
+              <%= form.select :look, options_for_select(@project.look_options.invert, @project.ai_look), {}, class: "#{field_classes} mt-0 w-auto py-2 text-sm" %>
               <%= form.button "Generate all suggested · #{pluralize(suggested.size * CreditPricing.ai_image, "credit")}", class: button_classes %>
             <% end %>
           </div>

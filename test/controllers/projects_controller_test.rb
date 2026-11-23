@@ -70,6 +70,39 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#sidebar a[aria-current=page]", text: "New project"
   end
 
+  test "the form groups the drawn looks, offers your own style and both picture modes" do
+    sign_in @user
+
+    get new_project_url
+
+    Ai::ImageGenerator::DRAWN_LOOKS.each do |look|
+      assert_select "input[type=radio][name='project[ai_look]'][value=?][data-drawn=true]", look
+    end
+    assert_select "input[type=radio][name='project[ai_look]'][value=photo][data-drawn=false]"
+    assert_select "input[type=radio][name='project[ai_look]'][value=custom]"
+    assert_select "[data-video-type-target=custom][hidden] input[name='project[custom_look]']"
+    assert_select "input[type=radio][name='project[image_mode]'][value=real_first][checked]"
+    assert_select "input[type=radio][name='project[image_mode]'][value=ai_all]"
+  end
+
+  test "create keeps AI pictures for every scene and the user's own style" do
+    sign_in @user
+
+    post projects_url, params: { project: { prompt: "Why we procrastinate", target_length_minutes: 4, video_type: "explainer",
+                                            ai_look: "custom", custom_look: "  Paper cut-out collage  ", image_mode: "ai_all" } }
+
+    project = Project.order(:created_at).last
+    assert_equal "ai_all", project.image_mode
+    assert_equal "custom", project.ai_look
+    assert_equal "Paper cut-out collage", project.custom_look
+    assert_equal "Your own style", project.look_options["custom"]
+
+    post projects_url, params: { project: { prompt: "Why we procrastinate", target_length_minutes: 4, ai_look: "custom", image_mode: "all" } }
+    project = Project.order(:created_at).last
+    assert_equal "photo", project.ai_look, "own style with no description falls back"
+    assert_equal "real_first", project.image_mode
+  end
+
   test "create keeps the type of video and takes its tone, and an unknown type becomes a documentary" do
     sign_in @user
 
@@ -104,7 +137,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     post projects_url, params: { project: { prompt: "The Ottoman siege of Vienna", tone: "documentary", target_length_minutes: 6, ai_look: "vintage" } }
     assert_equal "vintage", Project.order(:created_at).last.ai_look
 
-    post projects_url, params: { project: { prompt: "The Ottoman siege of Vienna", tone: "documentary", target_length_minutes: 6, ai_look: "cartoon" } }
+    post projects_url, params: { project: { prompt: "The Ottoman siege of Vienna", tone: "documentary", target_length_minutes: 6, ai_look: "crayon" } }
     assert_equal "photo", Project.order(:created_at).last.ai_look
   end
 

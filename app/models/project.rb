@@ -63,6 +63,10 @@ class Project < ApplicationRecord
     settings["image_mode"].presence_in(IMAGE_MODES) || "real_first"
   end
 
+  def image_mode=(mode)
+    self.settings = settings.merge("image_mode" => mode.presence_in(IMAGE_MODES) || "real_first")
+  end
+
   # The kind of video (VideoType): how its script is built. Documentary for projects from before types.
   def video_type
     VideoType.find(settings["video_type"]) || VideoType.all.first
@@ -72,13 +76,28 @@ class Project < ApplicationRecord
     self.settings = settings.merge("video_type" => (VideoType.find(key) || VideoType.all.first).key)
   end
 
-  # The look of this video's AI images, picked when it's made and changeable on the storyboard.
+  # The look of this video's AI images, picked when it's made and changeable on the storyboard: one
+  # of Ai::ImageGenerator::LOOKS, or "custom" for the user's own style (custom_look) when there is one.
   def ai_look
-    settings["ai_look"].presence_in(Ai::ImageGenerator::LOOKS.keys) || "photo"
+    settings["ai_look"].presence_in(look_options.keys) || "photo"
   end
 
   def ai_look=(look)
-    self.settings = settings.merge("ai_look" => look.presence_in(Ai::ImageGenerator::LOOKS.keys) || "photo")
+    self.settings = settings.merge("ai_look" => look.presence_in([ *Ai::ImageGenerator::LOOKS.keys, Ai::ImageGenerator::CUSTOM_LOOK ]) || "photo")
+  end
+
+  # The user's own style, in words (at most Ai::ImageGenerator::MAX_CUSTOM_STYLE characters).
+  def custom_look
+    settings["custom_look"].presence
+  end
+
+  def custom_look=(text)
+    self.settings = settings.merge("custom_look" => text.to_s.squish.first(Ai::ImageGenerator::MAX_CUSTOM_STYLE).presence)
+  end
+
+  # The looks this video's AI images can use, as { key => label }: every look, plus its own style.
+  def look_options
+    custom_look ? Ai::ImageGenerator::LOOKS.merge(Ai::ImageGenerator::CUSTOM_LOOK => "Your own style") : Ai::ImageGenerator::LOOKS
   end
 
   # Extras picked on the new-video form, each paid in credits when it's made (AI images aren't an

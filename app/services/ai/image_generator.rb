@@ -19,9 +19,19 @@ module Ai
     # The looks a user can pick, for Image studio and for a video's AI images. Keys are stored on
     # creations and projects, so don't rename one. "illustration" is the oil painting.
     LOOKS = { "photo" => "Documentary photo", "cinematic" => "Cinematic film still", "vintage" => "Vintage archive photo",
-              "illustration" => "Oil painting", "watercolor" => "Ink & watercolour" }.freeze
+              "illustration" => "Oil painting", "watercolor" => "Ink & watercolour",
+              "stickman" => "Stickman", "whiteboard" => "Whiteboard sketch", "cartoon" => "2D cartoon",
+              "anime" => "Anime style", "comic" => "Comic book", "animated_3d" => "3D animated", "clay" => "Clay animation",
+              "pixel" => "Pixel art" }.freeze
     # Looks that could pass as a photograph. A real person is never shown in one (Scene#ai_style).
     PHOTO_LOOKS = %w[photo cinematic vintage].freeze
+    # Drawn and animated looks: a video in one of these gets an AI image for every scene, since real
+    # archive photos would clash with it (Project#image_mode).
+    DRAWN_LOOKS = %w[stickman whiteboard cartoon anime comic animated_3d clay pixel].freeze
+    # A project's own style, described in words (Project#custom_look); not offered in the studios.
+    CUSTOM_LOOK = "custom".freeze
+    # Drawn looks keep to one simple style, so a video's pictures look like one set.
+    SAME_STYLE = "Keep the same simple style throughout.".freeze
 
     # Added to every prompt. Signatures are banned because FLUX copies painters' marks.
     NO_MARKS = "No text, captions, signs, logos, watermarks or signatures; flags and banners are plain, " \
@@ -38,6 +48,24 @@ module Ai
                         "watermarks or painter's signature. No graphic violence or injuries.",
       "watercolor" => "An ink-and-watercolour illustration with loose ink linework and soft washes of colour: " \
                       "clearly a drawing, never a photograph. #{NO_MARKS}",
+      "stickman" => "A simple stick-figure drawing: round heads with dot eyes, single black lines for bodies, arms " \
+                    "and legs, on a plain off-white background with a few simple props and flat colour accents. " \
+                    "Clean, minimal and hand-drawn, like an explainer video. #{SAME_STYLE} #{NO_MARKS}",
+      "whiteboard" => "A whiteboard sketch: black and dark-blue marker line drawings on a clean white board, " \
+                      "simple doodles with light colour fills, as if drawn by hand for an explainer video. No words, " \
+                      "letters, numbers, arrows with labels or diagrams with writing. #{SAME_STYLE} #{NO_MARKS}",
+      "cartoon" => "A flat 2D cartoon illustration: bold clean outlines, bright flat colours, simple shapes and " \
+                   "expressive characters, like a modern animated explainer. #{SAME_STYLE} #{NO_MARKS}",
+      "anime" => "A hand-drawn anime-style illustration: clean line art, cel shading, expressive characters and " \
+                 "painted backgrounds with soft light. #{SAME_STYLE} #{NO_MARKS}",
+      "comic" => "A comic-book panel: bold ink outlines, halftone dots, dramatic angles and strong flat colours. No " \
+                 "speech bubbles, captions or sound-effect words. #{SAME_STYLE} #{NO_MARKS}",
+      "animated_3d" => "A 3D animated film still: soft, rounded stylised characters, warm cinematic lighting and " \
+                       "smooth materials, like a family animated feature. #{SAME_STYLE} #{NO_MARKS}",
+      "clay" => "A stop-motion clay animation still: handmade plasticine characters and sets, visible fingerprints " \
+                "and soft studio light. #{SAME_STYLE} #{NO_MARKS}",
+      "pixel" => "Pixel art in a retro 16-bit game style: a limited colour palette and crisp square pixels. " \
+                 "#{SAME_STYLE} #{NO_MARKS}",
       # Revered religious figures, such as the Prophet's companions: never a face.
       "no_face" => "A cinematic painted historical scene, true to the era and region described. People appear " \
                    "only from behind, in silhouette against the light, or far in the distance, never in profile: " \
@@ -63,7 +91,8 @@ module Ai
                        knights?|legion(s|aries)?|sailors?|guards?|figures?|
                        silhouettes?|boxers?|fighters?|players?|athletes?|workers?|family|families|couple|
                        he|she|his|her|him|they|them|their|hands?|faces?|crew|companions?|party)\b/ix
-    FACE_RULE_STYLES = LOOKS.keys.freeze
+    FACE_RULE_STYLES = [ *LOOKS.keys, CUSTOM_LOOK ].freeze
+    MAX_CUSTOM_STYLE = 200
 
     # provider: a PROVIDERS name. model: that provider's model, or nil for its default.
     # options: passed to the provider, such as a fake client (tests).
@@ -73,9 +102,15 @@ module Ai
     end
 
     # real_person: the image stands in for a real, named person (a storyboard scene the planner
-    # marked so), whose face is never shown.
-    def call(prompt:, style: "photo", size: SIZE, real_person: false)
-      rules = STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown image style: #{style}" }
+    # marked so), whose face is never shown. custom_style: the words for the "custom" look; the
+    # safety rules are still added after them.
+    def call(prompt:, style: "photo", size: SIZE, real_person: false, custom_style: nil)
+      rules =
+        if style == CUSTOM_LOOK && custom_style.present?
+          "In this style: #{custom_style.to_s.squish.first(MAX_CUSTOM_STYLE)}. #{SAME_STYLE} #{NO_MARKS}"
+        else
+          STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown image style: #{style}" }
+        end
       if FACE_RULE_STYLES.include?(style) && prompt.match?(PEOPLE_WORDS)
         rules = "#{real_person ? FACE_RULE : ANONYMOUS_RULE} #{rules}"
       end

@@ -148,7 +148,15 @@ the page shows "Generating..." or "Starting..." until it starts.
    look. Storyboard, pictures, voice and render are the same for every type. Pick a length next to
    the type, then type a brief in "What's your next video about?", optionally add instructions
    ("Focus on the escape. Keep it light and playful": the place to steer the feel), pick the look of
-   the AI images, choose the extras, and click **Create video**. Extras (settings on the project, each paid in credits when made):
+   the AI images and where the pictures come from, choose the extras, and click **Create video**.
+   **Look & pictures** groups the looks into Photo & painting and Drawn & animated (Stickman,
+   Whiteboard sketch, 2D cartoon, Anime style, Comic book, 3D animated, Clay animation, Pixel art;
+   `Ai::ImageGenerator::DRAWN_LOOKS`), plus **Your own style**: a description of up to 200
+   characters (`settings["custom_look"]`, look key `custom`) used as the style text, with the
+   safety and face rules still added. **Pictures** is "Real pictures first" (archive photos, AI only
+   for gaps) or "AI image for every scene" (`settings["image_mode"]` `ai_all`, 5 credits a scene).
+   Picking a drawn look or your own style picks AI for every scene, and a photo or painted look real
+   pictures first (`video_type_controller.js`); the user can change it, and the estimate follows. Extras (settings on the project, each paid in credits when made):
    - AI images aren't an option: every scene with no fitting real picture gets one while the
      user's credits last (no cap; about $0.001 each on Runware).
    - **AI video hook:** off, or a Video studio engine (`ai_hook`) for a moving opening shot that
@@ -395,8 +403,8 @@ credits (`CreditPricing.ai_image`, a placeholder of 5 until pricing is decided).
 when you click **Generate**, and refunded automatically if generation fails. The prompt starts from
 the planner's description of the scene, and safety rules are always added (made-up people may show
 their faces but must not look like anyone real; in a scene about a real person every face is turned
-away; no text or logos). Each video has an **AI image look** (one of the five looks under "Single
-tools"), picked on the new-video form and changeable with **Generate all suggested**
+away; no text or logos). Each video has an **AI image look** (one of the looks under "Single
+tools", or its own style; `Project#look_options`), picked on the new-video form and changeable with **Generate all suggested**
 (`settings["ai_look"]`); a scene's AI generate tab can pick a different look for that scene only.
 Scenes the planner marked as showing a real person are never in a photo look (documentary,
 cinematic or vintage): those become an oil painting, so they can't pass as real photos; the two
@@ -552,8 +560,11 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
     8 s (15 minutes at most). The page reminds the user that realistic AI footage needs YouTube's
     "altered or synthetic content" set to Yes.
 - **Looks** (`Ai::ImageGenerator::LOOKS`): Documentary photo, Cinematic film still, Vintage archive
-  photo, Oil painting, Ink & watercolour. Image studio and Video studio share them; each adds its
-  own style text to the prompt (`STYLE_RULES`, and the video versions in `Ai::VideoGenerator`).
+  photo, Oil painting, Ink & watercolour, and the drawn looks (Stickman, Whiteboard sketch, 2D
+  cartoon, Anime style, Comic book, 3D animated, Clay animation, Pixel art), which ask for one
+  simple style throughout; the whiteboard look also bans words and labels. Image studio and Video
+  studio share them; each adds its own style text to the prompt (`STYLE_RULES`, and the video
+  versions in `Ai::VideoGenerator`). "Your own style" is for projects only.
 - A `Creation` row holds the tool, model, prompt, options (voice, speed; style, size; style, shape,
   duration, resolution, sound), status, the file and, for a video, its `input_image`.
   `Creation.start!` charges the credits and queues `GenerateCreationJob`, which refunds them if it

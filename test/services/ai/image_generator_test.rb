@@ -147,4 +147,31 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
       assert_includes images.parameters[:prompt], "looks like no real or famous individual"
     end
   end
+
+  test "the drawn looks keep one style and the safety rules, and the whiteboard writes nothing" do
+    images = FakeImages.new(response: response)
+
+    Ai::ImageGenerator::DRAWN_LOOKS.each do |look|
+      generator_with(images).call(prompt: "Riders crossing a river", style: look)
+      assert_includes images.parameters[:prompt], Ai::ImageGenerator::SAME_STYLE, look
+      assert_includes images.parameters[:prompt], "No text, captions", look
+      assert_includes images.parameters[:prompt], "looks like no real or famous individual", look
+    end
+    generator_with(images).call(prompt: "A heart pumping blood", style: "whiteboard")
+    assert_includes images.parameters[:prompt], "No words, letters, numbers"
+  end
+
+  test "the user's own style is used in words, still under the safety and face rules" do
+    images = FakeImages.new(response: response)
+
+    generator_with(images).call(prompt: "A woman reading", style: "custom", custom_style: "Paper   cut-out collage" + "x" * 300,
+                                real_person: true)
+    prompt = images.parameters[:prompt]
+    assert_includes prompt, "In this style: Paper cut-out collage"
+    assert_operator prompt.length, :<, 900, "the style text is capped"
+    assert_includes prompt, "No text, captions"
+    assert_includes prompt, "faces away from the camera"
+
+    assert_raises(ArgumentError) { generator_with(images).call(prompt: "A woman reading", style: "custom") }
+  end
 end

@@ -31,7 +31,7 @@
       <% if scene.depiction == "normal" %>
         <div>
           <%= form.label :look, "Look", class: "block text-xs font-medium uppercase tracking-wide text-zinc-500" %>
-          <%= form.select :look, options_for_select(Ai::ImageGenerator::LOOKS.invert, scene.project.ai_look), {}, class: field_classes %>
+          <%= form.select :look, options_for_select(scene.project.look_options.invert, scene.project.ai_look), {}, class: field_classes %>
           <p class="mt-1 text-xs text-zinc-500">Starts from this video's look; changing it here affects this scene only.</p>
         </div>
       <% end %>
