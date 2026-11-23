@@ -280,6 +280,7 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     get project_scenes_url(@project)
 
     assert_select "button[disabled]", text: "Approve scenes & continue"
+    assert_select "#swap button", text: /Approve/, count: 0
     assert_select "p", text: "1 scene still needs an image."
   end
 

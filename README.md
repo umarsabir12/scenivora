@@ -175,9 +175,10 @@ the page shows "Generating..." or "Starting..." until it starts.
    of every scene's picture above them to jump down a long storyboard. Edit a
    scene's narration (it saves as you type), **Delete scene**, swap, upload or generate an AI image
    for its picture (tabs: Commons, Videos, AI generate). A scene showing an AI picture or clip
-   carries only its AI badge. **Rewrite storyboard** (a quiet link under Approve, with a
-   confirmation) writes a new script and storyboard for the same brief (the research is reused).
-   When every scene has a picture, **Approve storyboard & choose voice**.
+   carries only its AI badge. **Approve storyboard & choose voice** sits in a bar pinned under the
+   top bar as you scroll, saying whether every scene has a picture (it's disabled until then), with
+   **Rewrite storyboard** beside it as a quiet link (with a confirmation), which writes a new script
+   and storyboard for the same brief (the research is reused).
    Scene times are estimated from the words until the voice is made.
 4. **Voice.** A card per voice with a play button for its sample (`voice_sample_controller.js`,
    which plays it at the chosen speed and moves the card's waveform; a voice with no sample yet
