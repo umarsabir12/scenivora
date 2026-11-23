@@ -1,9 +1,18 @@
+<%# A voice's sample: a round play button for voice-sample (which plays it at the chosen speed), or a
+    link that makes the sample first when there's none yet. Replaced over Turbo Streams once made. %>
 <% src = voice_sample_source(voice_name, local_assigns[:sample]) %>
 <% if src %>
-  <audio controls preload="none" data-sample-player <%= "autoplay" if local_assigns[:autoplay] %> class="h-8 w-40" src="<%= src %>"></audio>
+  <button type="button" data-voice-sample-target="player" data-action="voice-sample#toggle"
+          data-src="<%= src %>" data-voice="<%= voice_name.capitalize %>" <%= "data-autoplay" if local_assigns[:autoplay] %>
+          aria-pressed="false" aria-label="Play the <%= voice_name.capitalize %> sample"
+          class="group flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/30 text-zinc-200 transition hover:border-[#f4b545]/70 hover:text-[#f4b545] aria-pressed:border-[#f4b545] aria-pressed:bg-[#f4b545] aria-pressed:text-zinc-950">
+    <svg class="size-3.5 group-aria-pressed:hidden" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28A1 1 0 0 0 8 5.14Z"/></svg>
+    <svg class="hidden size-3.5 group-aria-pressed:block" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+  </button>
 <% else %>
   <%= link_to "Play", voice_samples_path(voice_name: voice_name),
-        class: "#{secondary_button_classes} px-3 py-1.5 text-xs", data: { turbo_method: :post } %>
+        class: "studio-mono flex h-9 shrink-0 items-center rounded-full border border-white/15 bg-black/30 px-3 text-[11px] uppercase tracking-wider text-zinc-300 hover:border-[#f4b545]/70 hover:text-[#f4b545]",
+        data: { turbo_method: :post } %>
 <% end %>
 <% if local_assigns[:error] %>
   <p class="mt-1 text-xs text-red-300" role="alert"><%= local_assigns[:error] %></p>

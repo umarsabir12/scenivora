@@ -2,18 +2,9 @@
 <% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
 <%= turbo_stream_from @project, :render %>
 <%= turbo_stream_from @project, :music %>
-<%= turbo_stream_from @project, :publish %>
 
-<div class="mx-auto max-w-5xl space-y-6">
-  <header class="flex flex-wrap items-start justify-between gap-4">
-    <div class="min-w-0">
-      <%= link_to "← Projects", projects_path, class: "text-sm text-zinc-400 hover:text-zinc-200" %>
-      <h1 class="mt-1 max-w-xl truncate text-lg font-semibold"><%= @project.title %></h1>
-    </div>
-    <%= render "projects/status_badge", project: @project %>
-  </header>
-
-  <%= render "projects/wizard", project: @project, current: "Render" %>
+<div class="studio mx-auto max-w-6xl space-y-6">
+  <%= render "projects/step_header", project: @project, current: "Render" %>
 
   <% if @show_music %>
     <%= render "music/library", project: @project, music_track: @project.music_track, locked: @project.rendering?,
@@ -21,30 +12,36 @@
           close_path: (project_render_path(@project) if @project.rendered? && @project.video.attached?) %>
   <% end %>
 
-  <section class="min-w-0 space-y-5 rounded-2xl border border-white/5 bg-[#161920] p-6" aria-labelledby="render-heading">
-    <div>
-      <h2 id="render-heading" class="text-lg font-semibold">Render video</h2>
-      <p class="mt-1 text-sm text-zinc-400">1080p MP4 with narration, music and smooth motion. Rendering costs no credits.</p>
+  <% voice = @project.voice_track %>
+  <% rendered = (@project.rendered? || @project.rendering?) && @project.video.attached? %>
+  <section class="studio-grid min-w-0 space-y-6 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7" aria-labelledby="render-heading">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 id="render-heading" class="studio-mono flex items-center gap-2 text-[11px] font-normal uppercase tracking-[.18em] text-zinc-500">
+          <span class="text-[#f4b545]">01</span> <span class="text-zinc-700">—</span> <span>Render video</span>
+        </h2>
+        <p class="mt-1.5 text-sm text-zinc-400">1080p MP4 with narration, music and smooth motion.</p>
+      </div>
+      <span class="studio-mono rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] text-emerald-300">Free</span>
     </div>
 
-    <% voice = @project.voice_track %>
-    <dl class="grid gap-3 text-sm sm:grid-cols-3">
-      <div class="rounded-xl border border-white/5 bg-white/[0.03] p-4">
-        <dt class="text-xs uppercase tracking-wide text-zinc-500">Narration</dt>
-        <dd class="mt-1 text-zinc-200"><%= voice.voice_name.capitalize %> · <%= format("%.2f", voice.speed) %>x · <%= format_timecode(voice.duration_ms.to_i) %></dd>
+    <dl class="grid gap-3 sm:grid-cols-3">
+      <div class="rounded-xl border border-white/[.07] bg-black/30 p-4">
+        <dt class="studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500">Narration</dt>
+        <dd class="mt-1.5 text-sm text-zinc-100"><%= voice.voice_name.capitalize %> · <%= format("%.2f", voice.speed) %>x · <%= format_timecode(voice.duration_ms.to_i) %></dd>
       </div>
-      <div class="rounded-xl border border-white/5 bg-white/[0.03] p-4">
-        <dt class="text-xs uppercase tracking-wide text-zinc-500">Scenes</dt>
-        <dd class="mt-1 text-zinc-200"><%= pluralize(@project.scenes.size, "scene") %></dd>
+      <div class="rounded-xl border border-white/[.07] bg-black/30 p-4">
+        <dt class="studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500">Scenes</dt>
+        <dd class="mt-1.5 text-sm text-zinc-100"><%= pluralize(@project.scenes.size, "scene") %></dd>
       </div>
-      <div class="rounded-xl border border-white/5 bg-white/[0.03] p-4">
-        <dt class="flex items-center justify-between text-xs uppercase tracking-wide text-zinc-500">
+      <div class="rounded-xl border border-white/[.07] bg-black/30 p-4">
+        <dt class="studio-mono flex items-center justify-between text-[10px] uppercase tracking-[.18em] text-zinc-500">
           Music
           <% unless @show_music %>
-            <%= link_to "Change", project_render_path(@project, music: 1), class: "normal-case tracking-normal text-amber-300 hover:underline" %>
+            <%= link_to "Change", project_render_path(@project, music: 1), class: "normal-case tracking-normal text-[#f0b95a] hover:text-amber-300" %>
           <% end %>
         </dt>
-        <dd class="mt-1 truncate text-zinc-200"><%= @music ? "#{@music.title} · #{@music.volume}%" : "None" %></dd>
+        <dd class="mt-1.5 truncate text-sm text-zinc-100"><%= @music ? "#{@music.title} · #{@music.volume}%" : "None" %></dd>
       </div>
     </dl>
 
@@ -58,13 +55,14 @@
         <p class="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300" role="alert"><%= @project.render_error %></p>
       <% end %>
 
-      <%= form_with url: project_render_path(@project), method: :post, class: "space-y-3 border-t border-white/5 pt-5",
+      <%= form_with url: project_render_path(@project), method: :post, class: "flex flex-wrap items-center justify-between gap-4 border-t border-white/5 pt-5",
             data: { turbo_confirm: (@project.video.attached? ? "Render the video again? The current video is kept until the new one is ready." : nil) } do |form| %>
-        <label class="flex items-start gap-3 text-sm">
+        <label class="flex min-w-0 flex-1 basis-72 cursor-pointer items-center gap-3">
           <%= hidden_field_tag :captions, "0", id: nil %>
-          <%= check_box_tag :captions, "1", @project.captions_enabled?, class: "mt-0.5 size-4 accent-amber-400" %>
-          <span>
-            <span class="font-medium text-zinc-200">Burn captions into the video</span>
+          <%= check_box_tag :captions, "1", @project.captions_enabled?, class: "peer sr-only" %>
+          <span class="relative h-6 w-11 shrink-0 rounded-full bg-white/10 transition peer-checked:bg-[#f4b545] peer-focus-visible:ring-2 peer-focus-visible:ring-[#f4b545]/40 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" aria-hidden="true"></span>
+          <span class="min-w-0">
+            <span class="block text-sm font-medium text-zinc-200">Burn captions into the video</span>
             <span class="block text-xs text-zinc-500">
               Large words at the bottom, names and numbers in yellow.
               <% unless @captions_supported %>
@@ -73,27 +71,41 @@
             </span>
           </span>
         </label>
-        <%= form.submit (@project.video.attached? ? "Re-render" : "Render video"),
-              class: (@project.video.attached? ? secondary_button_classes : button_classes) %>
+        <%= form.button type: "submit",
+              class: "#{@project.video.attached? ? secondary_button_classes : "studio-generate rounded-xl px-6 py-3 text-sm font-bold uppercase tracking-[.14em] text-zinc-950"} inline-flex items-center gap-2" do %>
+          <svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28A1 1 0 0 0 8 5.14Z"/></svg>
+          <%= @project.video.attached? ? "Re-render" : "Render video" %>
+        <% end %>
       <% end %>
     <% end %>
   </section>
 
-  <section class="space-y-4" aria-labelledby="publish-heading">
-    <h2 id="publish-heading" class="text-lg font-semibold">Your video is ready</h2>
-
-    <%# During a re-render the current video stays here until the new one replaces it. %>
-    <% if (@project.rendered? || @project.rendering?) && @project.video.attached? %>
+  <%# The result in short; its downloads and YouTube details are on Publish. During a re-render the
+      current video stays here until the new one replaces it. %>
+  <section class="space-y-3" aria-labelledby="publish-heading">
+    <h2 id="publish-heading" class="studio-mono flex items-center gap-2 text-[11px] font-normal uppercase tracking-[.18em] text-zinc-500">
+      <span class="text-[#f4b545]">02</span> <span class="text-zinc-700">—</span> <span>Result</span>
+    </h2>
+    <% if rendered %>
       <% if @project.rendering? %>
         <p class="rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-200" role="status">
           Re-rendering. This is the current video; the new one replaces it when it's ready.
         </p>
       <% end %>
-      <%= render "publish/panel", rerender_link: false %>
+      <div class="studio-glow grid items-center gap-5 rounded-2xl bg-[#0d0f15] p-4 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] sm:p-5">
+        <video controls preload="metadata" class="aspect-video w-full rounded-xl bg-black"
+               src="<%= rails_blob_path(@project.video, disposition: "inline") %>"
+               <% if @project.thumbnail.attached? %>poster="<%= rails_blob_path(@project.thumbnail, disposition: "inline") %>"<% end %>></video>
+        <div class="space-y-3">
+          <p class="studio-display text-3xl font-extrabold uppercase leading-none">Your video is ready</p>
+          <p class="studio-mono text-xs text-zinc-400"><%= format_timecode(voice.duration_ms.to_i) %> · 1080p MP4</p>
+          <p class="text-sm text-zinc-400">Download it, its thumbnail and captions, and write the YouTube details on Publish.</p>
+          <%= link_to "Go to Publish →", project_publish_path(@project), class: "#{button_classes} inline-flex" %>
+        </div>
+      </div>
     <% else %>
-      <div class="space-y-3 rounded-2xl border border-white/5 bg-[#161920] p-6">
-        <p class="text-sm text-zinc-400">Render the video first. It shows here with its YouTube details.</p>
-        <p class="rounded-xl border border-white/5 p-3 text-center text-xs text-zinc-500">Push to YouTube: feature coming soon</p>
+      <div class="studio-grid rounded-2xl border border-dashed border-white/10 px-6 py-10 text-center text-sm text-zinc-400">
+        Render the video first. It then opens on Publish, with its downloads and YouTube details.
       </div>
     <% end %>
   </section>

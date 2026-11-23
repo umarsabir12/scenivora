@@ -18,9 +18,12 @@ module ScenesHelper
   }.freeze
 
   # Whether the scene's picture passed the AI check, was picked by the user, or still needs attention.
+  # None for an AI picture or clip: its "AI" source badge says it all, and the check it replaced
+  # (a filler, a suggestion) no longer applies.
   def media_check_badge(scene)
     key = scene.media_check
     image = scene.selected_image
+    return if image&.ai?
     key = "unchecked" if key.nil? && image && !image.stored_file?
     label, classes = CHECK_BADGES[key]
     tag.span(label, class: "rounded-md px-1.5 py-0.5 font-medium #{classes}", title: scene.media_note) if label

@@ -2,101 +2,104 @@
 <% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
 <%= turbo_stream_from @project, :voice %>
 
-<div class="mx-auto max-w-5xl space-y-6">
-  <header class="flex flex-wrap items-start justify-between gap-4">
-    <div class="min-w-0">
-      <%= link_to "← Projects", projects_path, class: "text-sm text-zinc-400 hover:text-zinc-200" %>
-      <h1 class="mt-1 max-w-xl truncate text-lg font-semibold"><%= @project.title %></h1>
-    </div>
-    <%= render "projects/status_badge", project: @project %>
-  </header>
+<div class="studio mx-auto max-w-6xl space-y-6">
+  <%= render "projects/step_header", project: @project, current: "Voice" %>
 
-  <%= render "projects/wizard", project: @project, current: "Voice" %>
-
-  <%# The speed rail sits on the right (above the cards on narrow screens, so it's set before Generate);
-      Narrator and Narration share the left column so their edges line up. %>
-  <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_4.5rem]" data-controller="range-output">
-    <div class="min-w-0 space-y-4">
-      <section class="flex min-w-0 flex-col gap-3 rounded-2xl border border-white/5 bg-[#161920] p-5" aria-labelledby="narration-heading">
+  <% characters = @project.latest_script&.body.to_s.length %>
+  <div class="space-y-5">
+    <%# The narrator: a card per voice with its sample, and the speed the narration (and the samples) use. %>
+    <section class="studio-grid space-y-5 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7" aria-labelledby="narration-heading"
+             data-controller="voice-sample range-output">
+      <div class="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <h3 id="narration-heading" class="font-semibold">Narrator</h3>
-          <p class="mt-1 text-xs text-zinc-500">Previews follow the speed. The narration uses it when generated.</p>
-        </div>
-
-        <%= form_with model: @track, url: project_voice_path(@project), method: :post, id: "voice_form" do |form| %>
-          <fieldset>
-            <legend class="sr-only">Voice</legend>
-            <div class="grid max-h-[28rem] gap-2 overflow-y-auto pr-1 md:grid-cols-2">
-              <% Ai::SpeechGenerator::VOICES.each do |name, description| %>
-                <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 p-3 has-[:checked]:border-amber-400/60 has-[:checked]:bg-amber-400/5">
-                  <%= form.radio_button :voice_name, name, class: "size-4 shrink-0 accent-amber-400" %>
-                  <span class="min-w-0 flex-1">
-                    <span class="block font-medium capitalize"><%= name %></span>
-                    <span class="block text-xs text-zinc-500"><%= description %></span>
-                  </span>
-                  <span id="voice_sample_<%= name %>" class="shrink-0">
-                    <%= render "voice_samples/sample", voice_name: name, sample: @samples[name] %>
-                  </span>
-                </label>
-              <% end %>
-            </div>
-          </fieldset>
-        <% end %>
-
-        <p class="text-xs text-zinc-500">Estimated voice cost: <%= voice_cost_estimate(@project.latest_script) %></p>
-      </section>
-
-      <section class="space-y-3 rounded-2xl border border-white/5 bg-[#161920] p-5" aria-labelledby="generated-heading">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h3 id="generated-heading" class="font-semibold">Narration</h3>
-          <% if @track.persisted? && @track.confirmed? %>
-            <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300">Confirmed</span>
-          <% end %>
-        </div>
-
-        <%= render "voices/panel", project: @project, track: @track, progress: nil %>
-
-        <% stale = @track.persisted? && @track.ready? && @track.stale_for?(@project.latest_script) %>
-        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-3">
-          <p class="text-xs text-zinc-500">
-            <% if @project.rendering? %>
-              The video is rendering. Change the voice when it's done.
-            <% elsif !@track.persisted? %>
-              Generate the narration, listen to it, then confirm it.
-            <% elsif @track.confirmed? %>
-              Confirmed. Regenerating the voice clears this confirmation.
-            <% elsif stale %>
-              Regenerate the voice before confirming, because the narration changed.
-            <% elsif @track.ready? %>
-              Confirm this voice to lock it in.
-            <% end %>
+          <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500">
+            <span class="text-[#f4b545]">01</span> <span class="text-zinc-700">—</span> <span id="narration-heading">Narrator</span>
           </p>
+          <p class="mt-1.5 text-xs text-zinc-500">Press play to hear a voice; samples follow the speed. The narration uses it when generated.</p>
+        </div>
+        <div class="flex w-full max-w-xs items-center gap-3 sm:w-72">
+          <label for="audio_track_speed" class="studio-mono shrink-0 text-[11px] uppercase tracking-[.18em] text-zinc-500">Speed</label>
+          <%= range_field_tag "audio_track[speed]", (@track.speed || 1.0), id: "audio_track_speed", form: "voice_form",
+                min: 0.85, max: 1.15, step: 0.05, class: "min-w-0 flex-1 cursor-pointer accent-[#f4b545]",
+                data: { range_output_target: "input", voice_sample_target: "speed", action: "input->range-output#update input->voice-sample#speed" } %>
+          <output data-range-output-target="output" class="studio-display w-14 shrink-0 text-right text-2xl font-extrabold leading-none text-[#f4b545]"><%= format("%.2f", @track.speed || 1.0) %>x</output>
+        </div>
+      </div>
 
-          <div class="flex flex-wrap items-center gap-3">
-            <%= submit_tag (@track.persisted? ? "Regenerate voice" : "Generate voice"), form: "voice_form", name: nil,
-                  disabled: @project.rendering?,
-                  class: "#{@track.ready? ? secondary_button_classes : button_classes} disabled:cursor-not-allowed disabled:opacity-50" %>
-
-            <% if @track.persisted? && @track.ready? && !@track.confirmed? && !stale && !@project.rendering? %>
-              <%= button_to "Confirm voice", confirm_project_voice_path(@project), method: :post, class: button_classes %>
-            <% end %>
-
-            <% if @track.confirmed? && @project.music_available? %>
-              <%= link_to "Continue to music & render", project_render_path(@project), class: button_classes %>
+      <%= form_with model: @track, url: project_voice_path(@project), method: :post, id: "voice_form" do |form| %>
+        <fieldset>
+          <legend class="sr-only">Voice</legend>
+          <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <% Ai::SpeechGenerator::VOICES.each do |name, description| %>
+              <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]">
+                <%= form.radio_button :voice_name, name, class: "peer sr-only" %>
+                <span id="voice_sample_<%= name %>" class="shrink-0">
+                  <%= render "voice_samples/sample", voice_name: name, sample: @samples[name] %>
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold capitalize text-zinc-100"><%= name %></span>
+                  <span class="block truncate text-xs text-zinc-500"><%= description %></span>
+                </span>
+                <span class="studio-wave flex h-6 shrink-0 items-center gap-[2px]" aria-hidden="true">
+                  <% 7.times do |bar| %>
+                    <span class="w-[2px] rounded-full bg-gradient-to-t from-[#f4b545] to-[#c9a7ff]"
+                          style="height: <%= [ 30, 60, 90, 50, 75, 40, 65 ][bar] %>%; animation-delay: -<%= (bar * 0.11).round(2) %>s"></span>
+                  <% end %>
+                </span>
+              </label>
             <% end %>
           </div>
-        </div>
-      </section>
-    </div>
+        </fieldset>
+      <% end %>
 
-    <div class="order-first flex items-center gap-4 rounded-2xl border border-white/5 bg-[#161920] p-4 lg:sticky lg:top-24 lg:order-none lg:row-start-1 lg:col-start-2 lg:flex-col lg:gap-3 lg:self-start lg:px-2 lg:py-5">
-      <label for="audio_track_speed" class="shrink-0 text-xs font-medium uppercase tracking-wide text-zinc-500">Speed</label>
-      <output data-range-output-target="output" class="shrink-0 text-sm font-medium text-amber-300"><%= format("%.2f", @track.speed || 1.0) %>x</output>
-      <%= range_field_tag "audio_track[speed]", (@track.speed || 1.0), id: "audio_track_speed", form: "voice_form",
-            min: 0.85, max: 1.15, step: 0.05,
-            class: "w-full accent-amber-400 lg:h-60 lg:w-2 lg:[direction:rtl] lg:[writing-mode:vertical-lr]",
-            data: { range_output_target: "input", action: "input->range-output#update" } %>
-      <span class="hidden text-[10px] text-zinc-500 lg:block">0.85–1.15x</span>
-    </div>
+      <p class="studio-mono text-[11px] text-zinc-500">
+        <%= number_with_delimiter(characters) %> characters of narration · <span class="text-emerald-300">Free during early access</span>
+      </p>
+    </section>
+
+    <%# The narration itself, then confirm it to move on. %>
+    <section class="studio-glow space-y-4 rounded-2xl bg-[#0d0f15] p-5 sm:p-7" aria-labelledby="generated-heading">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500">
+          <span class="text-[#f4b545]">02</span> <span class="text-zinc-700">—</span> <span id="generated-heading">Narration</span>
+        </p>
+        <% if @track.persisted? && @track.confirmed? %>
+          <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300">Confirmed</span>
+        <% end %>
+      </div>
+
+      <%= render "voices/panel", project: @project, track: @track, progress: nil %>
+
+      <% stale = @track.persisted? && @track.ready? && @track.stale_for?(@project.latest_script) %>
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4">
+        <p class="text-xs text-zinc-500">
+          <% if @project.rendering? %>
+            The video is rendering. Change the voice when it's done.
+          <% elsif !@track.persisted? %>
+            Generate the narration, listen to it, then confirm it.
+          <% elsif @track.confirmed? %>
+            Confirmed. Regenerating the voice clears this confirmation.
+          <% elsif stale %>
+            Regenerate the voice before confirming, because the narration changed.
+          <% elsif @track.ready? %>
+            Confirm this voice to lock it in.
+          <% end %>
+        </p>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <%= submit_tag (@track.persisted? ? "Regenerate voice" : "Generate voice"), form: "voice_form", name: nil,
+                disabled: @project.rendering?,
+                class: "#{@track.ready? ? secondary_button_classes : button_classes} disabled:cursor-not-allowed disabled:opacity-50" %>
+
+          <% if @track.persisted? && @track.ready? && !@track.confirmed? && !stale && !@project.rendering? %>
+            <%= button_to "Confirm voice", confirm_project_voice_path(@project), method: :post, class: button_classes %>
+          <% end %>
+
+          <% if @track.confirmed? && @project.music_available? %>
+            <%= link_to "Continue to music & render →", project_render_path(@project), class: button_classes %>
+          <% end %>
+        </div>
+      </div>
+    </section>
   </div>
 </div>

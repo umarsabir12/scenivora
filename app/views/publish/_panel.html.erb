@@ -1,60 +1,72 @@
-<%# The rendered video with its downloads (left) and the YouTube details (right). Used by the Publish
-    step and the Publish card on the Render page. %>
-<div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-  <section class="min-w-0 space-y-4" aria-label="Video">
-    <video controls preload="metadata" class="aspect-video w-full rounded-2xl bg-black"
-           src="<%= rails_blob_path(@project.video, disposition: "inline") %>"
-           <% if @project.thumbnail.attached? %>poster="<%= rails_blob_path(@project.thumbnail, disposition: "inline") %>"<% end %>></video>
+<%# The Publish step, styled like the studios (studio.css): the video and everything to download
+    (left), and the YouTube details to copy (right). %>
+<% voice = @project.voice_track %>
+<% music = @project.music_track if @project.music_track&.ready? %>
+<% label = ->(number, text) { tag.p(class: "studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), text ], " ") } } %>
+<% row = "flex items-center gap-4 px-4 py-3" %>
 
-    <div class="flex flex-wrap gap-3">
-      <%= link_to "Download MP4 · 1080p", rails_blob_path(@project.video, disposition: "attachment"), class: button_classes %>
-      <% if @project.thumbnail.attached? %>
-        <%= link_to "Download thumbnail", rails_blob_path(@project.thumbnail, disposition: "attachment"), class: secondary_button_classes %>
-      <% end %>
-      <%= link_to "Download captions (.srt)", captions_project_publish_path(@project), class: secondary_button_classes %>
-      <% if local_assigns.fetch(:rerender_link, true) %>
-        <%= link_to "Re-render", project_render_path(@project), class: secondary_button_classes %>
-      <% end %>
+<div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+  <section class="min-w-0 space-y-5" aria-label="Video">
+    <div class="studio-glow rounded-2xl bg-[#0d0f15] p-3 sm:p-4">
+      <video controls preload="metadata" class="aspect-video w-full rounded-xl bg-black"
+             src="<%= rails_blob_path(@project.video, disposition: "inline") %>"
+             <% if @project.thumbnail.attached? %>poster="<%= rails_blob_path(@project.thumbnail, disposition: "inline") %>"<% end %>></video>
+      <dl class="studio-mono mt-3 flex flex-wrap gap-x-6 gap-y-1 px-1 text-[11px] text-zinc-500">
+        <div class="flex gap-2"><dt class="uppercase tracking-wider">Length</dt><dd class="text-zinc-300"><%= format_timecode(voice.duration_ms.to_i) %></dd></div>
+        <div class="flex gap-2"><dt class="uppercase tracking-wider">Voice</dt><dd class="text-zinc-300"><%= voice.voice_name.capitalize %> · <%= format("%.2f", voice.speed) %>x</dd></div>
+        <div class="flex min-w-0 gap-2"><dt class="uppercase tracking-wider">Music</dt><dd class="truncate text-zinc-300"><%= music ? "#{music.title} · #{music.volume}%" : "None" %></dd></div>
+      </dl>
     </div>
-    <% if @project.ai_thumbnail_image.attached? %>
-      <div class="flex items-center gap-4 rounded-xl border border-white/10 bg-black/20 p-3">
-        <%= image_tag rails_blob_path(@project.ai_thumbnail_image, disposition: "inline"), alt: "AI thumbnail", class: "aspect-video w-40 rounded-lg object-cover" %>
-        <div class="min-w-0 flex-1">
-          <p class="text-sm font-medium text-zinc-200">AI thumbnail</p>
-          <p class="text-xs text-zinc-500">1280 × 720, no text: add your title in an editor before uploading it as the custom thumbnail.</p>
-        </div>
-        <%= link_to "Download", rails_blob_path(@project.ai_thumbnail_image, disposition: "attachment"), class: small_button_classes %>
-      </div>
-    <% end %>
-    <p class="text-xs text-zinc-500">
-      Upload the .srt in YouTube Studio under Subtitles, so viewers can turn captions on and search can read them.
-      <% if Captions::WordTimings.new(@project.voice_track, @project.latest_script).approximate? %>
-        This narration was made before paragraph timing existed, so caption timing is approximate.
-        Regenerating the voice makes it accurate.
-      <% end %>
-    </p>
 
-    <% voice = @project.voice_track %>
-    <% music = @project.music_track if @project.music_track&.ready? %>
-    <dl class="grid gap-3 text-sm sm:grid-cols-2">
-      <div class="rounded-xl border border-white/5 bg-[#161920] p-4">
-        <dt class="text-xs uppercase tracking-wide text-zinc-500">Voice</dt>
-        <dd class="mt-1 text-zinc-200"><%= voice.voice_name.capitalize %> · <%= format("%.2f", voice.speed) %>x</dd>
-      </div>
-      <div class="rounded-xl border border-white/5 bg-[#161920] p-4">
-        <dt class="text-xs uppercase tracking-wide text-zinc-500">Music</dt>
-        <dd class="mt-1 truncate text-zinc-200"><%= music ? "#{music.title} · #{music.volume}%" : "None" %></dd>
-      </div>
-    </dl>
+    <div class="space-y-3">
+      <%= label.call("01", "Downloads") %>
+      <ul class="divide-y divide-white/5 overflow-hidden rounded-2xl border border-white/[.07] bg-[#11131a]" role="list">
+        <li class="<%= row %>">
+          <span class="studio-mono flex aspect-video w-24 shrink-0 items-center justify-center rounded-md bg-black/40 text-[10px] text-zinc-400">MP4</span>
+          <span class="min-w-0 flex-1"><span class="block text-sm font-medium text-zinc-100">The video</span><span class="block text-xs text-zinc-500">1080p, ready to upload</span></span>
+          <%= link_to "Download MP4 · 1080p", rails_blob_path(@project.video, disposition: "attachment"), class: "#{button_classes} shrink-0" %>
+        </li>
+        <% if @project.ai_thumbnail_image.attached? %>
+          <li class="<%= row %>">
+            <%= image_tag rails_blob_path(@project.ai_thumbnail_image, disposition: "inline"), alt: "AI thumbnail", class: "aspect-video w-24 shrink-0 rounded-md object-cover" %>
+            <span class="min-w-0 flex-1"><span class="block text-sm font-medium text-zinc-100">AI thumbnail</span><span class="block text-xs text-zinc-500">1280 × 720, no text: add your title in an editor, then upload it as the custom thumbnail.</span></span>
+            <%= link_to "Download", rails_blob_path(@project.ai_thumbnail_image, disposition: "attachment"), class: "#{small_button_classes} shrink-0" %>
+          </li>
+        <% end %>
+        <% if @project.thumbnail.attached? %>
+          <li class="<%= row %>">
+            <%= image_tag rails_blob_path(@project.thumbnail, disposition: "inline"), alt: "", class: "aspect-video w-24 shrink-0 rounded-md object-cover" %>
+            <span class="min-w-0 flex-1"><span class="block text-sm font-medium text-zinc-100">Frame thumbnail</span><span class="block text-xs text-zinc-500">A still from the video.</span></span>
+            <%= link_to "Download thumbnail", rails_blob_path(@project.thumbnail, disposition: "attachment"), class: "#{small_button_classes} shrink-0" %>
+          </li>
+        <% end %>
+        <li class="<%= row %>">
+          <span class="studio-mono flex aspect-video w-24 shrink-0 items-center justify-center rounded-md bg-black/40 text-[10px] text-zinc-400">.SRT</span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-medium text-zinc-100">Captions</span>
+            <span class="block text-xs text-zinc-500">
+              Upload it in YouTube Studio under Subtitles, so viewers can turn captions on and search can read them.
+              <% if Captions::WordTimings.new(voice, @project.latest_script).approximate? %>
+                This narration was made before paragraph timing existed, so caption timing is approximate.
+                Regenerating the voice makes it accurate.
+              <% end %>
+            </span>
+          </span>
+          <%= link_to "Download captions (.srt)", captions_project_publish_path(@project), class: "#{small_button_classes} shrink-0" %>
+        </li>
+      </ul>
+      <p class="text-xs text-zinc-500">
+        Want a different voice, music or captions? <%= link_to "Change them on Render →", project_render_path(@project), class: "text-[#f0b95a] hover:text-amber-300" %>
+      </p>
+    </div>
   </section>
 
-  <aside class="self-start space-y-4 rounded-2xl border border-white/5 bg-[#161920] p-5 lg:sticky lg:top-24" aria-labelledby="details-heading">
+  <aside class="studio-grid self-start space-y-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 lg:sticky lg:top-24" aria-labelledby="details-heading">
     <div class="flex items-center justify-between gap-3">
-      <h2 id="details-heading" class="text-lg font-semibold">YouTube details</h2>
+      <%= label.call("02", tag.span("YouTube details", id: "details-heading")) %>
       <% unless @project.settings["metadata_generating"] %>
         <%= button_to (@project.yt_title.present? ? "Regenerate" : "Write details"), generate_project_publish_path(@project),
               method: :post, class: small_button_classes,
-              title: "Estimated cost: $#{format("%.4f", Ai::MetadataGenerator.estimated_cost(@project.latest_script&.body.to_s))}",
               form: { data: { turbo_confirm: (@project.yt_title.present? ? "Replace the current details with new ones?" : nil) } } %>
       <% end %>
     </div>
@@ -69,22 +81,31 @@
       <p class="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300" role="alert"><%= @project.settings["metadata_error"] %></p>
     <% end %>
 
+    <% field_label = "studio-mono block text-[10px] uppercase tracking-[.18em] text-zinc-500" %>
     <%= form_with model: @project, url: project_publish_path(@project), method: :patch, class: "space-y-4" do |form| %>
-      <div>
-        <%= form.label :yt_title, "Title", class: "block text-xs font-medium uppercase tracking-wide text-zinc-500" %>
-        <%= form.text_field :yt_title, maxlength: Ai::MetadataGenerator::MAX_TITLE, class: field_classes %>
+      <div data-controller="char-count">
+        <div class="flex items-baseline justify-between gap-3">
+          <%= form.label :yt_title, "Title", class: field_label %>
+          <span class="studio-mono text-[10px] text-zinc-500" data-char-count-target="output"></span>
+        </div>
+        <%= form.text_field :yt_title, maxlength: Ai::MetadataGenerator::MAX_TITLE, class: field_classes,
+              data: { char_count_target: "field", action: "input->char-count#update" } %>
       </div>
-      <div>
-        <%= form.label :yt_description, "Description", class: "block text-xs font-medium uppercase tracking-wide text-zinc-500" %>
-        <%= form.text_area :yt_description, rows: 9, maxlength: 5_000, class: "#{field_classes} text-sm" %>
+      <div data-controller="char-count">
+        <div class="flex items-baseline justify-between gap-3">
+          <%= form.label :yt_description, "Description", class: field_label %>
+          <span class="studio-mono text-[10px] text-zinc-500" data-char-count-target="output"></span>
+        </div>
+        <%= form.text_area :yt_description, rows: 12, maxlength: 5_000, class: "#{field_classes} text-sm",
+              data: { char_count_target: "field", action: "input->char-count#update" } %>
         <p class="mt-1 text-xs text-zinc-500">Credits and AI disclosures are added under the description automatically.</p>
       </div>
       <div>
-        <%= form.label :yt_tags, "Tags (comma-separated)", class: "block text-xs font-medium uppercase tracking-wide text-zinc-500" %>
+        <%= form.label :yt_tags, "Tags (comma-separated)", class: field_label %>
         <%= form.text_field :yt_tags, value: @project.yt_tags.join(", "), class: field_classes %>
       </div>
       <div>
-        <%= form.label :yt_category, "Category", class: "block text-xs font-medium uppercase tracking-wide text-zinc-500" %>
+        <%= form.label :yt_category, "Category", class: field_label %>
         <%= form.select :yt_category, Ai::MetadataGenerator::CATEGORIES, { include_blank: "Choose a category" }, class: field_classes %>
       </div>
       <%= form.submit "Save details", class: "#{secondary_button_classes} w-full" %>
@@ -96,6 +117,6 @@
               class="<%= button_classes %> w-full" <%= "disabled" if @project.yt_title.blank? %>>Copy all details</button>
     </div>
 
-    <p class="rounded-xl border border-white/5 p-3 text-center text-xs text-zinc-500">Push to YouTube: feature coming soon</p>
+    <p class="studio-mono rounded-xl border border-dashed border-white/10 p-3 text-center text-[11px] text-zinc-500">Push to YouTube: coming soon</p>
   </aside>
 </div>

@@ -169,34 +169,40 @@ the page shows "Generating..." or "Starting..." until it starts.
    starting AI images where no real picture fits. **Recent projects** (Projects > Recent projects,
    `/projects`, where signed-in users land) lists every project; each card shows the four steps
    and links to the next one. Filter the list with All, In progress or Rendered.
-3. **Storyboard.** One card per scene (one short paragraph of narration, one picture). Edit a
-   scene's narration and **Save text**, **Delete scene**, swap, upload or generate an AI image for
-   its picture. **Rewrite storyboard** writes a new script and storyboard for the same brief (the
-   research is reused). When every scene has a picture, **Approve storyboard & choose voice**.
+   The four step pages (Storyboard, Voice, Render, Publish) share a studio-style header
+   (`projects/_step_header`: the video's type and length, its title, status and the step bar).
+3. **Storyboard.** One card per scene (one short paragraph of narration, one picture), with a strip
+   of every scene's picture above them to jump down a long storyboard. Edit a
+   scene's narration (it saves as you type), **Delete scene**, swap, upload or generate an AI image
+   for its picture (tabs: Commons, Videos, AI generate). A scene showing an AI picture or clip
+   carries only its AI badge. **Rewrite storyboard** (a quiet link under Approve, with a
+   confirmation) writes a new script and storyboard for the same brief (the research is reused).
+   When every scene has a picture, **Approve storyboard & choose voice**.
    Scene times are estimated from the words until the voice is made.
-4. **Voice.** The speed slider (0.85x to 1.15x) sits fixed on the right of the voice list and the
-   narration card (above them on phones). Pick a voice, play its sample, and click
+4. **Voice.** A card per voice with a play button for its sample (`voice_sample_controller.js`,
+   which plays it at the chosen speed and moves the card's waveform; a voice with no sample yet
+   shows **Play**, which makes one and plays it). The speed slider (0.85x to 1.15x) sits in the
+   narrator panel. The narration is free during early access. Pick a voice and click
    **Generate voice**. The narration is voiced one scene at a
    time, with live progress ("Generating part 2 of 30..."). **Confirm voice** times every scene
    from its own part and opens Render. Editing the storyboard afterwards sends the project back to
    the storyboard, and the voice must be made again.
-5. **Render.** The page stacks three cards: music, render, publish. Optionally pick background
+5. **Render.** Optionally pick background
    music in the top card: a suggested free track (Wikimedia Commons, chosen by the video's tone) or
    your own upload, with its volume (default 18%, up to 50%;
    the slider saves as you let go). Choose whether to burn captions in (on by default), then click **Render video**. The
    MP4 (1920x1080, H.264, AAC, −16 LUFS) is built on this machine with ffmpeg, with progress shown
    live under the button; the music card stays visible but can't be changed meanwhile. Once the
    video is rendered the music card is hidden; **Change** in the Music box brings it back
-   (`?music=1`) for a re-render, and **Done** hides it again. While a re-render runs, the Publish
-   card keeps showing the current video and its details stay editable. A failed
-   re-render keeps the previous video. The Publish card below is the same panel as the Publish step
-   (`publish/_panel`): the video with its downloads on the left, the YouTube details on the right
-   (pushing to YouTube is marked "coming soon"). Saving or writing details returns to the page the
-   form came from.
-6. **Publish.** Watch the video, download the MP4 and thumbnail, and click **Write details** for an
-   AI title, description, tags and category. Edit them, **Save details**, then **Copy all details**
-   and upload to YouTube yourself. **Download captions (.srt)** gives a caption file to upload in
-   YouTube Studio under Subtitles.
+   (`?music=1`) for a re-render, and **Done** hides it again. Below, **Result** shows the video
+   with **Go to Publish →**; its downloads and YouTube details live only on Publish. While a
+   re-render runs, the current video stays there. A failed re-render keeps the previous video.
+6. **Publish.** Watch the video; **Downloads** lists the MP4, the AI thumbnail (when made), the
+   frame thumbnail and the captions (.srt, to upload in YouTube Studio under Subtitles). Click
+   **Write details** for an AI title, description, tags and category (the title and description
+   show their character counts). Edit them, **Save details**, then **Copy all details** and upload
+   to YouTube yourself (pushing to YouTube is marked "coming soon"). A link goes back to Render to
+   change the voice, music or captions.
 
 The app uses a dark theme only. Colors are set in `app/helpers/application_helper.rb` (form
 fields and buttons) and in the views.

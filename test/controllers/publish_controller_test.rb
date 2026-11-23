@@ -77,6 +77,6 @@ class PublishControllerTest < ActionDispatch::IntegrationTest
   test "says caption timing is approximate for narration made before part timings" do
     get project_publish_url(@project)
 
-    assert_select "p", text: /caption timing is approximate/
+    assert_select "li", text: /caption timing is approximate/
   end
 end

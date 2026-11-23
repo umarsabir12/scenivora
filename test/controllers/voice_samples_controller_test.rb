@@ -35,7 +35,8 @@ class VoiceSamplesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal 1, speech.calls
     assert_equal 1, VoiceSample.where(voice_name: "coral").count
-    assert_match "audio", response.body
+    assert_match "data-autoplay", response.body
+    assert_match "data-voice-sample-target=\"player\"", response.body
   end
 
   test "a provider failure shows a message next to the voice" do

@@ -42,7 +42,7 @@ class RendersControllerTest < ActionDispatch::IntegrationTest
     assert_select "dd", text: /Alloy/
     assert_select "dd", text: "2 scenes"
     assert_select "dd", text: "None"
-    assert_select "form[action=?] input[type=submit][value=?]", project_render_path(@project), "Render video"
+    assert_select "form[action=?] button[type=submit]", project_render_path(@project), text: /Render video/
     assert_select "input[type=checkbox][name=captions][checked]"
   end
 
@@ -77,24 +77,22 @@ class RendersControllerTest < ActionDispatch::IntegrationTest
   test "the page has music, render and publish, in that order, with no music search" do
     get project_render_url(@project)
 
-    headings = css_select("h2").map { |h| h.text.strip }
-    assert_equal [ "Background music", "Render video", "Your video is ready" ], headings
+    headings = css_select("h2").map { |h| h.text.squish }
+    assert_equal [ "Background music", "01 — Render video", "02 — Result" ], headings
     assert_select "input[name=q]", count: 0
     assert_select "#publish-heading ~ *", text: /Render the video first/
-    assert_match "Push to YouTube: feature coming soon", response.body
   end
 
-  test "a rendered video plays, with publish and re-render actions" do
+  test "a rendered video plays, with a link on to Publish and a re-render button; the details stay on Publish" do
     attach_rendered_video(@project)
 
     get project_render_url(@project)
 
     assert_select "video[controls]"
-    assert_select "a", text: "Download MP4 · 1080p"
-    assert_select "#details-heading", text: "YouTube details"
-    assert_select "form[action=?] input[name=?]", project_publish_path(@project), "project[yt_title]"
-    assert_select "a[href=?]", project_render_path(@project), text: "Re-render", count: 0
-    assert_select "form[action=?] input[type=submit][value=?]", project_render_path(@project), "Re-render"
+    assert_select "a[href=?]", project_publish_path(@project), text: "Go to Publish →"
+    assert_select "#details-heading", count: 0
+    assert_select "a", text: "Download MP4 · 1080p", count: 0
+    assert_select "form[action=?] button[type=submit]", project_render_path(@project), text: /Re-render/
   end
 
   test "a render error is shown" do
@@ -142,7 +140,7 @@ class RendersControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", project_render_path(@project), text: "Done"
   end
 
-  test "during a re-render the current video and its details stay on the page" do
+  test "during a re-render the current video stays on the page" do
     attach_rendered_video(@project)
     @project.update!(status: "rendering")
 
@@ -150,6 +148,5 @@ class RendersControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "video[controls]"
     assert_select "[role=status]", text: /Re-rendering/
-    assert_select "form[action=?] input[name=?]", project_publish_path(@project), "project[yt_title]"
   end
 end

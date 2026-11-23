@@ -57,6 +57,9 @@ class VoicesControllerTest < ActionDispatch::IntegrationTest
     end
     assert_select "input[type=range][min='0.85'][max='1.15']"
     assert_select "input[type=submit][value='Generate voice']"
+    assert_select "[data-controller~=voice-sample] input[type=range][data-voice-sample-target=speed]"
+    assert_select "p", text: /Free during early access/
+    assert_no_match(/\$\d/, response.body, "no dollar prices for users")
   end
 
   test "generate enqueues the voice job with the chosen voice and speed" do

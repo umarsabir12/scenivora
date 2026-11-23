@@ -169,9 +169,26 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#swap p", text: /In use: Jane\s+· CC BY 4.0/
     assert_select "#swap a[href=?]", "https://src.example/a", text: "Jane"
 
+    assert_select "nav[aria-label='Jump to a scene'] a[href=?] img[src=?]", "#scene_#{scene.id}", "https://img.example/a.jpg"
+    assert_select "#swap nav[aria-label='Image sources'] a", 3
+    assert_select "#swap", text: /Pixabay/, count: 0
+
     scene.images.destroy_all
     get project_scenes_url(@project)
     assert_select "li a", text: "Generate AI image"
+  end
+
+  test "a scene showing an AI picture or clip has only its AI badge, not the check it replaced" do
+    confirmed_track
+    scene = @project.scenes.create!(position: 1, text: "Tides follow the moon.", start_ms: 0, duration_ms: 5_000, media_check: "filler")
+    clip = scene.images.build(provider: "ai", media_type: "video", credit: "AI video", license: "AI video", selected: true)
+    clip.file.attach(io: StringIO.new("hook mp4"), filename: "hook.mp4", content_type: "video/mp4")
+    clip.save!
+
+    get project_scenes_url(@project)
+
+    assert_select "li#scene_#{scene.id} span", text: "AI video"
+    assert_select "li#scene_#{scene.id} span", text: "Filler", count: 0
   end
 
   test "another user's project cannot open or create scenes" do
