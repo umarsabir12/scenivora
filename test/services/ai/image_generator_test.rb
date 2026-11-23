@@ -161,6 +161,16 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
     assert_includes images.parameters[:prompt], "No words, letters, numbers"
   end
 
+  test "a drawn look is also named before the subject, and a photo look is not" do
+    images = FakeImages.new(response: response)
+
+    generator_with(images).call(prompt: "A man thinking at his desk", style: "stickman")
+    assert images.parameters[:prompt].start_with?("#{Ai::ImageGenerator::STYLE_LEADS["stickman"]} A man thinking at his desk")
+
+    generator_with(images).call(prompt: "A man thinking at his desk", style: "photo")
+    assert images.parameters[:prompt].start_with?("A man thinking at his desk")
+  end
+
   test "the user's own style is used in words, still under the safety and face rules" do
     images = FakeImages.new(response: response)
 

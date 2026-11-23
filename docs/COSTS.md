@@ -198,6 +198,7 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-11-19 | Look samples for the style picker: 5 Runware klein images, one per look | $0.0055 | Same desert-caravan scene in each look; saved to app/assets/images/looks |
 | 2026-11-19 | AI Enhance live test (1 gpt-4o-mini call, "cavalry charge") | $0.000096 | 80-word shot with a tracking camera; no real names, text or gore |
 | 2026-11-24 | Video type tests: research + script for 5 types (projects 27–31, test user) | $0.4759 | Countdown 4 min $0.1004, Explainer 4 min $0.1098, Motivation 3 min $0.0788, Mystery 4 min $0.1253, Sleep story 4 min $0.0616. Scripts ran 3–30% over the word target |
+| 2026-11-24 | Look samples for the 8 drawn looks: 12 Runware klein images (8 plus 4 retries) | $0.0132 | Stickman needed 3 tries (clothed bodies until the style was also named before the subject); anime and pixel art 2. Pixel art is only partly pixelated. Saved to app/assets/images/looks |
 |            |                                   |              |                                |
 
 ## Revision history

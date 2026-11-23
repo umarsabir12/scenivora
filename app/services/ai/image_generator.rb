@@ -32,6 +32,18 @@ module Ai
     CUSTOM_LOOK = "custom".freeze
     # Drawn looks keep to one simple style, so a video's pictures look like one set.
     SAME_STYLE = "Keep the same simple style throughout.".freeze
+    # Said again before the subject for the drawn looks: the image model weighs the start of a prompt
+    # most, and with the style only at the end it drew "stick figures" with clothed, filled-in bodies.
+    STYLE_LEADS = {
+      "stickman" => "Stick-figure drawing, every person drawn with thin single black lines:",
+      "whiteboard" => "Black marker whiteboard sketch:",
+      "cartoon" => "Flat 2D cartoon illustration:",
+      "anime" => "Japanese anime-style illustration, cel-shaded, characters with large expressive eyes:",
+      "comic" => "Comic-book panel:",
+      "animated_3d" => "3D animated film still:",
+      "clay" => "Stop-motion clay animation still:",
+      "pixel" => "Low-resolution pixel art, a retro video game scene made of big visible square pixels:"
+    }.freeze
 
     # Added to every prompt. Signatures are banned because FLUX copies painters' marks.
     NO_MARKS = "No text, captions, signs, logos, watermarks or signatures; flags and banners are plain, " \
@@ -48,9 +60,11 @@ module Ai
                         "watermarks or painter's signature. No graphic violence or injuries.",
       "watercolor" => "An ink-and-watercolour illustration with loose ink linework and soft washes of colour: " \
                       "clearly a drawing, never a photograph. #{NO_MARKS}",
-      "stickman" => "A simple stick-figure drawing: round heads with dot eyes, single black lines for bodies, arms " \
-                    "and legs, on a plain off-white background with a few simple props and flat colour accents. " \
-                    "Clean, minimal and hand-drawn, like an explainer video. #{SAME_STYLE} #{NO_MARKS}",
+      "stickman" => "A stick-figure drawing. Every person is a stick figure: a plain circle for the head with dot " \
+                    "eyes, and single thin black lines for the body, arms and legs, with no clothes and no filled " \
+                    "bodies. Animals and things are simple black line doodles. A plain off-white background with a " \
+                    "few flat colour accents; clean, minimal and hand-drawn, like an explainer video. " \
+                    "#{SAME_STYLE} #{NO_MARKS}",
       "whiteboard" => "A whiteboard sketch: black and dark-blue marker line drawings on a clean white board, " \
                       "simple doodles with light colour fills, as if drawn by hand for an explainer video. No words, " \
                       "letters, numbers, arrows with labels or diagrams with writing. #{SAME_STYLE} #{NO_MARKS}",
@@ -116,7 +130,8 @@ module Ai
       end
       shape = SIZES.fetch(size) { raise ArgumentError, "Unknown image size: #{size}" }
 
-      image, content_type, cost_usd = @provider.generate(prompt: "#{prompt.strip}\n\n#{rules}", shape: shape)
+      subject = [ STYLE_LEADS[style], prompt.strip ].compact.join(" ")
+      image, content_type, cost_usd = @provider.generate(prompt: "#{subject}\n\n#{rules}", shape: shape)
       Result.new(image: image, content_type: content_type, provider: @provider.class::NAME, model: @provider.model,
                  cost_usd: cost_usd)
     end
