@@ -86,18 +86,23 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "label", text: /LTX-2\.3|Best value/, count: 0
   end
 
-  test "a Short is picked as a length: vertical, under a minute" do
+  test "Long or Short comes first; a Short is vertical, under a minute, and labelled so" do
     sign_in @user
 
     get new_project_url
-    assert_select "input[type=radio][name='project[target_length_minutes]'][value=short]"
+    assert_select "input[type=radio][name='project[video_format]'][value=long][checked]"
+    assert_select "input[type=radio][name='project[video_format]'][value=short]"
+    assert_select "input[type=radio][name='project[target_length_minutes]'][value=short]", 0
 
-    post projects_url, params: { project: { prompt: "The night the Panama Canal opened", target_length_minutes: "short", video_type: "mystery" } }
+    post projects_url, params: { project: { prompt: "The night the Panama Canal opened", video_format: "short", target_length_minutes: 6, video_type: "mystery" } }
     project = Project.order(:created_at).last
     assert project.short?
     assert_equal 1, project.target_length_minutes
     assert_equal({ width: 1080, height: 1920 }, project.frame_size)
     assert_equal "portrait", project.ai_shape
+
+    get projects_url
+    assert_select "li", text: /Mystery · Short/
   end
 
   test "create keeps the narrator picked, and an unknown one means the type's" do

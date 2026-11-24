@@ -6,7 +6,7 @@
       <p class="studio-mono flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
         <%= link_to "← Projects", projects_path, class: "hover:text-zinc-200" %>
         <span class="text-zinc-700">/</span>
-        <span><%= project.video_type.name %> · ~<%= project.target_length_minutes %> min</span>
+        <span><%= project.video_type.name %> · <%= project.length_label %></span>
       </p>
       <h1 class="studio-display mt-1 max-w-3xl text-3xl font-extrabold uppercase leading-[1.05] tracking-tight sm:text-4xl"><%= project.title %></h1>
     </div>

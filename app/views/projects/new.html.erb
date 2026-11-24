@@ -80,6 +80,25 @@
       <section class="space-y-3">
         <%= step.call("02", "Setup") %>
 
+        <%# Long or Short first: a Short is vertical and under a minute, so it has no Length row. %>
+        <fieldset>
+          <legend class="sr-only">Long video or Short</legend>
+          <div class="grid grid-cols-2 gap-2">
+            <% [ [ "long", "Long video", "16:9 · 3 to 10 minutes", "h-3.5 w-6" ], [ Project::SHORT, "Short", "9:16 · under 1 minute", "h-6 w-3.5" ] ].each do |value, title, note, shape| %>
+              <label class="cursor-pointer">
+                <%= form.radio_button :video_format, value, checked: @project.video_format == value, class: "peer sr-only" %>
+                <span class="group/format flex h-full items-center gap-3 rounded-xl border border-white/10 bg-black/20 px-4 py-3 transition hover:border-white/25 peer-checked:border-[#f4b545]/70 peer-checked:bg-[#f4b545]/[.07] peer-focus-visible:ring-2 peer-focus-visible:ring-[#f4b545]/40">
+                  <span class="<%= shape %> shrink-0 rounded-[3px] border-2 border-current text-zinc-500" aria-hidden="true"></span>
+                  <span>
+                    <span class="block text-sm font-semibold text-zinc-100"><%= title %></span>
+                    <span class="studio-mono block text-[10px] uppercase tracking-wider text-zinc-500"><%= note %></span>
+                  </span>
+                </span>
+              </label>
+            <% end %>
+          </div>
+        </fieldset>
+
         <details class="group" name="setup">
           <summary class="<%= row_summary %>">
             <span class="<%= row_label %>">Type</span>
@@ -104,27 +123,21 @@
           </fieldset>
         </details>
 
-        <details class="group" name="setup">
+        <details class="group" name="setup" data-video-type-target="lengthRow" <%= "hidden" if @project.short? %>>
           <summary class="<%= row_summary %>">
             <span class="<%= row_label %>">Length</span>
             <span class="min-w-0 flex-1">
-              <span class="block text-sm font-semibold text-zinc-100" data-video-type-target="lengthName"><%= @project.short? ? "Short, vertical" : "#{@project.target_length_minutes} minutes" %></span>
-              <span class="block text-xs text-zinc-500" data-video-type-target="lengthNote"><%= @project.short? ? "Under a minute · 9:16 · about #{most_images} scenes" : "About #{most_images} scenes" %></span>
+              <span class="block text-sm font-semibold text-zinc-100" data-video-type-target="lengthName"><%= @project.target_length_minutes %> minutes</span>
+              <span class="block text-xs text-zinc-500" data-video-type-target="lengthNote">About <%= most_images %> scenes</span>
             </span>
             <%= chevron %>
           </summary>
           <fieldset class="<%= row_body %>">
-            <legend class="sr-only">Length</legend>
-            <%# A Short is a length too: 9:16, under a minute (Project#short?). %>
-            <div class="grid grid-cols-3 gap-2 sm:grid-cols-9">
-              <label class="<%= chip %> col-span-1 flex-col gap-0 px-1 py-2 text-xs">
-                <%= form.radio_button :target_length_minutes, Project::SHORT, checked: @project.short?, class: "sr-only" %>
-                <span class="flex items-center gap-1 text-sm font-semibold text-zinc-100"><span class="inline-block h-3.5 w-2 rounded-[2px] border-[1.5px] border-current" aria-hidden="true"></span>Short</span>
-                <span class="studio-mono text-[9px] uppercase text-zinc-500">9:16 · &lt;1 min</span>
-              </label>
+            <legend class="sr-only">Length in minutes</legend>
+            <div class="grid grid-cols-4 gap-2 sm:grid-cols-8">
               <% Project::TARGET_LENGTH_MINUTES.each do |minutes| %>
                 <label class="<%= chip %> studio-mono flex-col gap-0 px-1 py-2 text-xs">
-                  <%= form.radio_button :target_length_minutes, minutes, checked: !@project.short? && @project.target_length_minutes == minutes, class: "sr-only" %>
+                  <%= form.radio_button :target_length_minutes, minutes, checked: (@project.short? ? 6 : @project.target_length_minutes) == minutes, class: "sr-only" %>
                   <span class="text-base text-zinc-100"><%= minutes %></span><span class="text-[9px] uppercase text-zinc-500">min</span>
                 </label>
               <% end %>
@@ -279,7 +292,7 @@
         <ol class="mt-4 space-y-0">
           <% [ [ "Research", "Facts from Wikipedia and trusted sources", nil ],
                [ "Script", "A #{type.name.downcase}, written only from the research", "runScript" ],
-               [ "Storyboard", "About #{most_images} scenes", "runScenes" ],
+               [ "Storyboard", @project.short? ? "Vertical 9:16, about #{Project::SHORT_SECONDS} seconds" : "About #{most_images} scenes", "runScenes" ],
                [ "Pictures", pictures_text.call(@project.image_mode, look_label), "runPictures" ],
                [ "You review, then Finish", "Narrated by #{@project.narrator.capitalize}, with music, rendered in 1080p", "runFinish" ] ].each_with_index do |(title, text, target), index| %>
             <li class="relative flex gap-3 pb-4 last:pb-0">

@@ -320,8 +320,9 @@ class Project < ApplicationRecord
     short? ? (SHORT_SECONDS / 60.0 * words_per_minute).round : target_length_minutes * words_per_minute
   end
 
-  # A Short: a vertical 9:16 video of about SHORT_SECONDS, under YouTube's 60. It's picked as a length
-  # ("short"), and kept as settings["format"] with target_length_minutes 1.
+  # A Short: a vertical 9:16 video of about SHORT_SECONDS, under YouTube's 60. Picked on New project as
+  # the video format ("short" or "long"; the length "short" works too), and kept as settings["format"]
+  # with target_length_minutes 1.
   SHORT = "short".freeze
   SHORT_SECONDS = 50
 
@@ -329,10 +330,24 @@ class Project < ApplicationRecord
     settings["format"] == SHORT
   end
 
+  def video_format
+    short? ? SHORT : "long"
+  end
+
+  def video_format=(value)
+    self.settings = settings.merge("format" => (SHORT if value.to_s == SHORT)).compact
+    self[:target_length_minutes] = 1 if short?
+  end
+
   def target_length_minutes=(value)
-    short = value.to_s == SHORT
-    self.settings = settings.merge("format" => (SHORT if short)).compact
-    super(short ? 1 : value)
+    return self.video_format = SHORT if value.to_s == SHORT
+
+    super(short? ? 1 : value)
+  end
+
+  # What the video is, in a few words: "Short" or "~6 min".
+  def length_label
+    short? ? "Short" : "~#{target_length_minutes} min"
   end
 
   # The rendered frame: 1080x1920 for a Short, else 1920x1080.

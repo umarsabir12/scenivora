@@ -149,8 +149,9 @@ the page shows "Generating..." or "Starting..." until it starts.
 
    The form puts the idea first: **What's your video about?**, with a **Try one** example brief per
    type (clicking one fills the box and picks its type) and optional instructions ("Focus on the
-   escape. Keep it light and playful": the place to steer the feel). **Setup** is three rows, Type,
-   Length (3 to 10 minutes, or **Short**: a vertical 9:16 video under a minute) and Look, each showing the current choice (the look with its sample picture and where the
+   escape. Keep it light and playful": the place to steer the feel). **Setup** starts with **Long video**
+   (16:9, 3 to 10 minutes) or **Short** (9:16, under a minute; `video_format`), then three rows, Type,
+   Length (hidden for a Short) and Look, each showing the current choice (the look with its sample picture and where the
    pictures come from) and opening its cards when clicked (one at a time). **More options** holds the
    narrator ("Match the type" or any voice, `settings["voice_name"]`, `Project#narrator`, which
    Voice and Finish my video use and the script is sized for), the animated opening (the AI video
@@ -164,8 +165,8 @@ the page shows "Generating..." or "Starting..." until it starts.
    for gaps) or "AI image for every scene" (`settings["image_mode"]` `ai_all`, 5 credits a scene).
    Picking a drawn look or your own style picks AI for every scene, and a photo or painted look real
    pictures first (`video_type_controller.js`); the user can change it, and the estimate follows.
-   **Shorts** (`Project#short?`, picked as the length "short", stored as `settings["format"]` with
-   `target_length_minutes` 1): the script is about 50 seconds of words (`Project::SHORT_SECONDS`) with
+   **Shorts** (`Project#short?`, picked as the video format, stored as `settings["format"]` with
+   `target_length_minutes` 1; project cards and step headers say "Short" instead of the minutes): the script is about 50 seconds of words (`Project::SHORT_SECONDS`) with
    `ScriptWriter::SHORT_RULES` (hook in the first sentence, one idea, a punchline at the end; a
    countdown has 3 items); AI pictures are portrait (1024×1536) and the animated opening is made
    portrait; the render is 1080×1920 (`Project#frame_size`, `Media::Ffmpeg.new(width:, height:)`),

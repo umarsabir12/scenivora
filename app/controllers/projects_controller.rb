@@ -44,7 +44,7 @@ class ProjectsController < ApplicationController
     end
 
     def project_params
-      params.expect(project: %i[video_type image_mode custom_look voice_name prompt target_length_minutes instructions ai_look ai_hook ai_hook_look ai_thumbnail])
+      params.expect(project: %i[video_type video_format image_mode custom_look voice_name prompt target_length_minutes instructions ai_look ai_hook ai_hook_look ai_thumbnail])
     end
 
     def filtered(scope)
