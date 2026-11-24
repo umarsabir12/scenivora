@@ -7,7 +7,7 @@ import { Controller } from "@hotwired/stimulus"
 // (summarize). The user can still change any of it; the page reads correctly without JavaScript.
 export default class extends Controller {
   static targets = ["prompt", "custom", "format", "typeName", "typeTagline", "lengthName", "lengthNote", "lookThumb", "lookName",
-                    "picturesNote", "voice", "runScript", "runScenes", "runPictures", "runFinish"]
+                    "picturesNote", "voice", "narratorName", "hookName", "runScript", "runScenes", "runPictures", "runFinish"]
   static values = { types: Object, looks: Object, samples: Object, scenesPerMinute: Number }
 
   pick(event) {
@@ -52,6 +52,8 @@ export default class extends Controller {
     const matching = this.voiceTarget.querySelector("option[value='']")
     if (matching && type.voice) matching.textContent = `Match the type (${type.voice})`
     const voice = this.voiceTarget.value ? this.voiceTarget.selectedOptions[0].textContent.split(":")[0] : type.voice
+    this.narratorNameTarget.textContent = this.voiceTarget.selectedOptions[0]?.textContent || ""
+    this.hookNameTarget.textContent = this.element.querySelector("input[name='project[ai_hook]']:checked")?.dataset.name || "Off"
 
     this.runScriptTarget.textContent = `A ${(type.name || "video").toLowerCase()}, written only from the research`
     this.runScenesTarget.textContent = short ? "Vertical 9:16, about 50 seconds" : `About ${scenes} scenes`

@@ -205,17 +205,22 @@
         </details>
       </section>
 
-      <%# 03: everything optional. %>
-      <details class="group/more space-y-4" <%= "open" if hook_engine || @project.voice_name %>>
-        <summary class="studio-mono flex cursor-pointer list-none items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500 hover:text-zinc-200 [&::-webkit-details-marker]:hidden">
-          <span class="text-[#f4b545]">03</span> <span class="text-zinc-700">—</span> More options
-          <span class="normal-case tracking-normal text-zinc-600">narrator, animated opening, thumbnail</span>
-          <svg class="ml-auto size-4 text-zinc-500 transition group-open/more:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
-        </summary>
+      <%# 03: extras, as rows like Setup's: each shows its choice (video-type#summarize) and opens its
+          settings; the thumbnail is a switch in its own row. %>
+      <section class="space-y-3">
+        <%= step.call("03", "Extras") %>
 
-        <div class="mt-4 space-y-5">
-          <div>
-            <%= form.label :voice_name, "Narrator", class: "mb-1.5 block text-sm text-zinc-200" %>
+        <details class="group" name="extras">
+          <summary class="<%= row_summary %>">
+            <span class="<%= row_label %>">Narrator</span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-semibold text-zinc-100" data-video-type-target="narratorName"><%= @project.voice_name ? "#{@project.voice_name.capitalize}: #{Ai::SpeechGenerator::VOICES[@project.voice_name].downcase}" : "Match the type (#{type.voice.capitalize})" %></span>
+              <span class="block truncate text-xs text-zinc-500">Free · you can hear and change it on the Voice step too</span>
+            </span>
+            <%= chevron %>
+          </summary>
+          <div class="<%= row_body %>">
+            <%= form.label :voice_name, "Narrator", class: "sr-only" %>
             <div class="relative max-w-sm">
               <%= form.select :voice_name,
                     [ [ "Match the type (#{type.voice.capitalize})", "" ] ] + Ai::SpeechGenerator::VOICES.map { |name, description| [ "#{name.capitalize}: #{description.downcase}", name ] },
@@ -224,19 +229,29 @@
                     data: { video_type_target: "voice" } %>
               <svg class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#f4b545]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
             </div>
-            <p class="mt-1 text-xs text-zinc-500">You can hear and change it on the Voice step too. Narration is free.</p>
           </div>
+        </details>
 
-          <fieldset>
-            <legend class="mb-1.5 text-sm text-zinc-200">Animated opening <span class="text-xs text-zinc-500">· an AI clip instead of scene 1's picture, up to <%= Project::HOOK_MAX_SECONDS %> s</span></legend>
+        <details class="group" name="extras" <%= "open" if hook_engine %>>
+          <summary class="<%= row_summary %>">
+            <span class="<%= row_label %>">Opening</span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-semibold text-zinc-100" data-video-type-target="hookName"><%= hook_engine ? "#{hook_engine.name} · up to #{hook_credits} credits" : "Off" %></span>
+              <span class="block truncate text-xs text-zinc-500">An animated AI clip instead of scene 1's picture, up to <%= Project::HOOK_MAX_SECONDS %> s</span>
+            </span>
+            <%= chevron %>
+          </summary>
+          <fieldset class="<%= row_body %>">
+            <legend class="sr-only">Animated opening</legend>
             <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
               <label class="<%= chip %> flex-col gap-0.5 py-2.5">
-                <%= form.radio_button :ai_hook, "", checked: hook_engine.nil?, class: "sr-only" %>
+                <%= form.radio_button :ai_hook, "", checked: hook_engine.nil?, class: "sr-only", data: { name: "Off" } %>
                 <span class="text-sm">Off</span><span class="studio-mono text-[10px] text-zinc-500">0 credits</span>
               </label>
               <% hook_engines.each do |engine, _seconds, _quality, credits| %>
                 <label class="<%= chip %> flex-col gap-0.5 py-2.5 text-center">
-                  <%= form.radio_button :ai_hook, engine.key, checked: hook_engine&.key == engine.key, class: "sr-only" %>
+                  <%= form.radio_button :ai_hook, engine.key, checked: hook_engine&.key == engine.key, class: "sr-only",
+                        data: { name: "#{engine.name} · up to #{credits} credits" } %>
                   <span class="text-sm"><%= engine.name %></span>
                   <span class="text-[10px] leading-snug text-zinc-500"><%= engine.tagline %></span>
                   <span class="studio-mono text-[10px] text-[#f0b95a]">up to <%= credits %> credits</span>
@@ -264,18 +279,19 @@
               <p class="mt-2 text-xs text-zinc-500">Made from the scene's description, never by animating a real photo. Painted looks read as illustration, not real footage.</p>
             </div>
           </fieldset>
+        </details>
 
-          <label class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/10 bg-black/20 px-4 py-3">
-            <span>
-              <span class="block text-sm text-zinc-200">AI thumbnail <span class="text-xs text-zinc-500">· <%= image_credits %> credits</span></span>
-              <span class="block text-xs text-zinc-500">A 16:9 image in the video's look, without text, ready on the Publish step.</span>
-            </span>
-            <%= form.hidden_field :ai_thumbnail, value: "0", id: nil %>
-            <%= form.check_box :ai_thumbnail, { checked: @project.ai_thumbnail?, class: "peer sr-only" }, "1", nil %>
-            <span class="relative h-6 w-11 shrink-0 rounded-full bg-white/10 transition peer-checked:bg-[#f4b545] peer-focus-visible:ring-2 peer-focus-visible:ring-[#f4b545]/40 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" aria-hidden="true"></span>
-          </label>
-        </div>
-      </details>
+        <label class="flex cursor-pointer items-center gap-4 rounded-xl border border-white/10 bg-black/20 px-4 py-3 transition hover:border-white/25">
+          <span class="<%= row_label %>">Thumbnail</span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-semibold text-zinc-100">AI thumbnail · <%= image_credits %> credits</span>
+            <span class="block truncate text-xs text-zinc-500">A 16:9 cover in your video's look, without text, ready on Publish</span>
+          </span>
+          <%= form.hidden_field :ai_thumbnail, value: "0", id: nil %>
+          <%= form.check_box :ai_thumbnail, { checked: @project.ai_thumbnail?, class: "peer sr-only" }, "1", nil %>
+          <span class="relative h-6 w-11 shrink-0 rounded-full bg-white/10 transition peer-checked:bg-[#f4b545] peer-focus-visible:ring-2 peer-focus-visible:ring-[#f4b545]/40 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" aria-hidden="true"></span>
+        </label>
+      </section>
     </div>
 
     <%# The run, following the choices (video-type#summarize), and its estimate (brief-estimate). %>

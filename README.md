@@ -155,10 +155,10 @@ the page shows "Generating..." or "Starting..." until it starts.
    minutes) and **New Short** (`/projects/new/short`, 9:16, under a minute), the same form with the
    format set by the page (`video_format`, a hidden field) and a link across to the other. **Setup**
    is three rows, Type, Length (not on New Short) and Look, each showing the current choice (the look with its sample picture and where the
-   pictures come from) and opening its cards when clicked (one at a time). **More options** holds the
-   narrator ("Match the type" or any voice, `settings["voice_name"]`, `Project#narrator`, which
+   pictures come from) and opening its cards when clicked (one at a time). **Extras** are rows
+   the same way: the narrator ("Match the type" or any voice, `settings["voice_name"]`, `Project#narrator`, which
    Voice and Finish my video use and the script is sized for), the animated opening (the AI video
-   hook, by engine name and tagline) and the AI thumbnail. The run panel follows the choices (the
+   hook, by engine name and tagline, as **Opening**) and the AI thumbnail (a switch in its row). The run panel follows the choices (the
    type, the number of scenes, the pictures, the narrator), then **Create video**. The **Look** row
    groups the looks into Photo & painting and Drawn & animated (Stickman,
    Whiteboard sketch, 2D cartoon, Anime style, Comic book, 3D animated, Clay animation, Pixel art;
