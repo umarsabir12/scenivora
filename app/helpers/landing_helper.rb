@@ -52,6 +52,23 @@ module LandingHelper
              prompt: "The same cavalry charge as a moving oil painting")
   ].freeze
 
+  # One line per look for the "Any style" cards, in Ai::ImageGenerator::LOOKS order.
+  LOOK_BLURBS = {
+    "photo" => "Checked archive pictures first, with AI scenes in the same documentary feel for the gaps.",
+    "cinematic" => "Moody, film-lit frames for true crime, mysteries and the big moments of a story.",
+    "vintage" => "Grainy black and white that sits beside real archive photos.",
+    "illustration" => "Oil paintings for history, and the way real people are shown: never as a fake photo.",
+    "watercolor" => "Soft ink and wash for calm stories, travel and sleep videos.",
+    "stickman" => "Simple stick figures that make an explainer quick to follow.",
+    "whiteboard" => "Hand-drawn sketches, like a teacher drawing while they talk.",
+    "cartoon" => "Bright, flat 2D cartoons for light topics and young audiences.",
+    "anime" => "Anime frames for drama, sport and character stories.",
+    "comic" => "Bold ink and colour panels for action, mysteries and heroes.",
+    "animated_3d" => "Soft, rounded 3D scenes like an animated feature.",
+    "clay" => "Handmade clay scenes with a stop-motion feel.",
+    "pixel" => "Retro pixel art for gaming, tech and internet stories."
+  }.freeze
+
   # "1 min 12 s" for 72.
   def landing_duration(seconds)
     seconds < 60 ? "#{seconds} s" : "#{seconds / 60} min #{seconds % 60} s"

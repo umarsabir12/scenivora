@@ -254,22 +254,49 @@ html:has(body.landing) { scroll-behavior: smooth; }
   }
 
   /* Looks gallery */
-  .looks-group { display: block; margin: 0 0 12px; }
-  .looks { list-style: none; margin: 0 0 28px; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-  @media (max-width: 900px) { .looks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (max-width: 520px) { .looks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .looks li {
-    position: relative; aspect-ratio: 4 / 3; border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); background: var(--ink-2);
+  /* A bento grid of cards: 4 columns, the wide cards take 2, so 13 looks + the own-style card fill 4 rows. */
+  .looks { list-style: none; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; gap: 14px; }
+  .look-card {
+    display: flex; flex-direction: column; gap: 18px; padding: 22px 22px 20px; border-radius: 16px;
+    background: var(--ink-2); border: 1px solid var(--line); transition: border-color .3s, box-shadow .3s;
+    &:hover { border-color: rgba(240, 164, 58, .45); }
+    &:hover img { transform: scale(1.04); }
+  }
+  .look-text { display: grid; gap: 8px; align-content: start; }
+  .look-group { font: 500 .7rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+  .look-card h3 { margin: 0; font: 700 1.15rem/1.25 var(--body); letter-spacing: 0; text-transform: none; color: var(--paper); }
+  .look-card p { margin: 0; font-size: .9rem; line-height: 1.55; color: var(--muted); }
+  .look-frame {
+    margin-top: auto; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--ink-3);
     img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s; }
-    &:hover img { transform: scale(1.05); }
-    span { position: absolute; inset: auto 0 0; padding: 22px 10px 9px; font: 600 .8rem/1.2 var(--body); background: linear-gradient(0deg, rgba(10, 10, 14, .92), transparent); }
   }
-  .looks li.look-own {
-    border-style: dashed; display: grid; place-items: center;
-    b { font: 400 2rem/1 var(--body); color: var(--amber); }
-    span { background: none; color: var(--muted); }
+  /* The featured look glows, like a selected card. */
+  .look-card.is-featured {
+    border-color: rgba(240, 164, 58, .7);
+    box-shadow: 0 0 0 1px rgba(240, 164, 58, .25), 0 0 36px rgba(240, 164, 58, .14);
+    background: radial-gradient(120% 60% at 20% 0%, rgba(240, 164, 58, .12), transparent 60%), var(--ink-2);
   }
-  .looks-note { margin-top: -8px; }
+  /* Wide cards put the picture beside the text. */
+  .look-card.is-wide {
+    grid-column: span 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 22px;
+    .look-frame { margin-top: 0; }
+  }
+  .look-own {
+    border-style: dashed; background: radial-gradient(100% 80% at 100% 100%, var(--teal-soft), transparent 70%), var(--ink-2);
+    .look-group { color: var(--teal); }
+  }
+  .look-ideas {
+    list-style: none; margin: 0; padding: 0; display: grid; gap: 10px;
+    li { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--ink); font: 500 .85rem/1.3 var(--mono); color: var(--paper); }
+  }
+  @media (max-width: 980px) {
+    .looks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    .looks { grid-template-columns: minmax(0, 1fr); }
+    .look-card.is-wide { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+  }
+  .looks-note { margin-top: 0; }
 
   /* Studios */
   .studios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }

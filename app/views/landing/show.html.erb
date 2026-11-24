@@ -125,18 +125,32 @@
         <h2>Real archive photos, or every scene drawn your way.</h2>
         <p class="lede">History and true stories start from checked archive pictures. Pick a drawn look and every scene is made in it, or describe a style of your own.</p>
       </div>
-      <% drawn = Ai::ImageGenerator::DRAWN_LOOKS %>
-      <% [ [ "Photo & painting", Ai::ImageGenerator::LOOKS.except(*drawn) ], [ "Drawn & animated", Ai::ImageGenerator::LOOKS.slice(*drawn) ] ].each do |group, looks| %>
-        <span class="src looks-group"><%= group %></span>
-        <ul class="looks" role="list">
-          <% looks.each do |key, label| %>
-            <li><img src="<%= look_src.call(key) %>" alt="" loading="lazy"><span><%= label %></span></li>
-          <% end %>
-          <% if group == "Drawn & animated" %>
-            <li class="look-own"><b aria-hidden="true">+</b><span>Your own style, in words</span></li>
-          <% end %>
-        </ul>
-      <% end %>
+      <%# A bento grid: the documentary photo is featured, the cinematic look runs wide with its picture
+          beside the text, and the "own style" card closes the grid. %>
+      <ul class="looks" role="list">
+        <% Ai::ImageGenerator::LOOKS.each do |key, label| %>
+          <li class="look-card<%= " is-featured" if key == "photo" %><%= " is-wide" if key == "cinematic" %>">
+            <div class="look-text">
+              <span class="look-group"><%= Ai::ImageGenerator::DRAWN_LOOKS.include?(key) ? "Drawn & animated" : "Photo & painting" %></span>
+              <h3><%= label %></h3>
+              <p><%= LandingHelper::LOOK_BLURBS[key] %></p>
+            </div>
+            <div class="look-frame"><img src="<%= look_src.call(key) %>" alt="A sample scene in the <%= label %> look" loading="lazy"></div>
+          </li>
+        <% end %>
+        <li class="look-card look-own is-wide">
+          <div class="look-text">
+            <span class="look-group">Your own</span>
+            <h3>Any style, in words</h3>
+            <p>Describe a look in a sentence and every scene is drawn in it.</p>
+          </div>
+          <ul class="look-ideas" role="list" aria-label="Examples">
+            <li>“Charcoal sketch on rough paper”</li>
+            <li>“1950s travel poster”</li>
+            <li>“Stained glass window”</li>
+          </ul>
+        </li>
+      </ul>
       <p class="note looks-note">Real people are never faked in any style: they're shown from behind or in silhouette, and no picture has text or logos.</p>
     </div>
   </section>
