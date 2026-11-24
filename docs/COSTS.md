@@ -32,7 +32,7 @@ The defaults are `gpt-4o-mini` for scripts and `tts-1` for voices. Override them
 
 ## Cost per video
 
-Estimates assume 150 words per minute, about 0.75 words per token, about 6 characters per word
+Estimates assume about 155 words per minute (measured on real narrations; Coral reads about 170), about 0.75 words per token, about 6 characters per word
 (including spaces), and about 400 input tokens for the script prompt.
 
 | Video length | Words  | Script (text)  | Narration characters | Voice (`tts-1`) | Voice (`tts-1-hd`) |

@@ -49,8 +49,14 @@ class ProjectTest < ActiveSupport::TestCase
     assert_not @project.valid?
   end
 
-  test "target word count is about 150 words per minute" do
-    assert_equal 750, @project.target_word_count
+  test "the target word count follows the narrator's measured reading speed" do
+    assert_equal 5 * 155, @project.target_word_count
+
+    @project.video_type = "explainer"
+    assert_equal 5 * 170, @project.target_word_count, "Coral, the explainer's voice, reads faster"
+
+    @project.create_voice_track!(kind: "voice", voice_name: "onyx", speed: 1.0)
+    assert_equal 5 * 155, @project.target_word_count, "the picked voice wins over the type's"
   end
 
   test "latest script is the highest version and next version increments" do
@@ -98,7 +104,7 @@ class ProjectTest < ActiveSupport::TestCase
 
     @project.reload
     assert_equal "#{"word " * 15}end.\n\nShort.", @project.latest_script.body
-    assert_equal [ [ 1, 0, 6_400 ], [ 2, 6_400, 2_000 ] ], @project.scenes.map { |s| [ s.position, s.start_ms, s.duration_ms ] }
+    assert_equal [ [ 1, 0, 6_194 ], [ 2, 6_194, 2_000 ] ], @project.scenes.map { |s| [ s.position, s.start_ms, s.duration_ms ] }
     assert_nil track.reload.confirmed_at
     assert @project.script_ready?
   end

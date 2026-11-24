@@ -110,7 +110,7 @@ class ScriptWriterTest < ActiveSupport::TestCase
     assert_includes generator.received[:system_prompt].squish, "Each paragraph is one shot of the video"
     assert_includes generator.received[:user_prompt], "The hidden engineering of suspension bridges"
     assert_includes generator.received[:user_prompt], "Tone: dramatic"
-    assert_includes generator.received[:user_prompt], "4 minutes (about 600 words)"
+    assert_includes generator.received[:user_prompt], "4 minutes (about 620 words)"
   end
 
   test "the video type sets the script's structure and ending" do
@@ -189,10 +189,10 @@ class ScriptWriterTest < ActiveSupport::TestCase
 
     perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new, writer: writer)
 
-    assert_includes writer.calls.first[:input], "Word count: between 540 and 660 words, in about 24 paragraphs."
+    assert_includes writer.calls.first[:input], "Word count: between 558 and 682 words, in about 25 paragraphs."
     assert_equal 2, writer.calls.size
     assert_includes writer.calls.second[:instructions], "Never list paragraph 1 or 2"
-    assert_includes writer.calls.second[:input], "This draft has 750 words in 30 paragraphs, about 150 too many: list at least 9 paragraphs."
+    assert_includes writer.calls.second[:input], "This draft has 750 words in 30 paragraphs, about 130 too many: list at least 9 paragraphs."
     assert_includes writer.calls.second[:input], "[30] Paragraph 30"
     body = @project.reload.latest_script.body
     kept = body.split("\n\n").map { |paragraph| paragraph[/Paragraph (\d+)/, 1].to_i }

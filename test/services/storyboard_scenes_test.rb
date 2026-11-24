@@ -4,7 +4,7 @@ class StoryboardScenesTest < ActiveSupport::TestCase
   test "one scene per paragraph, timed from its words at 150 a minute" do
     text = "#{"word " * 25}\n\n#{"word " * 15}\n\n\n#{"word " * 30}"
 
-    scenes = StoryboardScenes.new(text).scenes
+    scenes = StoryboardScenes.new(text, words_per_minute: 150).scenes
 
     assert_equal [ 1, 2, 3 ], scenes.map(&:position)
     assert_equal [ 10_000, 6_000, 12_000 ], scenes.map(&:duration_ms)

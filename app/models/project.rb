@@ -8,7 +8,11 @@ class Project < ApplicationRecord
   }.freeze
   MAX_INSTRUCTIONS = 1_000
   TARGET_LENGTH_MINUTES = (3..10).freeze
-  WORDS_PER_MINUTE = 150
+  # Narration speed at 1x, measured on real voice tracks (2026-11-25): most voices read about 155 words
+  # a minute; Coral read 170 (one track, which came out 2:31 for a 3-minute target at 150). The
+  # script is sized for the voice that will read it (words_per_minute).
+  WORDS_PER_MINUTE = 155
+  VOICE_WORDS_PER_MINUTE = { "coral" => 170 }.freeze
   SCENES_APPROVED_STATUSES = %w[scenes_ready media_ready rendering rendered].freeze
   MEDIA_READY_STATUSES = %w[media_ready rendering rendered].freeze
 
@@ -312,7 +316,12 @@ class Project < ApplicationRecord
   end
 
   def target_word_count
-    target_length_minutes * WORDS_PER_MINUTE
+    target_length_minutes * words_per_minute
+  end
+
+  # The reading speed of the voice that will narrate: the one picked, else the video type's.
+  def words_per_minute
+    VOICE_WORDS_PER_MINUTE.fetch(voice_track&.voice_name || video_type.voice, WORDS_PER_MINUTE)
   end
 
   private

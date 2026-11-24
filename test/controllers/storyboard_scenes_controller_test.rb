@@ -28,7 +28,7 @@ class StoryboardScenesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     answer = response.parsed_body
     assert_equal "0:00", answer["starts"][@scenes[0].id.to_s]
-    assert_equal "0:06", answer["starts"][@scenes[1].id.to_s], "the next scene starts after the longer first one"
+    assert_equal "0:05", answer["starts"][@scenes[1].id.to_s], "the next scene starts after the longer first one"
     assert_equal @project.scenes.reload.last.end_ms / 1000, answer["length"].split(":").then { |m, sec| m.to_i * 60 + sec.to_i }
   end
 

@@ -1,6 +1,6 @@
 # "Finish my video": after the storyboard is approved, makes the narration in the video type's voice
-# (or keeps a current one), confirms it, picks a suggested free music track, and renders, so the user
-# goes from the storyboard to Publish in one click. It runs the same jobs as clicking through Voice
+# (or keeps a current one), confirms it, picks a suggested free music track, renders, and writes the
+# YouTube details if there are none yet, so the user goes from the storyboard to Publish in one click. It runs the same jobs as clicking through Voice
 # and Render, one after another; every step is free. Progress is kept in settings["finish"] and shown
 # on the storyboard page.
 class FinishVideoJob < ApplicationJob
@@ -18,6 +18,8 @@ class FinishVideoJob < ApplicationJob
     note = add_music(project)
     advance(project, "render")
     render(project)
+    # The details are a nicety: if writing them fails, Publish shows why and offers Write details.
+    GenerateMetadataJob.perform_now(project) if project.yt_title.blank?
     project.merge_settings!({ "finish" => { "step" => "done", "note" => note }.compact })
   rescue StandardError => e
     Rails.logger.error("Finishing the video failed for project #{project.id}: #{e.class}: #{e.message}")

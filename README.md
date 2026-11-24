@@ -190,7 +190,8 @@ the page shows "Generating..." or "Starting..." until it starts.
      Motivation, Coral for Explainer, Echo for Countdown, Fable for Mystery, Sage for Sleep story;
      a ready voice from this script, or the one picked on Voice, is kept), confirms it, adds the
      first hand-picked music track for the tone (`config/music.yml`, `Media::MusicPicks`; Commons
-     search only when there is none) and renders. All free. The storyboard shows the three steps
+     search only when there is none), renders, and writes the YouTube details when there are none
+     yet (about $0.0003). The rest is free. The storyboard shows the three steps
      while it runs (Voice and Render refuse changes meanwhile), then "Your video is ready" with **Go
      to Publish**, or the reason it failed with **Try again**. It waits for AI images still being
      made. A note says when the video ended up with narration only.
@@ -298,7 +299,8 @@ before the storyboard keep the old order (script → voice → scenes).
    buildings, documents), uncertain claims and whether the brief's own story holds up. It is saved in `project.settings["research"]` and reused while the brief
    and instructions stay the same, so **Rewrite** doesn't pay for it again.
 2. **Script from the research** (`OPENAI_SCRIPT_MODEL`, defaulting to the Director's `gpt-5.5`):
-   the usual rules (hook in the first 15 seconds, a turning point, about 150 words per minute,
+   the usual rules (hook in the first 15 seconds, a turning point, sized for the narrator's measured
+   reading speed: 155 words a minute, 170 for Coral, `Project#words_per_minute`,
    plain narration only), plus: only facts from the research, uncertain items attributed, a
    visual subject named in every paragraph, no abstract "legacy" paragraphs, and the story the
    brief asks for. The prompt gives a word range (90-110% of the target); a script over 110% is

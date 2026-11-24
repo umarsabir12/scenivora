@@ -10,7 +10,7 @@ class ScriptWriter
     You write narration scripts for faceless YouTube videos of one kind: %{type}. The script will be read aloud by a synthetic voice, so write for the ear: short, clear sentences and natural rhythm.
 
     Structure:
-    %{structure}- Length: about 150 words per minute of the requested target length.
+    %{structure}- Length: the word count given for the requested target length.
     - Ending: %{ending}
 
     Output rules:

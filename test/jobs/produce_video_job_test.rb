@@ -54,7 +54,7 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     scenes = @project.scenes.to_a
     assert_equal 4, scenes.size
     assert_equal "In December 1922 HMS Calypso reached Corfu.", scenes.first.text
-    assert_equal [ 0, 2_800 ], scenes.first(2).map(&:start_ms)
+    assert_equal [ 0, 2_710 ], scenes.first(2).map(&:start_ms)
     assert_equal [ 2, 4 ], scenes.select(&:ai_generating?).map(&:position)
     assert_equal 100 - 2 * CreditPricing.ai_image, @user.reload.credits_balance
     assert_enqueued_jobs 2, only: GenerateSceneImageJob

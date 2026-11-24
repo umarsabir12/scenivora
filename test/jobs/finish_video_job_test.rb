@@ -30,6 +30,9 @@ class FinishVideoJobTest < ActiveJob::TestCase
       track.file.attach(io: StringIO.new("ogg"), filename: "calm.ogg", content_type: "audio/ogg")
       track.update!(status: "ready", duration_ms: 90_000)
     end
+    detailed = @detailed = []
+    details = ->(project) { detailed << project.id; project.update!(yt_title: "Why We Procrastinate") }
+    with_stubbed_method(GenerateMetadataJob, :perform_now, details) do
     with_stubbed_method(GenerateVoiceJob, :perform_now, voice) do
       with_stubbed_method(PrepareMusicTrackJob, :perform_now, prepare) do
         # Called through a wrapper: the stub runs with RenderVideoJob as self, and the fake needs this test's helpers.
@@ -44,6 +47,7 @@ class FinishVideoJobTest < ActiveJob::TestCase
         end
       end
     end
+    end
     @project.reload
   end
 
@@ -55,6 +59,8 @@ class FinishVideoJobTest < ActiveJob::TestCase
     assert_equal Media::MusicPicks.for(@project.tone).first.title, @project.music_track.title
     assert @project.music_track.ready?
     assert @project.rendered?
+    assert_equal [ @project.id ], @detailed, "the YouTube details are written"
+    assert_equal "Why We Procrastinate", @project.yt_title
     assert_equal({ "step" => "done" }, @project.settings["finish"])
     assert_not @project.finishing?
   end
@@ -66,8 +72,10 @@ class FinishVideoJobTest < ActiveJob::TestCase
     voice.update!(status: "ready")
     ready_music_track(@project)
 
+    @project.update!(yt_title: "My own title")
     finish(music: [])
 
+    assert_empty @detailed, "details the user already has are kept"
     assert_empty @voiced
     assert_equal "nova", @project.voice_track.voice_name
     assert_equal "Calm piano", @project.music_track.title

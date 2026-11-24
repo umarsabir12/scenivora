@@ -6,13 +6,9 @@ class GenerateMetadataJob < ApplicationJob
     result = Ai::MetadataGenerator.new.call(topic: project.prompt, tone: project.tone, script: project.latest_script&.body,
                                                 video_type: project.video_type.name)
 
-    project.update!(
-      yt_title: result.title,
-      yt_description: VideoDescription.new(project).full(result.description),
-      yt_tags: result.tags,
-      yt_category: result.category,
-      settings: project.settings.except("metadata_generating", "metadata_error")
-    )
+    project.merge_settings!(remove: %w[metadata_generating metadata_error],
+                            yt_title: result.title, yt_description: VideoDescription.new(project).full(result.description),
+                            yt_tags: result.tags, yt_category: result.category)
     project.api_usages.create!(provider: Ai::TextGenerator::PROVIDER, operation: "metadata",
                                units: result.total_tokens, cost_usd: result.cost_usd)
   rescue StandardError => e
