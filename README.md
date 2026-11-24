@@ -601,14 +601,21 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
     click opens a viewer with the whole prompt, details, download and "Use this prompt again"; a
     failed image has "Try again". Both open the form filled in from that result (`?from=<id>`).
     The viewer's **Animate** opens Video studio with that image as the starting picture.
-  - **Video studio:** four engines on Runware, each with its own lengths, sizes and settings in
+  - **Video studio:** eight engines on Runware, each with its own lengths, sizes and settings in
     `config/creation_models.yml` (`Ai::VideoGenerator` reads them): **Cinematic** (FLUX 3 Video,
     720p/1080p, 5–20 s, sound switch), **Balanced** (Wan 3.0, 480p/720p/1080p, 5–30 s, sound
     switch), **Fast** (LTX-2.3 Fast, 576p, 5–20 s, sizes in multiples of 64) and **Draft** (MiniMax
-    H3 Lite, 480p/768p, 5–15 s; with a starting picture it takes the picture's shape). A shot
+    H3 Lite, 480p/768p, 5–15 s; with a starting picture it takes the picture's shape), plus four
+    that charge more for sound (`credits_per_second_with_sound`, switched in `providerSettings` by
+    `sound_setting`): **Lifelike** (Veo 3.1 Fast) and **Premium** (Veo 3.1), 720p/1080p, 4, 6 or 8 s,
+    16:9 or 9:16 only, which always rewrite the prompt themselves (Google's enhancePrompt can't be
+    turned off, so our safety text may be reworded); **Action** (Kling 3.0 Pro, 1080p, 5–15 s) and
+    **Motion** (Kling 2.6 Pro, 1080p, 5 or 10 s), which with a starting picture take no size at all
+    (`picture_drops_size`). The studio and the estimate charge the with-sound rate when sound is on.
+    The four new engines are not yet tested with a real call. A shot
     description (up to 1,000 characters), an optional starting picture (upload, or **Animate** on
     an image result), one of the five looks, shape, length, quality and sound where the engine has
-    a switch. The engine is picked from four cards at the top, each showing the model's own name
+    a switch. The engine is picked from eight cards at the top, each showing the model's own name
     (`product` in the config), what it's good for, its limits, and its price for the length and
     quality picked now (or the nearest it offers); the studio hides choices the chosen engine
     can't do, the monitor shows "5 s × 20 credits/s at 720p", and each result names its model.

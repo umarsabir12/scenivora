@@ -2,7 +2,7 @@
     on the right that previews the frame's shape and look, reads back the settings, and shows the
     cost. Each engine card names its model and what it costs for the settings picked now.
     video-studio keeps the cards and monitor in step with the form; prompt-enhance runs AI Enhance. %>
-<% engines = @models.to_h { |entry| [ entry.key, { rates: entry.credits_per_second.to_h, durations: entry.durations, qualities: entry.qualities, audio: entry.audio == true } ] } %>
+<% engines = @models.to_h { |entry| [ entry.key, { rates: entry.credits_per_second.to_h, sound_rates: entry.credits_per_second_with_sound.to_h, durations: entry.durations, qualities: entry.qualities, audio: entry.audio == true } ] } %>
 <% all_qualities = @models.flat_map(&:qualities).uniq.sort_by(&:to_i) %>
 <% samples = Creation::IMAGE_STYLES.keys.select { |look| Rails.root.join("app/assets/images/looks/#{look}.jpg").exist? }
                                         .to_h { |look| [ look, asset_path("looks/#{look}.jpg") ] } %>

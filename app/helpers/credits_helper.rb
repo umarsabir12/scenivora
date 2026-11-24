@@ -55,7 +55,9 @@ module CreditsHelper
     ] }
     CreationModels::KINDS.each do |kind|
       groups[CreationsController::TITLES.fetch(kind)] = CreationModels.for(kind).map do |model|
-        rates = if model.credits_per_second then model.credits_per_second.map { |quality, credits| [ credits, "per second · #{quality}" ] }
+        rates = if model.credits_per_second
+                  model.credits_per_second.map { |quality, credits| [ credits, "per second · #{quality}" ] } +
+                    model.credits_per_second_with_sound.to_h.map { |quality, credits| [ credits, "per second · #{quality} with sound" ] }
         elsif model.credits_per_1000_characters then [ [ model.credits_per_1000_characters, "per 1,000 characters" ] ]
         else [ [ model.credits_per_image, "per image" ] ]
         end

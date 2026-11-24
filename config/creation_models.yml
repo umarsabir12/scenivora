@@ -23,6 +23,10 @@
 #              keeps our safety rules intact)
 #   picture_sets_size: true when a starting picture can't be sent with width/height (the
 #              quality is sent as `resolution` instead, and the clip takes the picture's shape)
+#   picture_drops_size: true when a starting picture is sent with no size or quality at all
+#   sound_setting: where the sound switch goes when it isn't settings.audio, as
+#              "<provider>.<setting>" in providerSettings (e.g. google.generateAudio)
+#   credits_per_second_with_sound: the rates when sound is on, for engines that charge more for it
 
 video:
   - key: runware-flux-3-video
@@ -93,6 +97,94 @@ video:
     credits_per_second:
       480p: 5
       768p: 8
+
+  # Added 2026-11-24 from each model's spec on Runware (runware.ai/docs/models/<slug>/schema.json).
+  # These four charge more for sound (credits_per_second_with_sound) and switch it in providerSettings
+  # (sound_setting). Text-to-video needs width and height; with a starting picture Veo takes the quality
+  # as `resolution` and Kling takes no size at all (the clip keeps the picture's shape). Veo always
+  # rewrites the prompt (providerSettings.google.enhancePrompt is fixed on), so our safety text can be
+  # reworded; Kling has no such rewriting. Not yet tested with a real call.
+  - key: runware-veo-3-1-fast
+    name: Lifelike
+    product: Veo 3.1 Fast
+    tagline: Realistic motion with natural sound
+    provider: runware
+    model: "google:3@3"
+    price: "List $0.10 per second at 720p/1080p, $0.15 with sound (no promotion seen, 2026-11-24)"
+    durations: [4, 6, 8]
+    sizes:
+      720p: { landscape: [1280, 720], portrait: [720, 1280] }
+      1080p: { landscape: [1920, 1080], portrait: [1080, 1920] }
+    audio: true
+    sound_setting: google.generateAudio
+    settings: {}
+    picture_sets_size: true
+    credits_per_second:
+      720p: 20
+      1080p: 20
+    credits_per_second_with_sound:
+      720p: 30
+      1080p: 30
+
+  - key: runware-veo-3-1
+    name: Premium
+    product: Veo 3.1
+    tagline: Top realism, with the richest sound
+    provider: runware
+    model: "google:3@2"
+    price: "List $0.20 per second at 720p/1080p, $0.40 with sound (2026-11-24)"
+    durations: [4, 6, 8]
+    sizes:
+      720p: { landscape: [1280, 720], portrait: [720, 1280] }
+      1080p: { landscape: [1920, 1080], portrait: [1080, 1920] }
+    audio: true
+    sound_setting: google.generateAudio
+    settings: {}
+    picture_sets_size: true
+    credits_per_second:
+      720p: 40
+      1080p: 40
+    credits_per_second_with_sound:
+      720p: 80
+      1080p: 80
+
+  - key: runware-kling-3-pro
+    name: Action
+    product: Kling 3.0 Pro
+    tagline: Strong action and camera moves, up to 15 s
+    provider: runware
+    model: "klingai:kling-video@3-pro"
+    price: "List $0.112 per second at 1080p, $0.168 with sound (2026-11-24)"
+    durations: [5, 10, 15]
+    sizes:
+      1080p: { landscape: [1920, 1080], portrait: [1080, 1920], square: [1440, 1440] }
+    audio: true
+    sound_setting: klingai.sound
+    settings: {}
+    picture_drops_size: true
+    credits_per_second:
+      1080p: 23
+    credits_per_second_with_sound:
+      1080p: 34
+
+  - key: runware-kling-2-6-pro
+    name: Motion
+    product: Kling 2.6 Pro
+    tagline: Smooth 1080p motion for less
+    provider: runware
+    model: "klingai:kling-video@2.6-pro"
+    price: "List $0.07 per second at 1080p, $0.14 with sound (2026-11-24)"
+    durations: [5, 10]
+    sizes:
+      1080p: { landscape: [1920, 1080], portrait: [1080, 1920], square: [1440, 1440] }
+    audio: true
+    sound_setting: klingai.sound
+    settings: {}
+    picture_drops_size: true
+    credits_per_second:
+      1080p: 14
+    credits_per_second_with_sound:
+      1080p: 28
 
 image:
   - key: openai-gpt-image-1-mini

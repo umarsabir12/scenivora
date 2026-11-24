@@ -3,7 +3,8 @@ module CreationModels
   KINDS = %w[video image speech].freeze
 
   Model = Data.define(:key, :name, :provider, :model, :price, :credits_per_1000_characters, :credits_per_image,
-                      :credits_per_second, :durations, :sizes, :audio, :settings, :picture_sets_size, :product, :tagline) do
+                      :credits_per_second, :credits_per_second_with_sound, :durations, :sizes, :audio, :sound_setting,
+                      :settings, :picture_sets_size, :picture_drops_size, :product, :tagline) do
     # Video models: the qualities offered, e.g. ["720p", "1080p"].
     def qualities = sizes.to_h.keys
 
@@ -35,10 +36,12 @@ module CreationModels
   end
 
   # Credits for one creation: speech per started 1,000 characters, images per image, video per second
-  # at the chosen quality.
+  # at the chosen quality (at the with-sound rate when the engine charges more for sound and it's on).
   def self.credits_for(model, prompt, options = {})
     if model.credits_per_second
-      options["duration"].to_i * model.credits_per_second.fetch(options["resolution"].to_s, 0).to_i
+      sound = model.credits_per_second_with_sound && ActiveModel::Type::Boolean.new.cast(options["sound"]) != false
+      rates = sound ? model.credits_per_second_with_sound : model.credits_per_second
+      options["duration"].to_i * rates.fetch(options["resolution"].to_s, 0).to_i
     elsif model.credits_per_1000_characters
       (prompt.to_s.length / 1000.0).ceil * model.credits_per_1000_characters
     else

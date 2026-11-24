@@ -26,14 +26,17 @@ export default class extends Controller {
   }
 
   update() {
-    this.priceEngines(Number(this.option("duration") || 0), this.option("resolution") || "")
+    const soundOn = this.soundSwitchTarget.checked
+    this.priceEngines(Number(this.option("duration") || 0), this.option("resolution") || "", soundOn)
     const key = this.element.querySelector("input[name='creation[model_key]']:checked")?.value
-    const engine = this.enginesValue[key] || { rates: {}, durations: [], qualities: [], audio: false }
+    const engine = this.enginesValue[key] || { rates: {}, sound_rates: {}, durations: [], qualities: [], audio: false }
     this.offer(this.durationChoiceTargets, engine.durations.map(String))
     this.offer(this.qualityChoiceTargets, engine.qualities)
     this.soundSwitchTarget.disabled = !engine.audio
-    this.soundNoteTarget.textContent = engine.audio ? "Effects and ambience made with the clip, at no extra cost."
-                                                    : "This engine has no sound switch."
+    const soundCosts = Object.keys(engine.sound_rates || {}).length > 0
+    this.soundNoteTarget.textContent = !engine.audio ? "This engine has no sound switch."
+      : soundCosts ? "Effects and ambience made with the clip. Sound costs extra on this engine."
+      : "Effects and ambience made with the clip, at no extra cost."
 
     const shape = this.constructor.SHAPES[this.option("shape")] || this.constructor.SHAPES.landscape
     const look = this.option("style")
@@ -53,7 +56,7 @@ export default class extends Controller {
     this.lengthTarget.textContent = `${seconds} s`
     this.soundTarget.textContent = engine.audio ? (sound ? "On" : "Off") : "—"
 
-    const rate = engine.rates[quality] || 0
+    const rate = this.rateFor(engine, quality, sound)
     const credits = seconds * rate
     this.breakdownTarget.textContent = `${seconds} s × ${rate} credits/s at ${quality}`
     const short = credits > this.balanceValue
@@ -72,8 +75,15 @@ export default class extends Controller {
     this.update()
   }
 
+  // Credits a second at a quality: the with-sound rate when the engine charges more for sound and
+  // it's on (CreationModels.credits_for does the same on the server).
+  rateFor(engine, quality, sound) {
+    const withSound = sound && engine.audio && (engine.sound_rates || {})[quality]
+    return withSound || engine.rates[quality] || 0
+  }
+
   // Each engine card's price for the length and quality picked, or the nearest it offers.
-  priceEngines(seconds, quality) {
+  priceEngines(seconds, quality, sound) {
     this.engineCardTargets.forEach((card) => {
       const engine = this.enginesValue[card.dataset.key]
       if (!engine) return
@@ -81,7 +91,7 @@ export default class extends Controller {
       const length = engine.durations.find((value) => value >= seconds) ?? Math.max(...engine.durations)
       const fits = engine.qualities.includes(quality) ? quality
         : engine.qualities.find((value) => parseInt(value) >= parseInt(quality)) ?? engine.qualities.at(-1)
-      const rate = engine.rates[fits] || 0
+      const rate = this.rateFor(engine, fits, sound)
       card.querySelector("[data-price]").textContent = length * rate
       card.querySelector("[data-rate]").textContent = `${rate}/s at ${fits}${length < seconds ? ` · ${length} s max` : ""}`
     })

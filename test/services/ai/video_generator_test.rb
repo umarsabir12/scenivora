@@ -151,6 +151,43 @@ class Ai::VideoGeneratorTest < ActiveSupport::TestCase
     assert_nil task[:width]
   end
 
+  test "Veo 3.1 switches sound in Google's settings, needs a size without a picture and the quality with one" do
+    http = http_finishing_after(0)
+    call(generator(http, key: "runware-veo-3-1-fast"), duration: 6, resolution: "1080p", sound: false)
+    task = http.posts.first.sole
+    assert_equal [ "google:3@3", 1920, 1080, 6 ], task.values_at(:model, :width, :height, :duration)
+    assert_equal({ google: { generateAudio: false } }, task[:providerSettings])
+    assert_nil task[:settings], "Veo has no settings.audio"
+    assert_nil task[:resolution]
+
+    http = http_finishing_after(0)
+    call(generator(http, key: "runware-veo-3-1"), duration: 8, resolution: "720p", image: "\xFF\xD8".b)
+    task = http.posts.first.sole
+    assert_equal "720p", task[:resolution]
+    assert_nil task[:width]
+    assert_equal({ google: { generateAudio: true } }, task[:providerSettings])
+  end
+
+  test "Kling switches sound in its own settings, and with a picture sends no size at all" do
+    http = http_finishing_after(0)
+    call(generator(http, key: "runware-kling-3-pro"), duration: 15, resolution: "1080p", shape: "square")
+    task = http.posts.first.sole
+    assert_equal [ "klingai:kling-video@3-pro", 1440, 1440, 15 ], task.values_at(:model, :width, :height, :duration)
+    assert_equal({ klingai: { sound: true } }, task[:providerSettings])
+
+    http = http_finishing_after(0)
+    call(generator(http, key: "runware-kling-2-6-pro"), duration: 10, resolution: "1080p", image: "\xFF\xD8".b, sound: false)
+    task = http.posts.first.sole
+    assert_nil task[:width]
+    assert_nil task[:resolution]
+    assert_equal({ klingai: { sound: false } }, task[:providerSettings])
+  end
+
+  test "Veo refuses a square clip and a 5-second one, which it doesn't make" do
+    assert_raises(ArgumentError) { call(generator(http_finishing_after(0), key: "runware-veo-3-1-fast"), duration: 4, shape: "square") }
+    assert_raises(ArgumentError) { call(generator(http_finishing_after(0), key: "runware-veo-3-1-fast"), duration: 5) }
+  end
+
   test "a length or quality the engine doesn't offer is refused before anything is sent" do
     http = SequenceHttp.new(ACCEPTED)
 

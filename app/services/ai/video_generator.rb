@@ -70,13 +70,21 @@ module Ai
       task = { taskType: "videoInference", taskUUID: task_uuid, model: spec.model,
                positivePrompt: "#{prompt.strip}\n\n#{rules} #{NO_MARKS}", duration: duration,
                outputFormat: "MP4", includeCost: true, deliveryMethod: "async" }
+      # With a starting picture some engines take the quality instead of a size (picture_sets_size),
+      # and Kling takes neither: the clip has the picture's shape (picture_drops_size).
       if image && spec.picture_sets_size
         task[:resolution] = resolution
-      else
+      elsif !(image && spec.picture_drops_size)
         task.merge!(width: width, height: height)
       end
-      settings = spec.settings.to_h.merge(spec.audio ? { "audio" => sound } : {})
+      settings = spec.settings.to_h
+      settings = settings.merge("audio" => sound) if spec.audio && spec.sound_setting.blank?
       task[:settings] = settings.transform_keys(&:to_sym) if settings.any?
+      # Veo and Kling switch sound in providerSettings (sound_setting, e.g. "google.generateAudio").
+      if spec.audio && spec.sound_setting.present?
+        provider, name = spec.sound_setting.split(".", 2)
+        task[:providerSettings] = { provider.to_sym => { name.to_sym => sound } }
+      end
       task[:inputs] = { frameImages: [ "data:#{image_type};base64,#{Base64.strict_encode64(image)}" ] } if image
 
       _status, body = client.post([ task ])

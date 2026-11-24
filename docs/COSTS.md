@@ -112,6 +112,18 @@ length, or several hundred scripts with no voice-over.
   - **MiniMax H3 Lite (`minimax:h3@lite`):** $0.025/s at 480p, $0.04 at 768p (no 720p). A 50%
     promotion was running. 4–15 s.
   - FLUX 3 Video's $0.04/s is its draft mode only, which can't start from a picture.
+- **Veo and Kling on Runware** (each model's schema.json read 2026-11-24; list prices, not yet
+  measured; no promotion seen). Sound costs extra on all four:
+  - **Veo 3.1 Fast (`google:3@3`):** $0.10/s at 720p/1080p, $0.15 with sound ($0.30 / $0.35 at 4K,
+    not offered). 4, 6 or 8 s. 16:9 or 9:16 only. Prompt rewriting is always on.
+  - **Veo 3.1 (`google:3@2`):** $0.20/s at 720p/1080p, $0.40 with sound ($0.40 / $0.60 at 4K, not
+    offered). Same lengths and shapes as Fast.
+  - **Kling 3.0 Pro (`klingai:kling-video@3-pro`):** $0.112/s at 1080p, $0.168 with sound. 3–15 s
+    (we offer 5, 10, 15). 16:9, 9:16 or 1:1.
+  - **Kling 2.6 Pro (`klingai:kling-video@2.6-pro`):** $0.07/s at 1080p, $0.14 with sound. 5 or 10 s.
+  - Credits (2× list): Lifelike 20/30 per second (silent/with sound), Premium 40/80, Action 23/34,
+    Motion 14/28. A 6 s Veo 3.1 Fast clip with sound: 180 credits, about $0.90 list. A 10 s Kling 3.0
+    Pro clip with sound: 340 credits, about $1.68 list.
   - Licences: no page states commercial-use terms for the output.
 - **Documentary extras** (picked on the new-video form, charged in credits when made):
   - AI images: 5 credits each, one for every scene with no fitting real picture, with no cap (the
