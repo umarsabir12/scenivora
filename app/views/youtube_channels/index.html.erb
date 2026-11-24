@@ -1,0 +1,48 @@
+<% content_for :title, "YouTube · Scenivora" %>
+<%# Connected YouTube channels, styled like the studios (studio.css): connect one through Google's
+    sign-in, see which are connected, disconnect. %>
+<div class="studio mx-auto max-w-4xl space-y-8">
+  <header>
+    <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Account · YouTube
+    </p>
+    <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
+      Your <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">channels</span>
+    </h1>
+    <p class="mt-2 max-w-xl text-sm text-zinc-400">Connect a YouTube channel to upload finished videos from the Publish step. Google asks which account or brand channel to connect, and you can disconnect any time.</p>
+  </header>
+
+  <section class="studio-glow rounded-2xl bg-[#0d0f15] p-6 sm:p-7">
+    <% if @channels.any? %>
+      <ul class="divide-y divide-white/5" role="list" data-testid="youtube-channels">
+        <% @channels.each do |channel| %>
+          <li class="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
+            <% if channel.thumbnail_url.present? %>
+              <%= image_tag channel.thumbnail_url, alt: "", class: "size-11 rounded-full", referrerpolicy: "no-referrer" %>
+            <% else %>
+              <span class="size-11 rounded-full bg-white/[.06]"></span>
+            <% end %>
+            <div class="min-w-0 flex-1">
+              <p class="truncate font-semibold text-zinc-100"><%= channel.title %></p>
+              <p class="studio-mono text-[11px] text-zinc-500">Connected <%= channel.updated_at.to_date.to_fs(:long) %> · <%= link_to "Open channel", channel.url, target: "_blank", rel: "noopener", class: "hover:text-zinc-300" %></p>
+            </div>
+            <%= button_to "Disconnect", youtube_channel_path(channel), method: :delete,
+                  form: { data: { turbo_confirm: "Disconnect #{channel.title}? Scenivora won't be able to upload to it until you connect it again." } },
+                  class: "rounded-lg border border-white/10 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-red-400/40 hover:text-red-300" %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="text-sm text-zinc-400">No channel connected yet.</p>
+    <% end %>
+
+    <div class="mt-6 border-t border-white/5 pt-5">
+      <% if @configured %>
+        <%= button_to "Connect a YouTube channel", connect_youtube_channels_path, data: { turbo: false },
+              class: "rounded-xl bg-[#f4b545] px-4 py-2.5 text-sm font-semibold text-black transition hover:bg-[#f7c76a]" %>
+      <% else %>
+        <p class="text-sm text-zinc-500">YouTube sign-in isn't set up on this server yet.</p>
+      <% end %>
+    </div>
+  </section>
+</div>

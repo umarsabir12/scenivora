@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_19_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -201,6 +201,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_100000) do
     t.index ["voice_name"], name: "index_voice_samples_on_voice_name", unique: true
   end
 
+  create_table "youtube_channels", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "channel_id", null: false
+    t.string "title", null: false
+    t.string "thumbnail_url"
+    t.text "refresh_token", null: false
+    t.string "scopes", default: "", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "channel_id"], name: "index_youtube_channels_on_user_id_and_channel_id", unique: true
+    t.index ["user_id"], name: "index_youtube_channels_on_user_id"
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "api_usages", "creations"
@@ -214,4 +227,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_100000) do
   add_foreign_key "scene_images", "scenes"
   add_foreign_key "scenes", "projects"
   add_foreign_key "scripts", "projects"
+  add_foreign_key "youtube_channels", "users"
 end

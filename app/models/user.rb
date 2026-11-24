@@ -7,6 +7,7 @@ class User < ApplicationRecord
   has_many :credit_transactions, dependent: :destroy
   has_many :creations, dependent: :destroy
   has_many :api_usages, dependent: :destroy
+  has_many :youtube_channels, dependent: :destroy
 
   normalizes :email, with: ->(email) { email.strip.downcase }
 
