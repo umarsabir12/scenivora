@@ -1,11 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 
-// AI Enhance on Video studio: sends the shot description (with the form's length, shape and whether
-// it starts from a picture) to the server, puts the rewritten version in its place, and keeps the
-// user's own text for Undo.
+// AI Enhance on Video studio and on film shots: sends the shot description (with its length, shape
+// and whether it starts from a picture: the Video studio form's fields, or the values a film shot
+// gives) to the server, puts the rewritten version in its place, and keeps the user's own text for
+// Undo. Either change is announced as typing, so a film shot's description saves itself.
 export default class extends Controller {
   static targets = ["input", "button", "undo", "status"]
-  static values = { url: String }
+  static values = { url: String, duration: String, shape: String, picture: Boolean }
 
   async enhance() {
     const prompt = this.inputTarget.value.trim()
@@ -14,9 +15,9 @@ export default class extends Controller {
     const form = this.element.closest("form")
     const body = new FormData()
     body.append("prompt", prompt)
-    body.append("duration", form.querySelector("input[name='creation[options][duration]']:checked")?.value || "")
-    body.append("shape", form.querySelector("input[name='creation[options][shape]']:checked")?.value || "")
-    const picture = form.querySelector("input[name='creation[start_from]']") || form.querySelector("input[type=file]")?.files.length
+    body.append("duration", this.durationValue || form.querySelector("input[name='creation[options][duration]']:checked")?.value || "")
+    body.append("shape", this.shapeValue || form.querySelector("input[name='creation[options][shape]']:checked")?.value || "")
+    const picture = this.pictureValue || form.querySelector("input[name='creation[start_from]']") || form.querySelector("input[type=file]")?.files.length
     body.append("starts_from_picture", picture ? "true" : "false")
 
     this.buttonTarget.disabled = true
@@ -32,6 +33,7 @@ export default class extends Controller {
 
       this.original = this.inputTarget.value
       this.inputTarget.value = data.prompt
+      this.typed()
       this.undoTarget.hidden = false
       this.say("Enhanced. Edit it as you like, or undo.")
     } catch {
@@ -45,9 +47,14 @@ export default class extends Controller {
     if (this.original === undefined) return
 
     this.inputTarget.value = this.original
+    this.typed()
     this.original = undefined
     this.undoTarget.hidden = true
     this.say("")
+  }
+
+  typed() {
+    this.inputTarget.dispatchEvent(new Event("input", { bubbles: true }))
   }
 
   say(message) {

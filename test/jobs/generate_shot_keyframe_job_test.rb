@@ -23,16 +23,16 @@ class GenerateShotKeyframeJobTest < ActiveJob::TestCase
     @user = users(:one)
     @user.update!(credits_balance: 20)
     @film = Film.start!(@user)
-    @film.update!(options: @film.options.merge("style" => "watercolor", "shape" => "portrait"))
+    @film.update!(options: @film.options.merge("shape" => "portrait"))
     @shot = @film.shots.first
-    @shot.update!(prompt: "A rider at dawn")
+    @shot.update!(prompt: "A rider at dawn", options: @shot.options.merge("style" => "watercolor"))
   end
 
   def run_job(images)
     with_stubbed_new(Ai::ImageGenerator, images) { GenerateShotKeyframeJob.perform_now(@shot, 5) }
   end
 
-  test "makes the description in the film's look and shape, and the shot starts from it" do
+  test "makes the description in the shot's look and the film's shape, and the shot starts from it" do
     images = FakeImages.new
 
     run_job(images)

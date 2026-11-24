@@ -11,11 +11,10 @@ class FilmsController < ApplicationController
     @models = CreationModels.for("video")
   end
 
-  # Title, or the settings every new take is made with.
+  # The title and the shape (each shot has its own engine, look, quality and sound).
   def update
-    attributes = params.expect(film: [ :title, :model_key, { options: %i[style shape resolution sound] } ])
-    if @film.change_settings!(title: attributes[:title], model_key: attributes[:model_key] || @film.model_key,
-                              options: attributes[:options].to_h)
+    attributes = params.expect(film: [ :title, { options: %i[shape] } ])
+    if @film.change_settings!(title: attributes[:title], shape: attributes.dig(:options, :shape))
       redirect_to film_path(@film)
     else
       redirect_to film_path(@film), alert: @film.errors.full_messages.to_sentence

@@ -1,9 +1,10 @@
 require "tmpdir"
 
-# One shot of a Film: what happens, how long it runs, its engine (the film's unless picked), where
-# its takes start from, and its takes (video creations). A take is a draft (the cheapest engine at
-# 480p, to check the motion) or final (the shot's engine at the film's quality). The take in the
-# film is the one the user starred, or else the newest finished final take, or else draft.
+# One shot of a Film: what happens, how long it runs, its engine, look, quality and sound (a new shot
+# copies the shot before, so the cuts match unless the user changes one), where its takes start from,
+# and its takes (video creations). A take is a test clip (`draft`: the cheapest engine at 480p, to
+# check the motion) or final (the shot's engine at its quality). The take in the film is the one the
+# user starred, or else the newest finished final take, or else a test clip.
 class FilmShot < ApplicationRecord
   DRAFT_MODEL_KEY = "runware-minimax-h3-lite".freeze
   DRAFT_QUALITY = "480p".freeze
@@ -16,6 +17,8 @@ class FilmShot < ApplicationRecord
     "Static" => "a still, locked-off camera", "Dawn" => "at dawn", "Golden hour" => "in golden-hour light", "Night" => "at night"
   }.freeze
   KEYFRAME_SIZES = { "landscape" => "1536x1024", "portrait" => "1024x1536", "square" => "1024x1024" }.freeze
+  # What each shot picks for itself (in options); the shape is the film's.
+  SETTINGS = %w[style resolution sound].freeze
 
   belongs_to :film, inverse_of: :shots
   belongs_to :take, class_name: "Creation", optional: true
@@ -28,9 +31,12 @@ class FilmShot < ApplicationRecord
   validate :known_engine
   validate :offered_duration
   validate :start_image_file
+  validate :known_settings
+  before_validation :copy_settings, on: :create
   before_validation -> { self.position ||= (film.shots.maximum(:position) || 0) + 1 }, on: :create
   before_validation -> { self.model_key = model_key.presence }
-  before_validation -> { self.duration = nearest_duration(duration) if engine }, if: :model_key_changed?
+  before_validation :fit_engine, if: :model_key_changed?
+  before_validation -> { self.options = options.merge("sound" => ActiveModel::Type::Boolean.new.cast(options["sound"]) != false) }, if: -> { options.key?("sound") }
 
   def number
     film.shots.index(self).to_i + 1
@@ -47,6 +53,15 @@ class FilmShot < ApplicationRecord
 
   def draft_engine
     CreationModels.find("video", DRAFT_MODEL_KEY)
+  end
+
+  # Shots made before these moved to the shot fall back to the film's.
+  def style = options["style"].presence || film.style
+  def resolution = options["resolution"].presence || film.resolution
+  def sound? = options.key?("sound") ? options["sound"] != false : film.sound?
+
+  def settings
+    { "style" => style, "resolution" => resolution, "sound" => sound? }
   end
 
   def chosen_take
@@ -69,13 +84,13 @@ class FilmShot < ApplicationRecord
 
   def making_keyframe? = keyframe_status == "pending"
 
-  # The engine and options a draft or final take is made with: the nearest length the engine
-  # offers, and for a final take the film's quality (or the engine's nearest).
+  # The engine and options a test clip (draft) or final take is made with: the film's shape, the
+  # shot's look, the nearest length the engine offers, and for a final take the shot's quality.
   def take_settings(draft: false)
     model = draft ? draft_engine : engine
-    quality = draft ? DRAFT_QUALITY : nearest_quality(model, film.resolution)
-    options = film.options.merge("duration" => nearest_duration(duration, model), "resolution" => quality,
-                                 "sound" => film.sound? && model.audio == true, "draft" => draft)
+    quality = draft ? DRAFT_QUALITY : nearest_quality(model, resolution)
+    options = film.options.merge(settings).merge("duration" => nearest_duration(duration, model), "resolution" => quality,
+                                                 "sound" => sound? && model.audio == true, "draft" => draft)
     [ model, options ]
   end
 
@@ -125,6 +140,23 @@ class FilmShot < ApplicationRecord
   end
 
   private
+    # A new shot starts as the shot before it (engine, look, quality, sound, length), or the film's
+    # defaults for the first one.
+    def copy_settings
+      before = film.shots.where.not(id: nil).last
+      self.model_key ||= before&.engine&.key || film.model_key
+      self.options = (before ? before.settings : film.options.slice(*SETTINGS)).merge(options.to_h)
+      self.duration ||= before&.duration || engine.durations.first
+    end
+
+    # A new engine may not offer the shot's length or quality: each moves to the nearest it does.
+    def fit_engine
+      return unless engine
+
+      self.duration = nearest_duration(duration)
+      self.options = options.merge("resolution" => nearest_quality(engine, resolution)) if options["resolution"]
+    end
+
     def nearest_quality(model, quality)
       return quality if model.qualities.include?(quality)
 
@@ -137,6 +169,11 @@ class FilmShot < ApplicationRecord
         creation.file.open { |clip| ffmpeg.last_frame(clip.path, frame) }
         ActiveStorage::Blob.create_and_upload!(io: File.open(frame, "rb"), filename: "shot-#{id}-start.jpg", content_type: "image/jpeg")
       end
+    end
+
+    def known_settings
+      errors.add(:base, "Choose a look") unless Creation::IMAGE_STYLES.key?(style)
+      errors.add(:base, "This engine doesn't make #{resolution} clips") if engine && engine.qualities.exclude?(resolution)
     end
 
     def known_engine

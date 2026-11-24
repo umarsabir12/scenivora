@@ -1,6 +1,8 @@
 # Video studio's "Direct multiple clips": an ordered list of shots, each made as its own AI clip
-# (a take), then joined into one film. Every shot uses the film's engine, look, shape, quality and
-# sound, so the cuts match. Takes are charged as Video studio clips; joining them is free (ffmpeg).
+# (a take), then joined into one film. The film sets the title and shape; each shot picks its engine,
+# look, quality and sound (copied from the shot before, so the cuts match unless changed; `model_key`
+# and `options` here are the first shot's defaults). Takes are charged as Video studio clips; joining
+# them is free (ffmpeg).
 class Film < ApplicationRecord
   MAX_TITLE = 80
   MAX_SHOTS = 20
@@ -66,9 +68,13 @@ class Film < ApplicationRecord
     options.merge("duration" => seconds)
   end
 
-  # [width, height] the film is joined at: the engine's size for its quality and shape.
+  # [width, height] the film is joined at: its shape at the best quality among the chosen takes (a
+  # 720p take and a 1080p take join at 1080p), in even sizes ffmpeg can encode.
   def frame_size
-    model.sizes.to_h.fetch(resolution).fetch(shape)
+    lines = shots.filter_map { |shot| shot.chosen_take&.resolution.to_i }.max
+    lines = resolution.to_i if lines.to_i.zero?
+    wide = (lines * 16 / 9.0 / 2).round * 2
+    { "portrait" => [ lines, wide ], "square" => [ lines, lines ] }.fetch(shape, [ wide, lines ])
   end
 
   def seconds = shots.sum(&:duration)
@@ -82,21 +88,9 @@ class Film < ApplicationRecord
     shots.any? && shots.all?(&:chosen_take) && !joining?
   end
 
-  # A new engine may not offer a shot's length or the film's quality: each moves to the nearest
-  # one it does. Takes already made stay as they are.
-  def change_settings!(model_key:, options:, title: nil)
-    assign_attributes(title: title.nil? ? self.title : title.strip, model_key: model_key,
-                      options: self.options.merge(options.to_h.slice(*DEFAULT_OPTIONS.keys)))
-    return false unless valid?
-
-    if model.qualities.exclude?(resolution)
-      self.options = self.options.merge("resolution" => model.qualities.find { |q| q.to_i >= resolution.to_i } || model.qualities.last)
-    end
-    transaction do
-      save!
-      shots.each { |shot| shot.update!(duration: shot.nearest_duration(shot.duration)) }
-    end
-    true
+  # The title and the shape, the two things every shot shares. Takes already made stay as they are.
+  def change_settings!(title: nil, shape: nil)
+    update(title: title.nil? ? self.title : title.strip, options: shape ? options.merge("shape" => shape) : options)
   end
 
   private

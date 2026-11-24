@@ -16,6 +16,7 @@ class FilmTest < ActiveSupport::TestCase
     @film = Film.start!(@user)
     # Most tests price takes on FLUX, the most expensive engine; a new film starts on Wan (below).
     @film.update!(model_key: "runware-flux-3-video")
+    @film.shots.first.update!(model_key: "runware-flux-3-video")
   end
 
   def take_for(shot, status: "ready")
@@ -31,7 +32,30 @@ class FilmTest < ActiveSupport::TestCase
     assert_equal "runware-wan-3", film.model_key
     assert_equal({ "style" => "cinematic", "shape" => "landscape", "resolution" => "720p", "sound" => true }, film.options)
     assert_equal [ 5 ], film.shots.map(&:duration)
+    assert_equal [ "runware-wan-3", { "style" => "cinematic", "resolution" => "720p", "sound" => true } ],
+                 [ film.shots.first.model_key, film.shots.first.options ]
     assert_equal [ 1280, 720 ], film.frame_size
+  end
+
+  test "a new shot copies the engine, look, quality, sound and length of the shot before" do
+    first = @film.shots.first
+    first.update!(duration: 10, options: { "style" => "watercolor", "resolution" => "1080p", "sound" => "0" })
+
+    second = @film.shots.create!
+    assert_equal [ "runware-flux-3-video", 10 ], [ second.model_key, second.duration ]
+    assert_equal({ "style" => "watercolor", "resolution" => "1080p", "sound" => false }, second.settings)
+    assert_equal({ "style" => "watercolor", "resolution" => "1080p", "sound" => false }, second.take_settings.last.slice(*FilmShot::SETTINGS))
+  end
+
+  test "the film joins at its shape and the best quality among the chosen takes" do
+    shot = @film.shots.first
+    take_for(shot).update!(options: @film.take_options(5).merge("resolution" => "1080p"))
+    assert_equal [ 1920, 1080 ], @film.reload.frame_size
+
+    @film.change_settings!(shape: "portrait")
+    assert_equal [ 1080, 1920 ], @film.reload.frame_size
+    @film.change_settings!(shape: "square")
+    assert_equal [ 1080, 1080 ], @film.reload.frame_size
   end
 
   test "opening Direct multiple clips again reuses an untouched film instead of making another" do
@@ -63,22 +87,24 @@ class FilmTest < ActiveSupport::TestCase
     assert_equal 340, @film.credits_to_finish
   end
 
-  test "changing engine moves each shot and the quality to what the new engine offers" do
-    @film.shots.first.update!(duration: 20)
-    @film.shots.create!(duration: 5)
+  test "changing a shot's engine moves its length and quality to what the new engine offers" do
+    shot = @film.shots.first
+    shot.update!(duration: 20)
 
-    assert @film.change_settings!(model_key: "runware-minimax-h3-lite", options: { "resolution" => "720p", "sound" => "0" })
+    assert shot.update(model_key: "runware-minimax-h3-lite", options: shot.options.merge("sound" => "0"))
 
-    @film.reload
-    assert_equal "768p", @film.resolution
-    assert_not @film.sound?
-    assert_equal [ 15, 5 ], @film.shots.map(&:duration)
+    shot.reload
+    assert_equal [ 15, "768p" ], [ shot.duration, shot.resolution ]
+    assert_not shot.sound?
   end
 
-  test "an unknown engine or look is refused" do
-    assert_not @film.change_settings!(model_key: "nope", options: {})
-    assert_not Film.find(@film.id).change_settings!(model_key: @film.model_key, options: { "style" => "neon" })
-    assert_equal "runware-flux-3-video", @film.reload.model_key
+  test "an unknown engine, look, quality or shape is refused" do
+    shot = @film.shots.first
+    assert_not shot.update(model_key: "nope")
+    assert_not FilmShot.find(shot.id).update(options: { "style" => "neon" })
+    assert_not FilmShot.find(shot.id).update(options: { "resolution" => "4k" })
+    assert_not @film.change_settings!(shape: "round")
+    assert_equal [ "runware-flux-3-video", "cinematic", "720p" ], [ shot.reload.model_key, shot.style, shot.resolution ]
   end
 
   test "the take in the film is the one picked, or else the newest finished one" do
@@ -121,7 +147,7 @@ class FilmTest < ActiveSupport::TestCase
     assert second.reload.waiting_on_previous?
   end
 
-  test "a draft take is the cheapest engine at 480p, a final take the shot's engine at the film's quality" do
+  test "a test clip is the cheapest engine at 480p, a final take the shot's engine at its quality" do
     shot = @film.shots.first
     shot.update!(duration: 20)
 

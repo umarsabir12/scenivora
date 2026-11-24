@@ -633,28 +633,36 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
     "altered or synthetic content" set to Yes.
     Under "Direct a shot" comes **Direct multiple clips** (`creations/_films`): **New film** opens a
     film page (`/create/video/films/:id`, `FilmsController`, `films/show`; an untouched empty film is
-    reused rather than making another, `Film.open_for`) with one engine (Wan 3.0 by default), look,
-    shape, quality and sound for every shot, so the cuts match, and a shot list of up to 20 shots
-    (`Film`, `FilmShot`). The settings save as soon as one changes, and the page shows about what a
-    final take of every shot costs. Each shot card (`films/_shot`, `film_shot_controller.js`) has:
-    - its **engine** ("Film default" or any Video studio engine; the length moves to one it offers),
-      **↑ ↓** and **Remove** (a removed shot's takes stay in My media);
-    - a **start frame**: **Generate** (an AI picture of the description in the film's look and
-      shape, `GenerateShotKeyframeJob` with `IMAGE_PROVIDER`, the AI image price in credits),
-      **Upload**, or **Use last frame of shot N** (on by default after the first shot: the last
-      frame of that shot's take, cut with ffmpeg for free, so the action carries on across the cut);
+    reused rather than making another, `Film.open_for`). The top holds only the film's **title** and
+    **shape** (Landscape, Portrait or Square, the same for every shot) and about what a final take of
+    every shot costs; then a shot list of up to 20 shots (`Film`, `FilmShot`). Each shot card
+    (`films/_shot`, `film_shot_controller.js`) has:
+    - **↑ ↓** and **Remove** (a removed shot's takes stay in My media);
+    - its own **engine** (Wan 3.0 for a new film), **look**, **quality**, **length** and **sound**
+      (`FilmShot#options`), each saved as soon as it changes. A new shot copies the shot before, so
+      the cuts match unless the user changes one; a new engine moves the length and quality to the
+      nearest it offers;
+    - a **start frame** (optional, with **Clear**): **Generate** (an AI picture of the description
+      in the shot's look and the film's shape, `GenerateShotKeyframeJob` with `IMAGE_PROVIDER`, the
+      AI image price in credits), **Upload**, **My media** (a picker of the user's Image studio
+      pictures, `media_picker_controller.js`; the shot uses that file, nothing is copied), or **End
+      of shot N** (on by default after the first shot: the last frame of that shot's take, cut with
+      ffmpeg for free, so the action carries on across the cut);
     - a **description** with quick words (Wide, Close-up, Push-in, Dawn... `FilmShot::CHIPS`) that
       add their phrase to it. It saves itself as it's typed (`film_autosave_controller.js`, a JSON
       PATCH), and any button on the page waits for that save first, so a take is never made from
-      older text; the start-picture and take buttons unlock as soon as there's a description;
+      older text; the start-picture and take buttons unlock as soon as there's a description.
+      **AI Enhance** (the same `Ai::PromptEnhancer` as Video studio, with Undo) rewrites it as a
+      detailed shot;
     - its **takes** T1, T2... (★ is the one in the film: the starred take, else the newest final
-      take, else draft), **+** for another of the last kind, the **length**, and two buttons:
-      **Draft** (MiniMax H3 Lite at 480p, to check the motion cheaply) and **Final take** (the
-      shot's engine at the film's quality). Takes are Video studio clips
+      take, else a test clip), **+** for another of the last kind, and two buttons: **Test clip**
+      (MiniMax H3 Lite at 480p, a cheap preview to check the motion; `draft` in the code) and
+      **Final take** (the shot's engine at its quality). Takes are Video studio clips
       (`FilmShotsController#take`, `Creation` with `film_shot_id`, draft ones `options["draft"]`),
       charged and refunded the same way; a cut last frame is deleted again if its take can't start.
-      **Join the film** is free (it warns, and asks first, when a shot only has a draft take):
-    `JoinFilmJob` brings each chosen take to the film's size, 24 fps and a stereo track (silent
+      **Join the film** is free (it warns, and asks first, when a shot only has a test clip):
+    `JoinFilmJob` brings each chosen take to the film's size (its shape at the best quality among the
+    chosen takes), 24 fps and a stereo track (silent
     for a take without sound) and joins them into one MP4 to watch and download. Changing a take
     or the settings doesn't touch takes already made; join again to update the film. Takes are
     listed on the film page, not in Video studio's "Your results".

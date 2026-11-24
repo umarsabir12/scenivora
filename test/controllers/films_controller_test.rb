@@ -56,11 +56,13 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
     film = new_film
     shot = film.shots.first
 
-    patch film_url(film), params: { film: { title: "Desert ride", model_key: "runware-wan-3", options: { style: "photo", resolution: "1080p" } } }
-    assert_equal [ "Desert ride", "runware-wan-3", "photo", "1080p" ], [ film.reload.title, film.model_key, film.style, film.resolution ]
+    patch film_url(film), params: { film: { title: "Desert ride", model_key: "runware-flux-3-video", options: { shape: "square", style: "neon" } } }
+    assert_equal [ "Desert ride", "runware-wan-3", "square" ], [ film.reload.title, film.model_key, film.shape ], "only the title and shape are the film's"
+    patch film_url(film), params: { film: { options: { shape: "landscape" } } }
 
-    patch film_shot_url(film, shot), params: { film_shot: { prompt: "A rider crests a dune", duration: 10 } }
-    assert_equal [ "A rider crests a dune", 10 ], [ shot.reload.prompt, shot.duration ]
+    patch film_shot_url(film, shot), params: { film_shot: { prompt: "A rider crests a dune", duration: 10, model_key: "runware-wan-3",
+                                                            options: { style: "photo", resolution: "1080p", sound: "1" } } }
+    assert_equal [ "A rider crests a dune", 10, "photo", "1080p" ], [ shot.reload.prompt, shot.duration, shot.style, shot.resolution ]
 
     assert_enqueued_with(job: GenerateCreationJob) do
       post take_film_shot_url(film, shot)
@@ -73,6 +75,7 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
     post film_shots_url(film)
     second = film.shots.reload.last
     assert_equal "previous", second.start_source, "a new shot carries on from the one before"
+    assert_equal [ "runware-wan-3", "photo", "1080p", 10 ], [ second.model_key, second.style, second.resolution, second.duration ]
 
     patch film_shot_url(film, second), params: { film_shot: { prompt: "He rides down" } }
     post take_film_shot_url(film, second)
@@ -137,7 +140,7 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "a shot card has the engine, start frame, quick words, takes, draft and final" do
+  test "a shot card has its settings, start frame, quick words, AI Enhance, takes, test clip and final" do
     film = new_film
     shot = film.shots.first
     shot.update!(prompt: "A rider at dawn")
@@ -147,19 +150,49 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
     get film_url(film)
 
     assert_select "##{ActionView::RecordIdentifier.dom_id(shot)}" do
-      assert_select "select[name='film_shot[model_key]'] option[value='']", "Engine: Film default"
+      assert_select "select[name='film_shot[model_key]'] option[selected][value=?]", "runware-wan-3"
+      assert_select "select[name='film_shot[options][style]'] option[selected][value=cinematic]"
+      assert_select "select[name='film_shot[options][resolution]'] option[selected]", "720p"
+      assert_select "select[name='film_shot[duration]'] option[selected]", "5 s"
+      assert_select "input[type=checkbox][name='film_shot[options][sound]'][checked]"
       assert_select "form[action=?] button", keyframe_film_shot_path(film, shot), text: /Generate · 5 cr/
       assert_select "input[type=file][name='film_shot[start_image]']"
-      assert_select "button", text: /Use last frame/, count: 0
+      assert_select "button[data-action='media-picker#open'][data-media-picker-url-param=?]", film_shot_path(film, shot), text: "My media"
+      assert_select "button", text: /End of shot/, count: 0
+      assert_select "form[data-controller=prompt-enhance] button[data-action='prompt-enhance#enhance']", text: /AI Enhance/
       assert_select "button[data-phrase]", count: FilmShot::CHIPS.size
       assert_select "button[data-film-shot-target=takeButton]", text: /T1 ★/
-      assert_select "form[action=?] button", take_film_shot_path(film, shot, draft: "1"), text: /Draft · 25 cr/
+      assert_select "form[action=?] button", take_film_shot_path(film, shot, draft: "1"), text: /Test clip · 25 cr/
       assert_select "form[action=?] button", take_film_shot_path(film, shot), text: /Final take · 100 cr/
     end
-    assert_select "##{ActionView::RecordIdentifier.dom_id(film.shots.last)} button", text: "Use last frame of shot 1"
+    assert_select "##{ActionView::RecordIdentifier.dom_id(film.shots.last)} button", text: "End of shot 1"
+    assert_select "select[name='film[model_key]']", 0
+    assert_select "input[type=radio][name='film[options][shape]']", Creation::VIDEO_SHAPES.size
   end
 
-  test "a draft take is charged at the draft engine's price" do
+  test "a shot starts from a picture picked from My media, only the user's own" do
+    film = new_film
+    shot = film.shots.first
+    picture = @user.creations.create!(kind: "image", model_key: "openai-gpt-image-1-mini", prompt: "A rider", status: "ready",
+                                      options: { "style" => "photo", "size" => "1536x1024" })
+    picture.file.attach(io: File.open(file_fixture("scene.png")), filename: "rider.png", content_type: "image/png")
+
+    get film_url(film)
+    assert_select "dialog button[name='film_shot[start_creation_id]'][value=?]", picture.id.to_s
+
+    patch film_shot_url(film, shot), params: { film_shot: { start_creation_id: picture.id } }
+    assert shot.reload.starts_from_image?
+    assert_equal picture.file.blob, shot.start_image.blob
+
+    other = users(:two).creations.create!(kind: "image", model_key: "openai-gpt-image-1-mini", prompt: "Not mine", status: "ready",
+                                          options: { "style" => "photo", "size" => "1536x1024" })
+    other.file.attach(io: File.open(file_fixture("scene.png")), filename: "other.png", content_type: "image/png")
+    patch film_shot_url(film, shot), params: { film_shot: { start_creation_id: other.id } }
+    assert_response :not_found
+    assert_equal picture.file.blob, shot.reload.start_image.blob
+  end
+
+  test "a test clip is charged at the draft engine's price" do
     film = new_film
     shot = film.shots.first
     shot.update!(prompt: "Waves")
@@ -169,7 +202,7 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
     take = shot.takes.last
     assert_equal [ "runware-minimax-h3-lite", 25 ], [ take.model_key, take.credits_charged ]
     assert take.draft?
-    assert_match "Making a draft take of shot 1", flash[:notice]
+    assert_match "Making a test clip of shot 1", flash[:notice]
   end
 
   test "Generate charges for a start picture and Upload sets one" do
@@ -211,7 +244,7 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to film_url(film)
   end
 
-  test "joining asks first when a shot's take is only a draft, and the settings show a whole-film estimate" do
+  test "joining asks first when a shot only has a test clip, and the top shows a whole-film estimate" do
     film = new_film
     shot = film.shots.first
     shot.update!(prompt: "A rider at dawn")
@@ -219,7 +252,7 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
     take.update!(options: take.options.merge("draft" => true))
 
     get film_url(film)
-    assert_select "[role=status]", text: /Shot 1 uses a draft take/
+    assert_select "[role=status]", text: /Shot 1 only has a test clip/
     assert_select "form[action=?][data-turbo-confirm]", join_film_path(film)
     assert_select "p", text: /A final take of every shot: about #{film.credits_for_all_final} credits/
     assert_select "form[action=?][data-controller~=auto-submit]", film_path(film)

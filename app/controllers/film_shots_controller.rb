@@ -1,6 +1,7 @@
-# The shots of a Video studio film: add, edit, reorder and remove them, set the start picture
-# (upload, generate, or the last frame of the shot before), pick the take that goes in the film, and
-# make a draft or final take (paid clips, charged and refunded like any Video studio clip).
+# The shots of a Video studio film: add, edit, reorder and remove them, set their engine, look,
+# quality and sound, set the start picture (upload, pick from My media, generate, or the last frame of
+# the shot before), pick the take that goes in the film, and make a test clip or final take (paid
+# clips, charged and refunded like any Video studio clip).
 # Removing a shot keeps its takes: they stay in My media.
 class FilmShotsController < ApplicationController
   before_action :set_film
@@ -11,13 +12,19 @@ class FilmShotsController < ApplicationController
       return redirect_to(film_path(@film), alert: "A film has at most #{Film::MAX_SHOTS} shots.")
     end
 
-    shot = @film.shots.create!(duration: @film.model.durations.first, start_source: ("previous" if @film.shots.any?))
+    shot = @film.shots.create!(start_source: ("previous" if @film.shots.any?))
     redirect_to film_path(@film, anchor: helpers.dom_id(shot))
   end
 
   def update
-    attributes = params.expect(film_shot: %i[prompt duration model_key start_source start_image take_id])
+    attributes = params.expect(film_shot: [ :prompt, :duration, :model_key, :start_source, :start_image, :start_creation_id, :take_id,
+                                            { options: FilmShot::SETTINGS } ])
+    attributes[:options] = @shot.options.merge(attributes[:options].to_h) if attributes.key?(:options)
     attributes[:start_source] = attributes[:start_source].presence if attributes.key?(:start_source)
+    # A picture from My media (Image studio): the shot starts from that file; nothing is copied.
+    if (creation_id = attributes.delete(:start_creation_id))
+      attributes[:start_image] = current_user.creations.ready.where(kind: "image").joins(:file_attachment).find(creation_id).file.blob
+    end
     attributes[:start_source] = "image" if attributes[:start_image].present?
     if attributes.key?(:take_id) && @shot.takes.ready.none? { |take| take.id == attributes[:take_id].to_i }
       return redirect_to(film_path(@film), alert: "That take isn't ready.")
@@ -60,7 +67,7 @@ class FilmShotsController < ApplicationController
     redirect_to film_path(@film, anchor: anchor), alert: "You don't have enough credits for this. You have #{current_user.reload.credits_balance}."
   end
 
-  # Draft (draft=1: the cheapest engine at 480p) or final take (the shot's engine at the film's quality).
+  # Test clip (draft=1: the cheapest engine at 480p) or final take (the shot's engine at its quality).
   def take
     anchor = helpers.dom_id(@shot)
     draft = params[:draft] == "1"
@@ -74,7 +81,7 @@ class FilmShotsController < ApplicationController
     creation = Creation.start!(current_user, attributes)
     if creation.persisted?
       redirect_to film_path(@film, anchor: anchor),
-                  notice: "Making a #{draft ? "draft" : "final"} take of shot #{@shot.number}. #{helpers.pluralize(creation.credits_charged, "credit")} charged."
+                  notice: "Making a #{draft ? "test clip" : "final take"} of shot #{@shot.number}. #{helpers.pluralize(creation.credits_charged, "credit")} charged."
     else
       discard_last_frame(attributes)
       redirect_to film_path(@film, anchor: anchor), alert: creation.errors.full_messages.to_sentence

@@ -4,15 +4,14 @@
 <% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
 <%= turbo_stream_from current_user, :creations %>
 
-<% model = @film.model %>
 <% shots = @film.shots.includes(takes: [ :file_attachment ]).to_a %>
 <% aspect = { "portrait" => "aspect-[9/16]", "square" => "aspect-square" }.fetch(@film.shape, "aspect-video") %>
-<% field = "rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-zinc-100 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10" %>
-<% small = "studio-mono rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] uppercase tracking-wider text-zinc-300 transition hover:border-white/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-40" %>
 
 <%# film-autosave: the shots' descriptions save as they're typed, and any button on the page waits
-    for an unsaved one first, so a take is never made from older text. %>
-<div class="studio mx-auto max-w-6xl space-y-6" data-controller="film-autosave">
+    for an unsaved one first, so a take is never made from older text. media-picker: a shot's
+    "My media" opens the picture list below for that shot. %>
+<% pictures = current_user.creations.ready.where(kind: "image").joins(:file_attachment).recent.limit(48).with_attached_file %>
+<div class="studio mx-auto max-w-6xl space-y-6" data-controller="film-autosave media-picker">
   <header class="space-y-3">
     <%= link_to "← Video studio", creations_path("video"), class: "studio-mono text-[11px] uppercase tracking-wider text-zinc-500 hover:text-zinc-200" %>
     <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
@@ -20,43 +19,30 @@
     </p>
   </header>
 
-  <%# Settings every take is made with; they save as soon as one changes. %>
+  <%# The two things every shot shares: the title and the shape. They save as soon as one changes. %>
   <%= form_with model: @film, url: film_path(@film), method: :patch,
-        class: "studio-grid space-y-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-6",
+        class: "studio-grid flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-6",
         data: { controller: "auto-submit", action: "change->auto-submit#submit" } do |form| %>
-    <div>
+    <div class="min-w-0 flex-1 basis-72">
       <%= form.label :title, "Film title", class: "sr-only" %>
       <%= form.text_field :title, maxlength: Film::MAX_TITLE, required: true,
             class: "studio-display w-full bg-transparent text-4xl font-extrabold uppercase leading-none tracking-tight text-white focus:outline-none" %>
+      <p class="studio-mono mt-2 text-[11px] text-zinc-500">A final take of every shot: about <span class="text-[#f4b545]"><%= @film.credits_for_all_final %></span> credits</p>
     </div>
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <label class="block text-xs text-zinc-500">Engine
-        <%= form.select :model_key, @models.map { |entry| [ "#{entry.name} · #{entry.product}", entry.key ] }, {}, class: "#{field} mt-1 w-full" %>
-      </label>
-      <%= form.fields_for :options do |options| %>
-        <label class="block text-xs text-zinc-500">Look
-          <%= options.select :style, Creation::IMAGE_STYLES.invert, { selected: @film.style }, class: "#{field} mt-1 w-full" %>
-        </label>
-        <label class="block text-xs text-zinc-500">Shape
-          <%= options.select :shape, Creation::VIDEO_SHAPES.invert, { selected: @film.shape }, class: "#{field} mt-1 w-full" %>
-        </label>
-        <label class="block text-xs text-zinc-500">Quality
-          <%= options.select :resolution, model.qualities, { selected: @film.resolution }, class: "#{field} mt-1 w-full" %>
-        </label>
-        <label class="flex items-end gap-2 pb-2 text-sm text-zinc-300">
-          <%= options.hidden_field :sound, value: "0", id: nil %>
-          <%= options.check_box :sound, { checked: @film.sound?, disabled: !model.audio, class: "size-4 accent-[#f4b545]" }, "1", nil %>
-          <%= model.audio ? "Generate sound" : "No sound on this engine" %>
-        </label>
-      <% end %>
-    </div>
-    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4">
-      <p class="text-xs text-zinc-500">
-        Every take uses these settings, so the cuts match. A change saves at once and applies to new takes; takes already made stay as they are.
-        <%= model.product %>: <%= model.durations.to_sentence(last_word_connector: " or ") %> s shots, <%= model.credits_per_second.to_h.map { |quality, rate| "#{rate} credits/s at #{quality}" }.join(", ") %>.
-      </p>
-      <p class="studio-mono shrink-0 text-[11px] text-zinc-300">A final take of every shot: about <span class="text-[#f4b545]"><%= @film.credits_for_all_final %></span> credits</p>
-    </div>
+    <%= form.fields_for :options do |options| %>
+      <fieldset>
+        <legend class="studio-mono mb-1.5 text-[10px] uppercase tracking-[.18em] text-zinc-500">Shape · every shot</legend>
+        <div class="flex gap-1.5">
+          <% Creation::VIDEO_SHAPES.each do |shape, label| %>
+            <label class="studio-mono flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-[11px] uppercase tracking-wider transition has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10 has-[:checked]:text-white border-white/10 text-zinc-400 hover:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40">
+              <%= options.radio_button :shape, shape, checked: @film.shape == shape, class: "sr-only" %>
+              <span class="inline-block border border-current <%= { "landscape" => "h-2.5 w-4", "portrait" => "h-4 w-2.5", "square" => "size-3" }[shape] %>" aria-hidden="true"></span>
+              <%= label %>
+            </label>
+          <% end %>
+        </div>
+      </fieldset>
+    <% end %>
   <% end %>
 
   <%# The shot list %>
@@ -83,7 +69,7 @@
       </div>
       <% drafts = @film.draft_shots.map(&:number) %>
       <%= button_to join_film_path(@film), disabled: !@film.joinable?,
-            form: { data: { turbo_confirm: (drafts.any? ? "#{drafts.size == 1 ? "Shot" : "Shots"} #{drafts.to_sentence} #{drafts.size == 1 ? "has" : "have"} only a draft take (#{FilmShot::DRAFT_QUALITY}), so the film will look rough there. Join anyway?" : nil) } },
+            form: { data: { turbo_confirm: (drafts.any? ? "#{drafts.size == 1 ? "Shot" : "Shots"} #{drafts.to_sentence} #{drafts.size == 1 ? "has" : "have"} only a test clip (#{FilmShot::DRAFT_QUALITY}), so the film will look rough there. Join anyway?" : nil) } },
             class: "studio-generate inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold uppercase tracking-[.14em] text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50" do %>
         <%= @film.ready? ? "Join again" : "Join the film" %> · free
       <% end %>
@@ -91,7 +77,7 @@
 
     <% if drafts.any? && !@film.joining? %>
       <p class="mt-4 rounded-lg border border-[#c9a7ff]/30 bg-[#8b7cf6]/10 px-3 py-2 text-xs text-[#d9c9ff]" role="status">
-        <%= drafts.size == 1 ? "Shot" : "Shots" %> <%= drafts.to_sentence %> <%= drafts.size == 1 ? "uses a draft take" : "use draft takes" %>
+        <%= drafts.size == 1 ? "Shot" : "Shots" %> <%= drafts.to_sentence %> <%= drafts.size == 1 ? "only has a test clip" : "only have test clips" %>
         (<%= FilmShot::DRAFT_QUALITY %>, to check the motion). Make a final take to have it at full quality in the film.
       </p>
     <% end %>
@@ -118,4 +104,36 @@
       Realistic AI footage: when you upload it, set YouTube's "altered or synthetic content" to Yes.
     </p>
   </section>
+
+  <%# My media's pictures (Image studio), to start a shot from. media-picker points the form at the
+      shot whose "My media" was clicked. %>
+  <dialog class="m-auto w-[min(56rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-[#11131a] p-0 text-zinc-100 backdrop:bg-black/70"
+          data-media-picker-target="dialog" data-action="click->media-picker#outside" aria-labelledby="media-picker-heading">
+    <div class="flex items-center justify-between gap-3 border-b border-white/5 px-5 py-4">
+      <h2 id="media-picker-heading" class="studio-mono text-[11px] uppercase tracking-[.2em] text-zinc-300">
+        Start <span data-media-picker-target="label">the shot</span> from a picture
+      </h2>
+      <button type="button" class="studio-mono text-[11px] uppercase tracking-wider text-zinc-400 hover:text-white" data-action="media-picker#close">Close</button>
+    </div>
+    <% if pictures.any? %>
+      <%= form_with url: "", method: :patch, data: { media_picker_target: "form" }, class: "max-h-[70vh] overflow-y-auto p-5" do %>
+        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" role="list">
+          <% pictures.each do |picture| %>
+            <li>
+              <button type="submit" name="film_shot[start_creation_id]" value="<%= picture.id %>"
+                      class="group block w-full overflow-hidden rounded-xl border border-white/10 bg-black text-left transition hover:border-[#f4b545]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f4b545]/60">
+                <%= image_tag rails_blob_path(picture.file, disposition: "inline"), alt: "", loading: "lazy", class: "aspect-video w-full object-cover transition group-hover:opacity-90" %>
+                <span class="block truncate px-2.5 py-2 text-[11px] text-zinc-400"><%= picture.prompt %></span>
+              </button>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    <% else %>
+      <p class="p-6 text-sm text-zinc-400">
+        No pictures in My media yet. Make one in <%= link_to "Image studio", creations_path("image"), class: "font-medium text-[#f0b95a] hover:text-amber-300" %>,
+        or use Upload or Generate on the shot.
+      </p>
+    <% end %>
+  </dialog>
 </div>
