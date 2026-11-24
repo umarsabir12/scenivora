@@ -5,9 +5,9 @@
     <%= link_to root_path, class: "brand", aria: { label: "Scenivora home" } do %><%= render "layouts/logo", size: "1.4rem" %><% end %>
     <nav class="nav-links" aria-label="Sections">
       <a href="<%= root_path %>#how">How it works</a>
-      <a href="<%= root_path %>#pictures">Pictures</a>
-      <a href="<%= root_path %>#render">Render</a>
-      <a href="<%= root_path %>#rules">Rules</a>
+      <a href="<%= root_path %>#examples">Examples</a>
+      <a href="<%= root_path %>#styles">Styles</a>
+      <a href="<%= root_path %>#studios">Studios</a>
       <%= link_to "Pricing", pricing_path, aria: { current: (current == "pricing" ? "page" : nil) } %>
     </nav>
     <div class="nav-actions">

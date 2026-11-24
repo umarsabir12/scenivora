@@ -1,4 +1,5 @@
-<% content_for :title, "Scenivora: documentaries for faceless YouTube channels" %>
+<% content_for :title, "Scenivora: faceless YouTube videos from one sentence" %>
+<% look_src = ->(look) { asset_path("looks/#{look}.jpg") } %>
 
 <%= render "landing/nav" %>
 
@@ -9,13 +10,15 @@
     <div class="wrap">
       <div class="hero-copy">
         <span class="eyebrow">For faceless YouTube channels</span>
-        <h1>Type a topic.<br>Get a <em>finished</em> documentary.</h1>
-        <p class="lede">Scenivora researches the story, writes the narration, finds real archive pictures for every scene, voices it and renders a 1080p video ready to upload.</p>
+        <h1>Type a topic.<br>Get a <em>finished</em> video.</h1>
+        <p class="lede">Scenivora researches it, writes the script, builds a storyboard from real archive pictures or drawings in your style, then voices, scores and renders a 1080p video ready to upload.</p>
         <div class="hero-actions">
           <%= link_to new_user_registration_path, class: "btn btn-primary" do %>Get started <span aria-hidden="true">→</span><% end %>
           <a class="btn btn-ghost" href="#how">See how it works</a>
         </div>
-        <div class="hero-meta"><span>Researched facts</span><span>Real photos first</span><span>Captions + music</span></div>
+        <ul class="hero-types" aria-label="Kinds of video">
+          <% VideoType.all.each do |type| %><li><%= type.name %></li><% end %>
+        </ul>
       </div>
     </div>
     <div class="rec" aria-hidden="true"><i></i><span class="tc" data-landing-stage-target="timecode">00:00:00:00</span></div>
@@ -25,17 +28,15 @@
     <div class="wrap">
       <div class="sec-head">
         <span class="eyebrow">From brief to upload</span>
-        <h2>Six steps. You approve the ones that matter.</h2>
-        <p class="lede">The first three run on their own in about 5 to 10 minutes. A 3-minute video with 21 scenes took 8.5 minutes. Then you review, pick a voice and render.</p>
+        <h2>Four steps. You check the one that matters.</h2>
+        <p class="lede">Research, script and storyboard run on their own in about 5 to 10 minutes. You review the storyboard, click Finish my video, and the voice, music and render follow.</p>
       </div>
-      <div class="reel">
+      <div class="reel reel-4">
         <% [
-          [ "Research", "AUTO", "Searches Wikipedia and trusted news and reference sites for your brief. Returns dated facts, the real articles, and the people, places and documents that can be shown.", "Up to 20 facts · 25 visual subjects" ],
-          [ "Script", "AUTO", "Written only from the research: a hook in the first 15 seconds, a turning point, and a visual subject named in every paragraph. Uncertain claims are attributed.", "150 words per minute · hook by 00:15" ],
-          [ "Storyboard", "AUTO", "One card per scene, each with a picture. Edit a line, swap a picture, upload your own or generate an AI image, then approve.", "Rewrites reuse the research" ],
-          [ "Voice", "YOU", "Pick one of #{Ai::SpeechGenerator::VOICES.size} narrators and a speed from 0.85x to 1.15x. The narration is voiced scene by scene, so every scene gets its exact time.", "Samples play in the browser" ],
-          [ "Render", "YOU", "Add background music that ducks under the voice, choose burned-in captions, and render the MP4 with slow, smooth camera motion on every still.", "1920×1080 · H.264 · −14 LUFS" ],
-          [ "Publish", "YOU", "An AI title, description, tags and category, with image and music credits added from the project. Copy them, download the video, thumbnail and captions, and upload.", "MP4 · thumbnail · .srt captions" ]
+          [ "Research & script", "AUTO", "Searches Wikipedia and trusted news and reference sites, then writes the script only from what it found, shaped for your kind of video: a story, a lesson, a countdown or a mystery.", "No invented quotes or numbers" ],
+          [ "Storyboard", "YOU", "One card per scene, each with a checked archive picture or an AI drawing in your look. Edit a line, swap a picture or upload your own.", "Optional: AI video hook, AI thumbnail" ],
+          [ "Finish my video", "AUTO", "One click: narration in a voice that suits the video, hand-picked background music under it, and a 1080p render with smooth motion on every still.", "Voice, music and render are free" ],
+          [ "Publish", "YOU", "An AI title, description, tags and category, with every picture and track credited. Download the video, thumbnail and captions, and upload.", "MP4 · thumbnail · .srt captions" ]
         ].each.with_index(1) do |(name, who, text, fact), n| %>
           <article class="step">
             <div class="step-top"><span class="step-n"><%= format("%02d", n) %></span><span class="step-tc"><%= who %></span></div>
@@ -48,59 +49,68 @@
     </div>
   </section>
 
-  <section id="demo" class="band">
+  <%# Real scripts from five briefs, one tab each. The tabs are radio buttons styled with :has, so they
+      work without JavaScript. %>
+  <section id="examples" class="band">
     <div class="wrap">
       <div class="sec-head">
-        <span class="eyebrow">What's your next video about?</span>
-        <h2>One brief starts the whole run.</h2>
-        <p class="lede">This is how the storyboard page reports progress while a video is made. The run below is an example replay, not a live job.</p>
+        <span class="eyebrow">Real output</span>
+        <h2>One sentence in. A script worth keeping.</h2>
+        <p class="lede">These are the opening lines Scenivora wrote for five briefs, unedited, each from its own research.</p>
       </div>
-      <div class="demo" data-controller="landing-demo">
-        <form class="panel" data-action="submit->landing-demo#replay">
-          <div class="panel-label"><strong>New video</strong><span class="tag">Example</span></div>
-          <div>
-            <label for="demo_topic">Brief</label>
-            <input id="demo_topic" value="The Great Molasses Flood of 1919">
-          </div>
-          <div>
-            <label for="demo_instructions">Instructions (optional)</label>
-            <textarea id="demo_instructions">Focus on the hours after the tank burst and the court case that followed.</textarea>
-          </div>
-          <div class="row2">
-            <div>
-              <label for="demo_tone">Tone</label>
-              <select id="demo_tone"><option>Documentary</option><option>Dramatic</option><option>Calm</option></select>
-            </div>
-            <div>
-              <label for="demo_length">Length</label>
-              <select id="demo_length"><option>3 minutes</option><option selected>5 minutes</option><option>8 minutes</option><option>10 minutes</option></select>
-            </div>
-          </div>
-          <div class="demo-actions">
-            <button class="btn btn-primary" type="submit">Replay the example run</button>
-            <%= link_to "Make it for real", new_user_registration_path, class: "btn btn-ghost" %>
-          </div>
-        </form>
-        <div class="panel" aria-live="polite">
-          <div class="panel-label"><strong data-landing-demo-target="title">Storyboard ready</strong><span class="tag tc" data-landing-demo-target="clock">08:31</span></div>
-          <div class="bar"><i data-landing-demo-target="bar"></i></div>
-          <ol class="log">
-            <% [
-              [ "00:04", "Researching the brief on Wikipedia" ],
-              [ "01:12", "Writing the script from 18 facts" ],
-              [ "02:05", "Laying out 34 scenes" ],
-              [ "02:40", "Building the picture library: 146 photos" ],
-              [ "05:20", "Checking pictures for scene 34 of 34" ],
-              [ "06:45", "Scout looking for 5 scenes still without a picture" ],
-              [ "07:30", "Starting AI images for 3 scenes" ],
-              [ "08:31", "Storyboard ready: 26 checked, 5 filler, 3 AI" ]
-            ].each do |time, text| %>
-              <li data-landing-demo-target="item" data-time="<%= time %>"><span class="t tc"><%= time %></span><span><%= text %></span><span class="s done">DONE</span></li>
-            <% end %>
-          </ol>
-          <p class="note">Times are illustrative. AI images are made only where no real picture fits, and use credits.</p>
+      <div class="examples">
+        <div class="ex-tabs" role="radiogroup" aria-label="Example videos">
+          <% LandingHelper::EXAMPLES.each_with_index do |example, index| %>
+            <label class="ex-tab">
+              <input type="radio" name="example" value="<%= example.key %>" <%= "checked" if index.zero? %>>
+              <%= VideoType.find(example.type).name %>
+            </label>
+          <% end %>
         </div>
+        <% LandingHelper::EXAMPLES.each do |example| %>
+          <% type = VideoType.find(example.type) %>
+          <article class="ex" data-example="<%= example.key %>">
+            <div class="ex-brief">
+              <span class="src">The brief</span>
+              <p class="ex-sentence">“<%= example.brief %>”</p>
+              <dl class="ex-chips">
+                <div><dt>Type</dt><dd><%= type.name %></dd></div>
+                <div><dt>Length</dt><dd><%= example.minutes %> min</dd></div>
+                <div><dt>Look</dt><dd><%= Ai::ImageGenerator::LOOKS[example.look] %></dd></div>
+              </dl>
+              <img src="<%= look_src.call(example.look) %>" alt="A sample picture in the <%= Ai::ImageGenerator::LOOKS[example.look] %> look" loading="lazy">
+            </div>
+            <div class="ex-script">
+              <span class="src">The opening, as written</span>
+              <% example.opening.each do |paragraph| %><p><%= paragraph %></p><% end %>
+              <p class="note">Researched and written in <%= landing_duration(example.seconds) %>. Then the storyboard, voice, music and render.</p>
+            </div>
+          </article>
+        <% end %>
       </div>
+    </div>
+  </section>
+
+  <section id="styles">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Any style</span>
+        <h2>Real archive photos, or every scene drawn your way.</h2>
+        <p class="lede">History and true stories start from checked archive pictures. Pick a drawn look and every scene is made in it, or describe a style of your own.</p>
+      </div>
+      <% drawn = Ai::ImageGenerator::DRAWN_LOOKS %>
+      <% [ [ "Photo & painting", Ai::ImageGenerator::LOOKS.except(*drawn) ], [ "Drawn & animated", Ai::ImageGenerator::LOOKS.slice(*drawn) ] ].each do |group, looks| %>
+        <span class="src looks-group"><%= group %></span>
+        <ul class="looks" role="list">
+          <% looks.each do |key, label| %>
+            <li><img src="<%= look_src.call(key) %>" alt="" loading="lazy"><span><%= label %></span></li>
+          <% end %>
+          <% if group == "Drawn & animated" %>
+            <li class="look-own"><b aria-hidden="true">+</b><span>Your own style, in words</span></li>
+          <% end %>
+        </ul>
+      <% end %>
+      <p class="note looks-note">Real people are never faked in any style: they're shown from behind or in silhouette, and no picture has text or logos.</p>
     </div>
   </section>
 
@@ -119,7 +129,7 @@
       </div>
       <div class="fallbacks">
         <div class="fb"><span class="badge b-check">✓ CHECKED</span><strong>A real picture fits</strong><p>Used once per video, with its licence and credit carried to the description.</p></div>
-        <div class="fb"><span class="badge b-fill">FILLER</span><strong>A mood scene</strong><p>Hand-checked footage of sea, mist, clouds or fire, never modern city shots in a story set before 1960.</p></div>
+        <div class="fb"><span class="badge b-fill">FILLER</span><strong>A mood scene</strong><p>Hand-checked footage of sea, mist, clouds or fire, never modern city shots in a story set before <%= Media::Fillers::MODERN_BEFORE %>.</p></div>
         <div class="fb"><span class="badge b-ai">AI</span><strong>Nothing real fits</strong><p>A small search agent tries once more. If it finds nothing, an AI image is suggested, painted rather than photoreal when a real person is meant.</p></div>
       </div>
     </div>
@@ -134,7 +144,7 @@
         </div>
         <dl class="specs">
           <div class="spec"><dt>Picture</dt><dd>1920 × 1080<small>H.264 and AAC, 30 frames per second</small></dd></div>
-          <div class="spec"><dt>Loudness</dt><dd>−14 LUFS<small>YouTube's own target, measured on the final mix</small></dd></div>
+          <div class="spec"><dt>Loudness</dt><dd><%= landing_loudness %><small>A steady level for YouTube, measured on the final mix</small></dd></div>
           <div class="spec"><dt>Motion</dt><dd>7% zoom<small>Alternating in and out, sampled smoothly so stills glide</small></dd></div>
           <div class="spec"><dt>Music</dt><dd>18% bed<small>Ducks while the narrator speaks, fades in and out</small></dd></div>
           <div class="spec"><dt>Captions</dt><dd>1–3 words<small>Names and numbers in yellow, plus an .srt file</small></dd></div>
@@ -148,7 +158,32 @@
             <div class="voice"><b><%= name %></b><span><%= description %></span></div>
           <% end %>
         </div>
-        <p class="note">Music comes from Wikimedia Commons tracks chosen by the video's tone, or your own upload.</p>
+        <p class="note">Each kind of video has a narrator that suits it, and hand-picked free music from Wikimedia Commons, or your own upload.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="studios">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Studios</span>
+        <h2>One clip, one picture, one voice-over.</h2>
+        <p class="lede">Beside full videos, three studios make single pieces: an AI clip from a sentence or a picture, an image in any look, or a voice-over from your own text.</p>
+      </div>
+      <div class="studios">
+        <% { "video" => "A 5 to 30 second clip from a sentence or a picture, with AI Enhance to write the shot for you.",
+             "image" => "A picture in any of the looks above, in landscape, portrait or square.",
+             "speech" => "Your own text read by one of the narrators, at the speed you choose." }.each do |kind, text| %>
+          <%# What each studio offers, not its price: the landing page shows no prices (see Pricing). %>
+          <% facts = { "video" => "#{CreationModels.for("video").size} engines · up to #{CreationModels.for("video").flat_map { |m| m.qualities }.map(&:to_i).max}p",
+                       "image" => "#{Ai::ImageGenerator::LOOKS.size} looks · 3 shapes",
+                       "speech" => "#{Ai::SpeechGenerator::VOICES.size} narrators · 0.85x to 1.15x" } %>
+          <article class="studio-card">
+            <h3><%= CreationsController::TITLES.fetch(kind) %></h3>
+            <p><%= text %></p>
+            <span class="fact"><%= facts.fetch(kind) %></span>
+          </article>
+        <% end %>
       </div>
     </div>
   </section>
@@ -162,7 +197,7 @@
       <div class="rules">
         <% [
           [ "Facts from sources, not from thin air", "The script uses only researched facts. No invented quotes, numbers or scenes." ],
-          [ "No real faces in AI images", "Made-up people can appear naturally. A real person is shown only from behind or in silhouette, never faked, and there are no text, logos or made-up scoreboards." ],
+          [ "No faked real people", "Made-up people can appear naturally. A real person is shown only from behind or in silhouette, never faked, and there are no text, logos or made-up scoreboards." ],
           [ "Respectful depiction", "Religious and revered figures are never shown by face, in any medium, when their tradition asks for that." ],
           [ "Credits written for you", "Every Commons picture and music track is credited in the description, with AI narration and images disclosed." ]
         ].each do |title, text| %>
@@ -179,7 +214,7 @@
     <div class="wrap">
       <span class="eyebrow">Your next upload</span>
       <h2>Start with one sentence.</h2>
-      <p class="lede">The Great Molasses Flood. The baby smuggled out of Greece in an orange box. The night the Panama Canal opened. Pick the story, Scenivora builds the video.</p>
+      <p class="lede">A countdown of history's greatest cavalry charges. A stickman explainer on why we procrastinate. A sleep story in a medieval market. Pick the idea, Scenivora builds the video.</p>
       <%= link_to new_user_registration_path, class: "btn btn-primary" do %>Get started <span aria-hidden="true">→</span><% end %>
     </div>
   </section>

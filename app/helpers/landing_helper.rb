@@ -1,0 +1,47 @@
+module LandingHelper
+  # The landing page's "Real output" tabs: briefs from the 2026-11-24 video type tests (projects 27-31)
+  # with the opening paragraphs of the script each one produced, unedited, and how long its research
+  # and script took. The look is a suggestion shown with its sample picture, not a frame from that video.
+  Example = Data.define(:key, :type, :minutes, :look, :brief, :seconds, :opening)
+
+  EXAMPLES = [
+    Example.new(key: "countdown", type: "countdown", minutes: 4, look: "illustration", seconds: 72,
+                brief: "The greatest cavalry charges in history",
+                opening: [ "One charge came late in the day, down a slope, after a city had nearly been strangled by siege.",
+                           "It gathered thousands of horsemen under one king, and within hours, an empire’s army was in retreat. " \
+                           "Here are five of history’s greatest cavalry charges.",
+                           "Number 5: The Charge of the Light Brigade, Balaclava, 1854." ]),
+    Example.new(key: "mystery", type: "mystery", minutes: 4, look: "comic", seconds: 250,
+                brief: "The Dyatlov Pass incident: nine hikers who left their tent in the night",
+                opening: [ "The tent on Kholat Syakhl is being cut open from the inside.",
+                           "Nine hikers crawl into the black wind without boots, without coats, and without the gear that " \
+                           "could keep them alive.",
+                           "Outside the Dyatlov group’s tent site, the temperature is somewhere near minus 25 to minus 40 Celsius." ]),
+    Example.new(key: "motivation", type: "motivation", minutes: 3, look: "cinematic", seconds: 58,
+                brief: "Thomas Edison's factory fire of 1914, and what he did the next morning",
+                opening: [ "What would you do if your life’s work burned in one night, while you stood close enough to see " \
+                           "the sky turn red?",
+                           "On December 9, 1914, Thomas A. Edison watched a catastrophic fire tear through his West Orange, " \
+                           "New Jersey, laboratory complex." ]),
+    Example.new(key: "explainer", type: "explainer", minutes: 4, look: "whiteboard", seconds: 73,
+                brief: "How the liver repairs itself, and what slows it down",
+                opening: [ "How can a liver lose a big piece, then build itself back? The surprising answer is that it " \
+                           "usually does not grow a brand-new organ. It wakes up the liver cells already there." ]),
+    Example.new(key: "sleep", type: "sleep", minutes: 4, look: "watercolor", seconds: 45,
+                brief: "A quiet day in the markets of 14th-century Cairo",
+                opening: [ "Settle now into a slower breath, and let the narrow shaded market street of 14th-century Cairo " \
+                           "come softly into view, under pale morning light along the Qasaba.",
+                           "Cairo had been founded in 969 as a Fatimid capital, and by this century its old palace " \
+                           "district, Bayn al-Qasrayn, had become a busy heart of trade." ])
+  ].freeze
+
+  # "1 min 12 s" for 72.
+  def landing_duration(seconds)
+    seconds < 60 ? "#{seconds} s" : "#{seconds / 60} min #{seconds % 60} s"
+  end
+
+  # The render's target loudness, read from the mix's filter so the page can't drift from it.
+  def landing_loudness
+    "#{Media::Ffmpeg::LOUDNESS[/I=(-?\d+)/, 1].to_i.to_s.sub("-", "−")} LUFS"
+  end
+end

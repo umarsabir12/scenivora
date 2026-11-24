@@ -517,8 +517,14 @@ the page.
 `stylesheet_link_tag :app` loads it on every page). The hero is a 3D helix of storyboard frames
 drawn with three.js (`landing_stage_controller.js`); three.js is vendored through importmap with
 `preload: false` and imported only when that controller connects, so app pages never download it.
-The narrator list is read from `Ai::SpeechGenerator::VOICES`. The page shows no prices or costs
-until pricing is decided.
+The sections: the hero (with the six video types), How it works (four steps: research and script,
+storyboard, Finish my video, publish), **Real output** (tabs for five briefs from the 2026-11-24
+type tests with the opening of each real script, unedited, and how long it took;
+`LandingHelper::EXAMPLES`; plain radio tabs styled with `:has`, no JavaScript), **Any style** (every
+look's sample from `app/assets/images/looks`), the picture funnel, the render specs (the loudness is
+read from `Media::Ffmpeg::LOUDNESS`, the filler cut-off from `Media::Fillers::MODERN_BEFORE`), the
+narrators (`Ai::SpeechGenerator::VOICES`), **Studios** and the house rules. The page shows no prices
+or costs until pricing is decided; the Pricing page has them.
 
 ### Single tools (sidebar: Create)
 
