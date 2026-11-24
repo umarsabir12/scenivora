@@ -35,12 +35,15 @@ module LandingHelper
                            "district, Bayn al-Qasrayn, had become a busy heart of trade." ])
   ].freeze
 
-  # The clips under the hero: Video studio creations 6 and 5 (2026-11-18) and a MiniMax H3 Lite clip
-  # made for this page from the 3D animated look's sample (2026-11-24), re-encoded for the web into
+  # The clips under the hero: an open-world game style drive (FLUX 3 Video) and a fox (MiniMax H3
+  # Lite, from the 3D animated look's sample), both made for this page on 2026-11-24, and Video studio
+  # creations 6 and 5 (2026-11-18), re-encoded for the web into
   # app/assets/videos at 1280x720 without sound, with a poster frame.
   Clip = Data.define(:file, :look, :engine, :details, :prompt)
 
   CLIPS = [
+    Clip.new(file: "open-world-drive", look: "Cinematic film still", engine: "FLUX 3 Video", details: "5 s · 720p",
+             prompt: "A red sports car racing down a palm-lined coastal boulevard at sunset, like an open-world game"),
     Clip.new(file: "cavalry-cinematic", look: "Cinematic film still", engine: "FLUX 3 Video", details: "5 s · 720p",
              prompt: "Ottoman cavalry thundering across a dusty plain at golden hour"),
     Clip.new(file: "fox-3d-animated", look: "3D animated", engine: "MiniMax H3 Lite", details: "5 s · 768p",

@@ -105,7 +105,7 @@
                 <div><dt>Length</dt><dd><%= example.minutes %> min</dd></div>
                 <div><dt>Look</dt><dd><%= Ai::ImageGenerator::LOOKS[example.look] %></dd></div>
               </dl>
-              <img src="<%= look_src.call(example.look) %>" alt="A sample picture in the <%= Ai::ImageGenerator::LOOKS[example.look] %> look" loading="lazy">
+              <div class="ex-frame"><img src="<%= look_src.call(example.look) %>" alt="A sample picture in the <%= Ai::ImageGenerator::LOOKS[example.look] %> look" loading="lazy"></div>
             </div>
             <div class="ex-script">
               <span class="src">The opening, as written</span>

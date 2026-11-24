@@ -4,6 +4,9 @@
 @keyframes landing-blink { 50% { opacity: .2; } }
 @keyframes landing-word-in { from { opacity: 0; transform: translateY(.35em); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes landing-fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes landing-pop { from { opacity: 0; transform: translateY(6px) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes landing-drift { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.12) translate(-2.5%, -1.5%); } }
+@keyframes landing-hold { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 html:has(body.landing) { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html:has(body.landing) { scroll-behavior: auto; } }
@@ -127,6 +130,7 @@ html:has(body.landing) { scroll-behavior: smooth; }
   .reel-head { display: grid; gap: 12px; margin-bottom: 24px; }
   .reel-head h2 { font-size: clamp(1.9rem, 3.6vw, 2.8rem); }
   .clips { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  @media (min-width: 900px) { .clips:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 900px) { .clips { grid-template-columns: minmax(0, 1fr); } }
   .clip {
     position: relative; border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); background: #000;
@@ -138,7 +142,7 @@ html:has(body.landing) { scroll-behavior: smooth; }
   }
   .clip-look { font: 600 .9rem/1.2 var(--body); }
   @media (prefers-reduced-motion: reduce) {
-    .landing .rotate-word.is-in, .landing .ex { animation: none; }
+    .landing .rotate-word.is-in, .landing .ex, .landing .ex * { animation: none !important; }
   }
 
   /* The steps */
@@ -159,7 +163,7 @@ html:has(body.landing) { scroll-behavior: smooth; }
   .examples { display: grid; gap: 22px; }
   .ex-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
   .ex-tab {
-    margin: 0; cursor: pointer; font: 500 .85rem/1 var(--body); color: var(--muted);
+    position: relative; margin: 0; cursor: pointer; font: 500 .85rem/1 var(--body); color: var(--muted);
     border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; transition: border-color .15s, color .15s, background .15s;
     input { position: absolute; opacity: 0; width: 1px; height: 1px; }
     &:hover { color: var(--paper); border-color: var(--muted); }
@@ -173,9 +177,29 @@ html:has(body.landing) { scroll-behavior: smooth; }
   .examples:has(input[value="explainer"]:checked) [data-example="explainer"],
   .examples:has(input[value="sleep"]:checked) [data-example="sleep"] { display: grid; }
   @media (max-width: 860px) { .ex { grid-template-columns: minmax(0, 1fr); } }
-  .ex-brief {
-    background: var(--ink); padding: 26px; display: grid; gap: 16px; align-content: start;
-    img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r); border: 1px solid var(--line); }
+  .ex-brief { background: var(--ink); padding: 26px; display: grid; gap: 16px; align-content: start; }
+  .ex-frame {
+    overflow: hidden; border-radius: var(--r); border: 1px solid var(--line);
+    img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+  }
+
+  /* The examples played live (landing_examples_controller): typing with a cursor, chips popping in,
+     the look picture drifting like a render's still, and a bar on the tab before the next one. */
+  .ex .untyped { color: transparent; }
+  .ex .is-current .typed::after {
+    content: ""; display: inline-block; width: .5ch; height: 1.05em; margin-left: 1px; vertical-align: -.15em;
+    background: var(--amber); animation: landing-blink .8s steps(2) infinite;
+  }
+  .ex.is-playing .ex-chips div { animation: landing-pop .4s cubic-bezier(.2, .7, .2, 1) both; }
+  .ex.is-playing .ex-chips div:nth-child(2) { animation-delay: .12s; }
+  .ex.is-playing .ex-chips div:nth-child(3) { animation-delay: .24s; }
+  .ex.is-playing .ex-frame img { animation: landing-drift 12s ease-in-out infinite alternate; }
+  .ex .ex-script .note { transition: opacity .5s; }
+  .ex.is-typing .ex-script .note { opacity: 0; }
+  .ex.is-typing .ex-script > .src::after { content: " · writing…"; color: var(--amber); animation: landing-blink 1.2s steps(2) infinite; }
+  .examples.is-holding .ex-tab:has(input:checked)::after {
+    content: ""; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 2px; border-radius: 1px;
+    background: rgba(26, 18, 5, .55); transform-origin: left; animation: landing-hold var(--hold, 4.5s) linear both;
   }
   .ex-sentence { font: 700 1.5rem/1.2 var(--display); letter-spacing: .01em; color: var(--paper); text-wrap: balance; }
   .ex-chips {

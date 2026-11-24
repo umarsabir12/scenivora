@@ -519,13 +519,17 @@ drawn with three.js (`landing_stage_controller.js`); three.js is vendored throug
 `preload: false` and imported only when that controller connects, so app pages never download it.
 The sections: the hero (its last word cycles through the video types, `landing_rotate_controller.js`;
 "video" stays for screen readers and with reduced motion), **Made with Scenivora** right under it
-(AI clips from Video studio, `LandingHelper::CLIPS`, re-encoded without sound into
+(four AI clips, two made for the page and two from Video studio, `LandingHelper::CLIPS`, re-encoded without sound into
 `app/assets/videos` with a poster frame; they play muted and looping only while on screen,
 `landing_reel_controller.js`), How it works (four steps: research and script,
 storyboard, Finish my video, publish), **Real output** (tabs for five briefs from the 2026-11-24
 type tests with the opening of each real script, unedited, and how long it took;
-`LandingHelper::EXAMPLES`; plain radio tabs styled with `:has`, which move on every 7 seconds while
-on screen until the visitor picks one, `landing_examples_controller.js`), **Any style** (every
+`LandingHelper::EXAMPLES`; plain radio tabs styled with `:has`. `landing_examples_controller.js`
+plays each one live while the section is on screen: the brief types in, the chips pop in, the look
+picture drifts, the opening types out with a cursor, then a bar on the tab fills and the next one
+starts, until the visitor picks a tab. Each line keeps its full text, with the untyped part
+transparent, so screen readers and search engines always get all of it; nothing moves with reduced
+motion), **Any style** (every
 look's sample from `app/assets/images/looks`), the picture funnel, the render specs (the loudness is
 read from `Media::Ffmpeg::LOUDNESS`, the filler cut-off from `Media::Fillers::MODERN_BEFORE`), the
 narrators (`Ai::SpeechGenerator::VOICES`), **Studios** and the house rules. The page shows no prices
