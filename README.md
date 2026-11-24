@@ -595,7 +595,10 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
 - **Looks** (`Ai::ImageGenerator::LOOKS`): Documentary photo, Cinematic film still, Vintage archive
   photo, Oil painting, Ink & watercolour, and the drawn looks (Stickman, Whiteboard sketch, 2D
   cartoon, Anime style, Comic book, 3D animated, Clay animation, Pixel art), which ask for one
-  simple style throughout; the whiteboard look also bans words and labels. Image studio and Video
+  simple style throughout and no writing: the prompt starts "Wordless …", and notes, screens,
+  calendars, charts and speech bubbles are left blank or show icons (the first full Stickman video
+  drew gibberish words on them). A drawn look's AI prompt also leaves out the narration, and every
+  prompt leaves out quoted text; the scene planner avoids visuals that need writing. Image studio and Video
   studio share them; each adds its own style text to the prompt (`STYLE_RULES`, and the video
   versions in `Ai::VideoGenerator`). "Your own style" is for projects only.
 - A `Creation` row holds the tool, model, prompt, options (voice, speed; style, size; style, shape,

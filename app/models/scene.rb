@@ -55,12 +55,15 @@ class Scene < ApplicationRecord
   # The prompt an AI image starts from: one written into the plan (older storyboard reviews wrote
   # them), else the plan's description of what the viewer should see plus the narration, which
   # carries the year and place. Without them FLUX drew "the Endurance departing South Georgia" in
-  # 1914 as a modern cargo ship.
+  # 1914 as a modern cargo ship. A drawn look gets no narration: its explainers need no era, and the
+  # narration's words ended up drawn as gibberish on notes and diagrams (project 33). Quoted text is
+  # always left out, so it isn't written on anything.
   def suggested_ai_prompt
     return plan["ai_prompt"] if plan["ai_prompt"].present?
-    return text if plan["visual_intent"].blank?
+    return without_quotes(text) if plan["visual_intent"].blank?
+    return plan["visual_intent"].strip if drawn_look?
 
-    "#{plan["visual_intent"].strip} Period and place, from the narration: #{text}"
+    "#{plan["visual_intent"].strip} Period and place, from the narration: #{without_quotes(text)}"
   end
 
   # Charges the user and queues an AI image. Returns false when one is already being generated.
@@ -90,4 +93,15 @@ class Scene < ApplicationRecord
     others = (words - proper).sort_by { |w| -w.length }
     (proper + others).uniq(&:downcase).first(4).join(" ")
   end
+
+  private
+    # A drawn or animated look, or the user's own style, for this scene's AI image.
+    def drawn_look?
+      [ *Ai::ImageGenerator::DRAWN_LOOKS, Ai::ImageGenerator::CUSTOM_LOOK ].include?(ai_style)
+    end
+
+    # The narration without anything in quotation marks.
+    def without_quotes(narration)
+      narration.to_s.gsub(/[“"][^”"]*[”"]/, "").squish
+    end
 end

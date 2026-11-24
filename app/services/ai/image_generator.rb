@@ -30,8 +30,12 @@ module Ai
     DRAWN_LOOKS = %w[stickman whiteboard cartoon anime comic animated_3d clay pixel].freeze
     # A project's own style, described in words (Project#custom_look); not offered in the studios.
     CUSTOM_LOOK = "custom".freeze
-    # Drawn looks keep to one simple style, so a video's pictures look like one set.
-    SAME_STYLE = "Keep the same simple style throughout.".freeze
+    # Drawn looks keep to one simple style, so a video's pictures look like one set, and draw no
+    # writing: in project 33 notes, calendars, diagrams and speech bubbles all came out with gibberish
+    # words. Said at the start too (WORDLESS_LEAD), where the image model pays most attention.
+    SAME_STYLE = "Keep the same simple style throughout. Never draw words, letters or numbers: any note, " \
+                 "sign, screen, calendar, chart, checklist or speech bubble is blank or shows simple icons.".freeze
+    WORDLESS_LEAD = "Wordless".freeze
     # Said again before the subject for the drawn looks: the image model weighs the start of a prompt
     # most, and with the style only at the end it drew "stick figures" with clothed, filled-in bodies.
     STYLE_LEADS = {
@@ -130,7 +134,8 @@ module Ai
       end
       shape = SIZES.fetch(size) { raise ArgumentError, "Unknown image size: #{size}" }
 
-      subject = [ STYLE_LEADS[style], prompt.strip ].compact.join(" ")
+      lead = STYLE_LEADS[style] || ("Illustration in the style described below:" if style == CUSTOM_LOOK)
+      subject = [ (lead && "#{WORDLESS_LEAD} #{lead[0].downcase}#{lead[1..]}"), prompt.strip ].compact.join(" ")
       image, content_type, cost_usd = @provider.generate(prompt: "#{subject}\n\n#{rules}", shape: shape)
       Result.new(image: image, content_type: content_type, provider: @provider.class::NAME, model: @provider.model,
                  cost_usd: cost_usd)

@@ -79,6 +79,10 @@ module Ai
         other figures many believers would not want depicted: they may appear only from behind, in
         silhouette or far away. Everything else is "normal". For "no_figure" and "no_face" beats the
         visual_intent must already follow the rule (e.g. "cavalry silhouettes on a ridge at dawn").
+      - visual_intent never needs writing to make sense: no labelled diagrams, charts, notes or signs
+        with messages, documents, calendars with dates, or screens with text, because image models
+        draw writing as gibberish. Show people, places, objects and actions instead (for "deadlines
+        feel heavier as they near", a figure straining under a growing boulder, not a calendar).
       - topic_depiction is the rule for the whole video: "no_face" when the video is about a companion
         of the Prophet or another revered figure (every scene then follows it, including battles and
         maps), "no_figure" when it is about a prophet, otherwise "normal".

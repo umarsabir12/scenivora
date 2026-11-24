@@ -165,7 +165,11 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
     images = FakeImages.new(response: response)
 
     generator_with(images).call(prompt: "A man thinking at his desk", style: "stickman")
-    assert images.parameters[:prompt].start_with?("#{Ai::ImageGenerator::STYLE_LEADS["stickman"]} A man thinking at his desk")
+    assert images.parameters[:prompt].start_with?("Wordless stick-figure drawing, every person drawn with thin single black lines: A man thinking at his desk")
+    assert_includes images.parameters[:prompt], "Never draw words, letters or numbers"
+
+    generator_with(images).call(prompt: "A man thinking at his desk", style: "custom", custom_style: "Paper cut-out")
+    assert images.parameters[:prompt].start_with?("Wordless illustration in the style described below: A man thinking")
 
     generator_with(images).call(prompt: "A man thinking at his desk", style: "photo")
     assert images.parameters[:prompt].start_with?("A man thinking at his desk")
