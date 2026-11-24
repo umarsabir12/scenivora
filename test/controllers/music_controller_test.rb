@@ -62,11 +62,17 @@ class MusicControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action=?] input[name=audio_url][value=?]", project_music_path(@project), "https://upload.wikimedia.org/home.wav"
   end
 
-  test "a failed music search shows a message and the page still works" do
+  test "a failed music search still shows the hand-picked tracks, and says so only when there are none" do
     show_with(FakeAudioSearch.new(error: Media::Error.new("offline")))
 
     assert_response :success
-    assert_select "[role=alert]", text: "Suggested tracks couldn't load. Upload your own, or try again later."
+    assert_select "li", text: /#{Regexp.escape(Media::MusicPicks.for(@project.tone).first.title)}/
+    assert_select "[role=alert]", count: 0
+
+    with_stubbed_method(Media::MusicPicks, :for, ->(_tone) { [] }) do
+      show_with(FakeAudioSearch.new(error: Media::Error.new("offline")))
+    end
+    assert_select "[role=alert]", text: "More suggestions couldn't load. Upload your own, or try again later."
   end
 
   test "choosing a Commons track creates it and queues the download" do

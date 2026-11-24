@@ -1,0 +1,71 @@
+# Background music picked by hand for each tone (Project::MUSIC_QUERIES), shown first on the Render
+# page and used by "Finish my video". Commons search alone is too noisy to pick from: "motivational"
+# returned a presidential speech, and "calm ambient piano" nothing. Each file was downloaded and
+# decoded on 2026-11-24 and is CC BY, CC BY-SA or public domain; they were picked from their titles
+# and still need a listen. Loudness varies (about -24 to -10 LUFS over the first minute).
+---
+documentary:
+- title: Infraction - Landforms
+  audio_url: https://upload.wikimedia.org/wikipedia/commons/3/3b/Infraction_-_Landforms.opus
+  page_url: https://commons.wikimedia.org/wiki/File:Infraction_-_Landforms.opus
+  credit: Infraction - No Copyright Music
+  license: CC BY 3.0
+  duration_ms: 155021
+- title: Memory - A Slow Ambient Subtle Melancholic Track - by Oleg Mazur
+  audio_url: https://upload.wikimedia.org/wikipedia/commons/8/8e/Memory_-_A_Slow_Ambient_Subtle_Melancholic_Track_-_by_Oleg_Mazur.ogg
+  page_url: https://commons.wikimedia.org/wiki/File:Memory_-_A_Slow_Ambient_Subtle_Melancholic_Track_-_by_Oleg_Mazur.ogg
+  credit: Free Music
+  license: CC BY 3.0
+  duration_ms: 229143
+dramatic:
+- title: Post Apocalypse by WinnieTheMoog
+  audio_url: https://upload.wikimedia.org/wikipedia/commons/8/82/Post_Apocalypse_by_WinnieTheMoog.ogg
+  page_url: https://commons.wikimedia.org/wiki/File:Post_Apocalypse_by_WinnieTheMoog.ogg
+  credit: WinnieTheMoog
+  license: CC BY-SA 4.0
+  duration_ms: 105064
+- title: Terminus Void - Darkness (Dystopian Dark Ambient Cyberpunk Music)
+  audio_url: https://upload.wikimedia.org/wikipedia/commons/1/1c/Terminus_Void_-_Darkness_%28Dystopian_Dark_Ambient_Cyberpunk_Music%29.opus
+  page_url: https://commons.wikimedia.org/wiki/File:Terminus_Void_-_Darkness_(Dystopian_Dark_Ambient_Cyberpunk_Music).opus
+  credit: Terminus Void
+  license: CC BY 3.0
+  duration_ms: 669121
+inspirational:
+- title: Scott Buckley - Affirmations
+  audio_url: https://upload.wikimedia.org/wikipedia/commons/b/b7/Scott_Buckley_-_Affirmations.oga
+  page_url: https://commons.wikimedia.org/wiki/File:Scott_Buckley_-_Affirmations.oga
+  credit: Scott Buckley
+  license: CC BY 4.0
+  duration_ms: 301723
+- title: Inspire Action by Yuri Megis
+  audio_url: https://upload.wikimedia.org/wikipedia/commons/f/fc/Inspire_Action_by_Yuri_Megis.ogg
+  page_url: https://commons.wikimedia.org/wiki/File:Inspire_Action_by_Yuri_Megis.ogg
+  credit: Yuri Megis
+  license: CC BY 4.0
+  duration_ms: 93640
+casual:
+- title: Warm Sunset by MusicLFiles
+  audio_url: https://upload.wikimedia.org/wikipedia/commons/4/45/Warm_Sunset_by_MusicLFiles.ogg
+  page_url: https://commons.wikimedia.org/wiki/File:Warm_Sunset_by_MusicLFiles.ogg
+  credit: MusicLFiles
+  license: CC BY 4.0
+  duration_ms: 224297
+- title: Background Music 2 (Antti Luode)
+  audio_url: https://upload.wikimedia.org/wikipedia/commons/a/a8/Background_Music_2_%28Antti_Luode%29.mp3
+  page_url: https://commons.wikimedia.org/wiki/File:Background_Music_2_(Antti_Luode).mp3
+  credit: Antti Luode
+  license: CC BY 3.0
+  duration_ms: 183719
+calm:
+- title: Immersed (ISRC USUAN1600010)
+  audio_url: https://upload.wikimedia.org/wikipedia/commons/1/10/Immersed_%28ISRC_USUAN1600010%29.mp3
+  page_url: https://commons.wikimedia.org/wiki/File:Immersed_(ISRC_USUAN1600010).mp3
+  credit: Kevin MacLeod
+  license: CC BY 3.0
+  duration_ms: 248973
+- title: Memory - A Slow Ambient Subtle Melancholic Track - by Oleg Mazur
+  audio_url: https://upload.wikimedia.org/wikipedia/commons/8/8e/Memory_-_A_Slow_Ambient_Subtle_Melancholic_Track_-_by_Oleg_Mazur.ogg
+  page_url: https://commons.wikimedia.org/wiki/File:Memory_-_A_Slow_Ambient_Subtle_Melancholic_Track_-_by_Oleg_Mazur.ogg
+  credit: Free Music
+  license: CC BY 3.0
+  duration_ms: 229143

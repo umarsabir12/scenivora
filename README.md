@@ -183,10 +183,20 @@ the page shows "Generating..." or "Starting..." until it starts.
    of every scene's picture above them to jump down a long storyboard. Edit a
    scene's narration (it saves as you type), **Delete scene**, swap, upload or generate an AI image
    for its picture (tabs: Commons, Videos, AI generate). A scene showing an AI picture or clip
-   carries only its AI badge. **Approve storyboard & choose voice** sits in a bar pinned under the
-   top bar as you scroll, saying whether every scene has a picture (it's disabled until then), with
-   **Rewrite storyboard** beside it as a quiet link (with a confirmation), which writes a new script
-   and storyboard for the same brief (the research is reused).
+   carries only its AI badge. A bar pinned under the top bar as you scroll says whether every scene
+   has a picture (its buttons are disabled until then) and holds:
+   - **Finish my video** (`ScenesController#finish`, `FinishVideoJob`): approves the storyboard,
+     makes the narration in the video type's voice (`VideoType#voice`: Onyx for Documentary and
+     Motivation, Coral for Explainer, Echo for Countdown, Fable for Mystery, Sage for Sleep story;
+     a ready voice from this script, or the one picked on Voice, is kept), confirms it, adds the
+     first hand-picked music track for the tone (`config/music.yml`, `Media::MusicPicks`; Commons
+     search only when there is none) and renders. All free. The storyboard shows the three steps
+     while it runs (Voice and Render refuse changes meanwhile), then "Your video is ready" with **Go
+     to Publish**, or the reason it failed with **Try again**. It waits for AI images still being
+     made. A note says when the video ended up with narration only.
+   - **Choose voice & music myself**: approves only, and opens Voice (the step-by-step way).
+   - **Rewrite storyboard**, a quiet link (with a confirmation), which writes a new script and
+     storyboard for the same brief (the research is reused).
    Scene times are estimated from the words until the voice is made.
 4. **Voice.** A card per voice with a play button for its sample (`voice_sample_controller.js`,
    which plays it at the chosen speed and moves the card's waveform; a voice with no sample yet
@@ -197,7 +207,7 @@ the page shows "Generating..." or "Starting..." until it starts.
    from its own part and opens Render. Editing the storyboard afterwards sends the project back to
    the storyboard, and the voice must be made again.
 5. **Render.** Optionally pick background
-   music in the top card: a suggested free track (Wikimedia Commons, chosen by the video's tone) or
+   music in the top card: a suggested free track (hand-picked for the video's tone first, then Commons search) or
    your own upload, with its volume (default 18%, up to 50%;
    the slider saves as you let go). Choose whether to burn captions in (on by default), then click **Render video**. The
    MP4 (1920x1080, H.264, AAC, −16 LUFS) is built on this machine with ffmpeg, with progress shown

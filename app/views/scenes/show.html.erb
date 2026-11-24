@@ -10,14 +10,34 @@
   <% planning_failed = @scenes.any? { |scene| scene.search_error == FindSceneImagesJob::PLANNING_FAILED } %>
   <% production = @project.settings["production"] || {} %>
 
+  <% finish = @project.settings["finish"].to_h %>
   <% if @project.producing? %>
     <%= render "scenes/production", project: @project %>
+  <% elsif @project.finishing? %>
+    <%= render "scenes/finishing", project: @project %>
   <% elsif production["step"] == "failed" %>
     <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-5" role="alert">
       <p class="text-sm text-red-300"><%= production["error"] %></p>
       <%= button_to "Try again", rewrite_project_scenes_path(@project), method: :post, class: button_classes %>
     </section>
   <% elsif @project.storyboard? %>
+    <% if finish["step"] == "failed" %>
+      <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-5" role="alert">
+        <p class="text-sm text-red-300"><%= finish["error"] %></p>
+        <div class="flex flex-wrap items-center gap-3">
+          <%= link_to "Go to Voice", project_voice_path(@project), class: secondary_button_classes %>
+          <%= button_to "Try again", finish_project_scenes_path(@project), method: :post, class: button_classes %>
+        </div>
+      </section>
+    <% elsif finish["step"] == "done" && @project.rendered? %>
+      <section class="studio-glow flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#0d0f15] p-5" role="status">
+        <div>
+          <p class="studio-display text-2xl font-extrabold uppercase leading-none text-emerald-300">Your video is ready</p>
+          <% if finish["note"].present? %><p class="mt-1 text-sm text-zinc-400"><%= finish["note"] %></p><% end %>
+        </div>
+        <%= link_to "Go to Publish →", project_publish_path(@project), class: button_classes %>
+      </section>
+    <% end %>
     <% if searching %>
       <p class="rounded-2xl border border-dashed border-amber-400/40 bg-amber-400/5 p-6 text-sm font-medium text-amber-300" role="status">
         Finding images... This page refreshes when it's done.
@@ -86,12 +106,12 @@
     </section>
   <% end %>
 
-  <% if @scenes.any? && @current_scene && !@project.producing? %>
+  <% if @scenes.any? && @current_scene && !@project.producing? && !@project.finishing? %>
     <% counts = scene_image_counts(@scenes) %>
 
     <%# Approve, pinned under the top bar while the storyboard scrolls: the one step that moves the
         video on. Disabled, with the reason, until every scene has a picture. %>
-    <% approve_label = @project.storyboard? ? "Approve storyboard & choose voice" : "Approve scenes & continue" %>
+    <% approve_label = @project.storyboard? ? "Choose voice & music myself" : "Approve scenes & continue" %>
     <% ready = counts[:missing].zero? %>
     <div class="sticky top-16 z-10 -mx-1 px-1 py-2 backdrop-blur-md">
       <div class="studio-glow flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-2xl bg-[#0d0f15]/95 px-5 py-3.5">
@@ -101,7 +121,7 @@
             <%= ready ? "Every scene has a picture" : "#{pluralize(counts[:missing], "scene")} still #{counts[:missing] == 1 ? "needs" : "need"} an image." %>
           </p>
           <p class="mt-0.5 text-xs text-zinc-500">
-            <%= @project.storyboard? ? "Check the scenes below, then approve to choose the voice." : "Approve to continue to the next step." %>
+            <%= @project.storyboard? ? "Check the scenes below, then finish: voice, music and render are done for you, free." : "Approve to continue to the next step." %>
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-4">
@@ -111,7 +131,15 @@
                   class: "cursor-pointer text-xs text-zinc-500 underline-offset-4 hover:text-zinc-300 hover:underline" %>
           <% end %>
           <% approve_classes = "studio-generate inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold uppercase tracking-[.12em] text-zinc-950 disabled:cursor-not-allowed disabled:opacity-40" %>
-          <% if ready %>
+          <%# A storyboard finishes in one click (FinishVideoJob); approving alone opens the Voice step
+              for choosing the voice and music by hand. %>
+          <% if @project.storyboard? %>
+            <%= button_to approve_label, approve_project_scenes_path(@project), method: :post, disabled: !ready,
+                  class: "cursor-pointer text-xs text-zinc-400 underline-offset-4 hover:text-zinc-200 hover:underline disabled:cursor-not-allowed disabled:opacity-40" %>
+            <%= button_to finish_project_scenes_path(@project), method: :post, disabled: !ready, class: approve_classes do %>
+              Finish my video <span aria-hidden="true">→</span>
+            <% end %>
+          <% elsif ready %>
             <%= button_to approve_project_scenes_path(@project), method: :post, class: approve_classes do %>
               <%= approve_label %> <span aria-hidden="true">→</span>
             <% end %>
@@ -132,7 +160,7 @@
               <%= pluralize(@scenes.size, "scene") %> · <span data-storyboard-length><%= format_timecode(@scenes.last.end_ms) %></span> narration<%= " (estimated until the voice is made)" if @project.storyboard? && !@project.music_available? %>
             </p>
             <% if @project.storyboard? %>
-              <p class="mt-1 text-xs text-zinc-500">Edit any scene's narration or picture (changes save as you type), then approve the storyboard to make the voice.</p>
+              <p class="mt-1 text-xs text-zinc-500">Edit any scene's narration or picture (changes save as you type), then finish the video.</p>
             <% end %>
           </div>
           <div class="flex flex-wrap gap-2 text-xs font-medium">

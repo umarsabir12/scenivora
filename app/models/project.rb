@@ -1,5 +1,11 @@
 class Project < ApplicationRecord
   TONES = %w[documentary dramatic inspirational casual calm].freeze
+  # What to search Wikimedia Commons for as background music, by tone.
+  MUSIC_QUERIES = {
+    "documentary" => "ambient documentary", "dramatic" => "cinematic dramatic",
+    "inspirational" => "inspirational piano", "casual" => "acoustic background",
+    "calm" => "calm ambient piano"
+  }.freeze
   MAX_INSTRUCTIONS = 1_000
   TARGET_LENGTH_MINUTES = (3..10).freeze
   WORDS_PER_MINUTE = 150
@@ -274,6 +280,20 @@ class Project < ApplicationRecord
   # True while "Create video" is still researching, writing or finding pictures.
   def producing?
     PRODUCTION_STEPS.include?(production_step)
+  end
+
+  FINISH_STEPS = %w[voice music render].freeze
+
+  # True while "Finish my video" is making the voice, picking music or rendering (FinishVideoJob).
+  def finishing?
+    FINISH_STEPS.include?(settings.dig("finish", "step"))
+  end
+
+  # Confirms the ready voice: the scenes take their times from it, and music and render open.
+  def confirm_voice!
+    voice_track.update!(confirmed_at: Time.current)
+    time_scenes_from_voice!
+    voice_ready! unless music_available?
   end
 
   # Starts "Create video" (or a rewrite of the whole storyboard). No-op while a run is in progress.

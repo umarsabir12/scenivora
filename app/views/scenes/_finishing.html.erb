@@ -1,0 +1,29 @@
+<%# Progress of "Finish my video" (FinishVideoJob). The job refreshes the page at each step and when it's done. %>
+<% labels = { "voice" => "Making the narration in the #{project.voice_track&.voice_name&.capitalize || project.video_type.voice.capitalize} voice",
+              "music" => "Adding suggested background music", "render" => "Rendering the video (a few minutes)" } %>
+<% current = Project::FINISH_STEPS.index(project.settings.dig("finish", "step")) || 0 %>
+<section class="studio-glow space-y-4 rounded-2xl bg-[#0d0f15] p-6" role="status" aria-live="polite">
+  <div>
+    <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.2em] text-zinc-400">
+      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Finishing
+    </p>
+    <h2 class="studio-display mt-1 text-3xl font-extrabold uppercase leading-none">Finishing your video</h2>
+    <p class="mt-1.5 text-sm text-zinc-400">Voice, music and render, all free. Usually 3 to 8 minutes; you can leave this page and come back.</p>
+  </div>
+  <ol class="space-y-2 text-sm">
+    <% Project::FINISH_STEPS.each_with_index do |step, index| %>
+      <% state = index < current ? :done : index == current ? :current : :waiting %>
+      <%# Class names written out in full (not as hash values) so Tailwind's scanner finds them. %>
+      <li class="flex items-center gap-3 <%= state == :done ? "text-emerald-300" : state == :current ? "font-medium text-amber-200" : "text-zinc-500" %>">
+        <% if state == :current %>
+          <%= render "scenes/spinner" %>
+        <% elsif state == :done %>
+          <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+        <% else %>
+          <span class="size-4 rounded-full border border-white/15" aria-hidden="true"></span>
+        <% end %>
+        <span><%= labels.fetch(step) %><span class="sr-only"> (<%= state %>)</span></span>
+      </li>
+    <% end %>
+  </ol>
+</section>

@@ -27,6 +27,7 @@ Rails.application.routes.draw do
     end
     resource :scenes, only: %i[show create] do
       post :approve
+      post :finish
       post :generate_suggested
       post :rewrite
     end

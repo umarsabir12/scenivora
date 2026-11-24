@@ -35,9 +35,7 @@ class VoicesController < ApplicationController
     elsif track.stale_for?(@project.latest_script)
       redirect_to project_voice_path(@project), alert: "The script changed since this voice was generated. Regenerate it first."
     elsif @project.storyboard?
-      track.update!(confirmed_at: Time.current)
-      @project.time_scenes_from_voice!
-      @project.voice_ready! unless @project.music_available?
+      @project.confirm_voice!
       redirect_to project_render_path(@project), notice: "Voice confirmed. Next: music and render."
     else
       track.update!(confirmed_at: Time.current)
@@ -58,13 +56,15 @@ class VoicesController < ApplicationController
 
     # The render reads the voice file; replacing it mid-render breaks the video.
     def refuse_while_rendering
-      return unless @project.rendering?
-
-      redirect_to project_voice_path(@project), alert: "The video is rendering. Change the voice when it's done."
+      if @project.rendering?
+        redirect_to project_voice_path(@project), alert: "The video is rendering. Change the voice when it's done."
+      elsif @project.finishing?
+        redirect_to project_scenes_path(@project), alert: "Your video is being finished. Change the voice when it's done."
+      end
     end
 
     def default_voice
-      Ai::SpeechGenerator::VOICES.keys.first
+      @project.video_type.voice
     end
 
     def voice_settings

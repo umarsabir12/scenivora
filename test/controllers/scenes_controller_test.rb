@@ -24,6 +24,50 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     @project.scenes.create!(position: 1, text: "HMS Calypso reached Corfu.", start_ms: 0, duration_ms: 2_000)
   end
 
+  test "Finish my video approves the storyboard and starts finishing it, which the page then shows" do
+    storyboard!.images.create!(provider: "wikimedia_commons", image_url: "https://img.example/a.jpg", credit: "Jane",
+                                license: "CC0", selected: true)
+
+    get project_scenes_url(@project)
+    assert_select "form[action=?] button", finish_project_scenes_path(@project), text: /Finish my video/
+    assert_select "form[action=?] button", approve_project_scenes_path(@project), text: "Choose voice & music myself"
+
+    assert_enqueued_with(job: FinishVideoJob) { post finish_project_scenes_url(@project) }
+    assert_redirected_to project_scenes_url(@project)
+    @project.reload
+    assert @project.scenes_ready?
+    assert @project.finishing?
+
+    get project_scenes_url(@project)
+    assert_select "h2", text: "Finishing your video"
+    assert_select "li", text: /Making the narration in the Onyx voice \(current\)/
+    assert_select "textarea", count: 0
+
+    get project_voice_url(@project)
+    post project_voice_url(@project)
+    assert_redirected_to project_scenes_url(@project)
+  end
+
+  test "Finish my video waits for every scene to have a picture" do
+    storyboard!
+
+    assert_no_enqueued_jobs(only: FinishVideoJob) { post finish_project_scenes_url(@project) }
+    assert_equal "1 scene still need an image.", flash[:alert]
+  end
+
+  test "after finishing, the storyboard says the video is ready, or why it failed" do
+    storyboard!
+    @project.update!(status: "rendered", settings: @project.settings.merge("finish" => { "step" => "done", "note" => "Narration only." }))
+    get project_scenes_url(@project)
+    assert_select "[role=status]", text: /Your video is ready\s+Narration only\./
+    assert_select "a[href=?]", project_publish_path(@project), text: "Go to Publish →"
+
+    @project.update!(settings: @project.settings.merge("finish" => { "step" => "failed", "error" => "The render failed: disk full" }))
+    get project_scenes_url(@project)
+    assert_select "[role=alert]", text: /The render failed: disk full/
+    assert_select "form[action=?] button", finish_project_scenes_path(@project), text: "Try again"
+  end
+
   test "while the video is being made, the storyboard shows its progress" do
     storyboard!(step: "pictures")
 

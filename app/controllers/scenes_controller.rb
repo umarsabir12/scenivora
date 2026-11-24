@@ -32,24 +32,33 @@ class ScenesController < ApplicationController
 
   # Every scene needs narration and an image before the project moves on.
   def approve
-    scenes = @project.scenes.includes(:images).to_a
-    missing = scenes.reject(&:selected_image)
-    unwritten = scenes.select { |scene| scene.text.blank? }
-
-    if scenes.empty?
-      redirect_to project_scenes_path(@project), alert: "Create scenes before approving them."
-    elsif unwritten.any?
-      redirect_to project_scenes_path(@project, scene: unwritten.first.id),
-        alert: "#{helpers.pluralize(unwritten.size, "scene")} still #{unwritten.size == 1 ? "needs" : "need"} narration."
-    elsif missing.any?
-      redirect_to project_scenes_path(@project, scene: missing.first.id),
-        alert: "#{helpers.pluralize(missing.size, "scene")} still need an image."
+    if (problem = approval_problem)
+      redirect_to project_scenes_path(@project, scene: problem.last), alert: problem.first
     elsif @project.storyboard?
       @project.scenes_ready! unless @project.storyboard_approved?
       redirect_to project_voice_path(@project), notice: "Storyboard approved. Next: the voice."
     else
       @project.scenes_ready!
       redirect_to project_render_path(@project), notice: "Scenes approved. Next: music and render."
+    end
+  end
+
+  # "Finish my video": approves the storyboard, then FinishVideoJob makes the voice, adds suggested
+  # music and renders. The storyboard page shows its progress.
+  def finish
+    if (problem = approval_problem)
+      redirect_to project_scenes_path(@project, scene: problem.last), alert: problem.first
+    elsif !@project.storyboard?
+      redirect_to project_scenes_path(@project), alert: "Approve the scenes, then render from the Render step."
+    elsif @project.finishing? || @project.rendering?
+      redirect_to project_scenes_path(@project), notice: "Your video is already being finished."
+    elsif @project.scenes.any?(&:ai_generating?)
+      redirect_to project_scenes_path(@project), alert: "Wait until the AI images still being made are ready."
+    else
+      @project.scenes_ready! unless @project.storyboard_approved?
+      @project.merge_settings!({ "finish" => { "step" => "voice" } })
+      FinishVideoJob.perform_later(@project)
+      redirect_to project_scenes_path(@project), notice: "Finishing your video. This page updates as it goes."
     end
   end
 
@@ -81,6 +90,21 @@ class ScenesController < ApplicationController
   end
 
   private
+    # Why the storyboard can't be approved yet, as [message, scene id to open], or nil.
+    def approval_problem
+      scenes = @project.scenes.includes(:images).to_a
+      missing = scenes.reject(&:selected_image)
+      unwritten = scenes.select { |scene| scene.text.blank? }
+
+      if scenes.empty?
+        [ "Create scenes before approving them.", nil ]
+      elsif unwritten.any?
+        [ "#{helpers.pluralize(unwritten.size, "scene")} still #{unwritten.size == 1 ? "needs" : "need"} narration.", unwritten.first.id ]
+      elsif missing.any?
+        [ "#{helpers.pluralize(missing.size, "scene")} still need an image.", missing.first.id ]
+      end
+    end
+
     def find_images
       if @project.settings["scenes_searching"]
         redirect_to project_scenes_path(@project), notice: "Already finding images."

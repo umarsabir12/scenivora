@@ -1,11 +1,5 @@
 # The Render step: optional background music, then the MP4 built locally with ffmpeg, then publish.
 class RendersController < ApplicationController
-  MUSIC_QUERIES = {
-    "documentary" => "ambient documentary", "dramatic" => "cinematic dramatic",
-    "inspirational" => "inspirational piano", "casual" => "acoustic background",
-    "calm" => "calm ambient piano"
-  }.freeze
-
   before_action :set_project
   before_action :require_voice_confirmed
 
@@ -24,7 +18,7 @@ class RendersController < ApplicationController
   # Music is optional, but a chosen track must be ready first.
   def create
     track = @project.music_track
-    if @project.rendering?
+    if @project.rendering? || @project.finishing?
       redirect_to project_render_path(@project), notice: "The video is already rendering."
     elsif track&.failed?
       redirect_to project_render_path(@project), alert: "The music track could not be prepared. Choose another, or remove it."
@@ -47,15 +41,15 @@ class RendersController < ApplicationController
       redirect_to project_voice_path(@project), alert: "Confirm the voice first." unless @project.music_available?
     end
 
-    # Free Commons tracks picked for the video's tone. There is no search box; uploads cover the rest.
+    # Free Commons tracks for the video's tone: the hand-picked ones first, then search results.
+    # There is no search box; uploads cover the rest.
     def load_music_suggestions
-      query = MUSIC_QUERIES.fetch(@project.tone, "ambient background")
-      @music_results = Rails.cache.fetch([ "commons_audio", query ], expires_in: 1.hour) do
-        Media::CommonsAudioSearch.new.search(query)
-      end
+      @music_results = Media::MusicPicks.for(@project.tone)
+      query = Project::MUSIC_QUERIES.fetch(@project.tone, "ambient background")
+      found = Rails.cache.fetch([ "commons_audio", query ], expires_in: 1.hour) { Media::CommonsAudioSearch.new.search(query) }
+      @music_results = (@music_results + found).uniq { |result| result.audio_url.sub(/\?.*/, "") }
     rescue Media::Error => e
       Rails.logger.warn("Music search failed: #{e.message}")
-      @music_results = []
-      @music_search_error = "Suggested tracks couldn't load. Upload your own, or try again later."
+      @music_search_error = "More suggestions couldn't load. Upload your own, or try again later." if @music_results.empty?
     end
 end
