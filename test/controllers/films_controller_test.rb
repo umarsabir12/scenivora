@@ -68,11 +68,11 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
     take = shot.takes.last
     assert_equal 400, take.credits_charged, "10 s at 1080p on Wan 3.0 is 40 credits a second"
     assert_equal 100, @user.reload.credits_balance
-    assert_equal({ "style" => "photo", "shape" => "landscape", "resolution" => "1080p", "sound" => true, "duration" => 10 }, take.options)
+    assert_equal({ "style" => "photo", "shape" => "landscape", "resolution" => "1080p", "sound" => true, "duration" => 10, "draft" => false }, take.options)
 
     post film_shots_url(film)
     second = film.shots.reload.last
-    assert second.continues?, "a new shot carries on from the one before"
+    assert_equal "previous", second.start_source, "a new shot carries on from the one before"
 
     patch film_shot_url(film, second), params: { film_shot: { prompt: "He rides down" } }
     post take_film_shot_url(film, second)
@@ -135,5 +135,58 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
 
     get film_url(film)
     assert_response :not_found
+  end
+
+  test "a shot card has the engine, start frame, quick words, takes, draft and final" do
+    film = new_film
+    shot = film.shots.first
+    shot.update!(prompt: "A rider at dawn")
+    ready_take(shot)
+    post film_shots_url(film)
+
+    get film_url(film)
+
+    assert_select "##{ActionView::RecordIdentifier.dom_id(shot)}" do
+      assert_select "select[name='film_shot[model_key]'] option[value='']", "Engine: Film default"
+      assert_select "form[action=?] button", keyframe_film_shot_path(film, shot), text: /Generate · 5 cr/
+      assert_select "input[type=file][name='film_shot[start_image]']"
+      assert_select "button", text: /Use last frame/, count: 0
+      assert_select "button[data-phrase]", count: FilmShot::CHIPS.size
+      assert_select "button[data-film-shot-target=takeButton]", text: /T1 ★/
+      assert_select "form[action=?] button", take_film_shot_path(film, shot, draft: "1"), text: /Draft · 25 cr/
+      assert_select "form[action=?] button", take_film_shot_path(film, shot), text: /Final take · 170 cr/
+    end
+    assert_select "##{ActionView::RecordIdentifier.dom_id(film.shots.last)} button", text: "Use last frame of shot 1"
+  end
+
+  test "a draft take is charged at the draft engine's price" do
+    film = new_film
+    shot = film.shots.first
+    shot.update!(prompt: "Waves")
+
+    post take_film_shot_url(film, shot, draft: "1")
+
+    take = shot.takes.last
+    assert_equal [ "runware-minimax-h3-lite", 25 ], [ take.model_key, take.credits_charged ]
+    assert take.draft?
+    assert_match "Making a draft take of shot 1", flash[:notice]
+  end
+
+  test "Generate charges for a start picture and Upload sets one" do
+    film = new_film
+    shot = film.shots.first
+
+    post keyframe_film_shot_url(film, shot)
+    assert_equal "Describe shot 1 first.", flash[:alert]
+
+    shot.update!(prompt: "A rider at dawn")
+    assert_enqueued_with(job: GenerateShotKeyframeJob) { post keyframe_film_shot_url(film, shot) }
+    assert_equal 495, @user.reload.credits_balance
+    assert shot.reload.making_keyframe?
+
+    patch film_shot_url(film, shot), params: { film_shot: { start_image: fixture_file_upload("scene.png", "image/png") } }
+    assert shot.reload.starts_from_image?
+    patch film_shot_url(film, shot), params: { film_shot: { start_source: "" } }
+    assert_nil shot.reload.start_source
   end
 end

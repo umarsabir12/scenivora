@@ -633,13 +633,21 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
     Under "Direct a shot" comes **Direct multiple clips** (`creations/_films`): **New film** opens a
     film page (`/create/video/films/:id`, `FilmsController`, `films/show`) with one engine, look,
     shape, quality and sound for every shot, so the cuts match, and a shot list of up to 20 shots
-    (`Film`, `FilmShot`). Each shot has a description and a length; shots can be added, moved up or
-    down and removed (a removed shot's takes stay in My media). **Make take** on a shot makes a
-    Video studio clip (`FilmShotsController#take`, `Creation` with `film_shot_id`), charged and
-    refunded the same way; a shot can have several takes, and **Use this take** picks the one in
-    the film (otherwise the newest finished take). **Start where shot N ends** (on by default for
-    shots after the first) starts the take from the last frame of the previous shot's take (cut
-    with ffmpeg, free), so the action carries on across the cut. **Join the film** is free:
+    (`Film`, `FilmShot`). Each shot card (`films/_shot`, `film_shot_controller.js`) has:
+    - its **engine** ("Film default" or any Video studio engine; the length moves to one it offers),
+      **↑ ↓** and **Remove** (a removed shot's takes stay in My media);
+    - a **start frame**: **Generate** (an AI picture of the description in the film's look and
+      shape, `GenerateShotKeyframeJob` with `IMAGE_PROVIDER`, the AI image price in credits),
+      **Upload**, or **Use last frame of shot N** (on by default after the first shot: the last
+      frame of that shot's take, cut with ffmpeg for free, so the action carries on across the cut);
+    - a **description** with quick words (Wide, Close-up, Push-in, Dawn... `FilmShot::CHIPS`) that
+      add their phrase to it;
+    - its **takes** T1, T2... (★ is the one in the film: the starred take, else the newest final
+      take, else draft), **+** for another of the last kind, the **length**, and two buttons:
+      **Draft** (MiniMax H3 Lite at 480p, to check the motion cheaply) and **Final take** (the
+      shot's engine at the film's quality). Takes are Video studio clips
+      (`FilmShotsController#take`, `Creation` with `film_shot_id`, draft ones `options["draft"]`),
+      charged and refunded the same way. **Join the film** is free:
     `JoinFilmJob` brings each chosen take to the film's size, 24 fps and a stereo track (silent
     for a take without sound) and joins them into one MP4 to watch and download. Changing a take
     or the settings doesn't touch takes already made; join again to update the film. Takes are

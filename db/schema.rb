@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_25_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -117,10 +117,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_100000) do
     t.integer "position", null: false
     t.text "prompt", default: "", null: false
     t.integer "duration", null: false
-    t.boolean "continues", default: false, null: false
     t.bigint "take_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "model_key"
+    t.string "start_source"
+    t.string "keyframe_status"
+    t.string "keyframe_error"
     t.index ["film_id"], name: "index_film_shots_on_film_id"
     t.index ["take_id"], name: "index_film_shots_on_take_id"
   end

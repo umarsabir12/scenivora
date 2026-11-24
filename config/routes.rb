@@ -29,6 +29,7 @@ Rails.application.routes.draw do
         member do
           post :take
           post :move
+          post :keyframe
         end
       end
     end

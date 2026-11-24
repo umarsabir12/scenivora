@@ -48,6 +48,8 @@ class Creation < ApplicationRecord
   def duration = options["duration"].to_i
   def resolution = options["resolution"]
   def sound? = options["sound"] != false
+  # A film shot's draft take (FilmShot#take_settings).
+  def draft? = options["draft"] == true
 
   # Charges the user and queues the work. Raises User::InsufficientCredits when the balance is too low.
   def self.start!(user, attributes)

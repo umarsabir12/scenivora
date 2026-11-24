@@ -141,6 +141,8 @@ length, or several hundred scripts with no voice-over.
   above; the last-frame start and joining the takes are local ffmpeg, free. A 60-second film at
   list prices costs us about $10.20 (FLUX 720p), $17.40 (FLUX 1080p), $12 (Wan 1080p) or $2.40
   (MiniMax 768p) before retakes; the user pays 2x in credits for every take, retakes included.
+  A draft take is MiniMax H3 Lite at 480p (5 credits a second; list $0.025/s, so $0.125 for 5 s)
+  and a generated start frame is one AI image (5 credits; about $0.0011 on Runware).
 - **AI Enhance (Create video), `gpt-4o-mini`: measured $0.000096 per call** (2026-11-19). Free to
   the user; recorded in `ApiUsage` against the user.
 

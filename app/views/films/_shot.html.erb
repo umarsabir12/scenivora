@@ -1,0 +1,187 @@
+<%# One shot card on a film page: engine and order controls, the start frame (generate, upload or the
+    last frame of the shot before), the description with quick words, then the takes (T1, T2...; the
+    star is the one in the film), the length, and draft or final take. film-shot switches the player
+    between takes. %>
+<% index = shot_counter %>
+<% engine = shot.engine %>
+<% chosen = shot.chosen_take %>
+<% takes = shot.takes.to_a %>
+<% shown = chosen || takes.last %>
+<% form_id = "#{dom_id(shot)}_form" %>
+<% aspect = { "portrait" => "aspect-[9/16]", "square" => "aspect-square" }.fetch(film.shape, "aspect-video") %>
+<% field = "rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-zinc-100 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10" %>
+<% small = "studio-mono rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] uppercase tracking-wider text-zinc-300 transition hover:border-white/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-40" %>
+<% source = "studio-mono flex w-full whitespace-nowrap items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11px] uppercase tracking-wider transition disabled:cursor-not-allowed disabled:opacity-40" %>
+<% off = "border-white/10 text-zinc-300 hover:border-white/30 hover:text-white" %>
+<% on = "border-[#f4b545]/70 bg-[#f4b545]/10 text-white" %>
+<% blocked = shot.prompt.blank? || shot.waiting_on_previous? || shot.making_take? %>
+<% balance = current_user.credits_balance %>
+
+<li id="<%= dom_id(shot) %>" class="rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-6" data-controller="film-shot">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500">
+      <span class="text-[#f4b545]"><%= format("%02d", index + 1) %></span> <span class="text-zinc-700">—</span> Shot
+      <span class="normal-case tracking-normal text-zinc-600">· <%= shot.duration %> s</span>
+    </p>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <%= form_with model: shot, url: film_shot_path(film, shot), method: :patch, class: "inline" do |form| %>
+        <%= form.label :model_key, "Engine for shot #{index + 1}", class: "sr-only" %>
+        <%= form.select :model_key, [ [ "Engine: Film default", "" ] ] + models.map { |entry| [ "#{entry.name} · #{entry.product}", entry.key ] },
+              { selected: shot.model_key.to_s }, class: "#{field} studio-mono py-1.5 text-[11px]", data: { action: "film-shot#submit" } %>
+      <% end %>
+      <%= button_to "↑", move_film_shot_path(film, shot, step: -1), class: small, disabled: index.zero?, form: { class: "inline" }, aria: { label: "Move shot #{index + 1} up" } %>
+      <%= button_to "↓", move_film_shot_path(film, shot, step: 1), class: small, disabled: index == shot_iteration.size - 1, form: { class: "inline" }, aria: { label: "Move shot #{index + 1} down" } %>
+      <%= button_to "Remove", film_shot_path(film, shot), method: :delete, class: small, disabled: shot_iteration.size == 1, form: { class: "inline" },
+            data: { turbo_confirm: "Remove shot #{index + 1}? Its takes stay in My media." } %>
+    </div>
+  </div>
+
+  <div class="mt-4 grid gap-4 md:grid-cols-[264px_minmax(0,1fr)]">
+    <%# Start frame %>
+    <div class="space-y-2 rounded-xl border border-white/10 bg-black/20 p-3">
+      <p class="studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500">Start frame</p>
+      <div class="relative <%= aspect %> <%= "mx-auto w-1/2" if film.shape == "portrait" %> overflow-hidden rounded-lg border border-white/10 bg-black/40">
+        <% if shot.making_keyframe? %>
+          <div class="flex size-full animate-pulse flex-col items-center justify-center gap-2 text-amber-300" role="status">
+            <%= render "scenes/spinner" %><span class="text-[11px]">Making the picture...</span>
+          </div>
+        <% elsif shot.starts_from_previous? %>
+          <div class="flex size-full flex-col items-center justify-center gap-1 p-2 text-center">
+            <span class="studio-mono text-[10px] uppercase tracking-wider text-[#f4b545]">Last frame of shot <%= index %></span>
+            <span class="text-[11px] text-zinc-500"><%= shot.waiting_on_previous? ? "Make a take of shot #{index} first." : "Carries on from its take." %></span>
+          </div>
+        <% elsif shot.starts_from_image? %>
+          <%= image_tag rails_blob_path(shot.start_image, disposition: "inline"), alt: "Start picture of shot #{index + 1}", class: "size-full object-cover" %>
+        <% else %>
+          <div class="flex size-full items-center justify-center p-2 text-center text-[11px] text-zinc-500">From the description alone</div>
+        <% end %>
+      </div>
+      <% if shot.keyframe_status == "failed" %><p class="text-[11px] text-red-300" role="alert"><%= shot.keyframe_error %></p><% end %>
+      <div class="grid grid-cols-2 gap-1.5">
+        <%= button_to keyframe_film_shot_path(film, shot), class: "#{source} #{off}", form: { class: "contents" },
+              disabled: shot.prompt.blank? || shot.making_keyframe? || CreditPricing.ai_image > balance,
+              title: shot.prompt.blank? ? "Describe the shot first" : "An AI picture of the description in the film's look" do %>
+          Generate · <%= CreditPricing.ai_image %> cr
+        <% end %>
+        <%= form_with model: shot, url: film_shot_path(film, shot), method: :patch, class: "contents" do |form| %>
+          <label class="<%= source %> <%= off %> cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40">
+            Upload
+            <%= form.file_field :start_image, accept: Creation::START_IMAGE_TYPES.join(","), class: "sr-only", data: { action: "film-shot#submit" } %>
+          </label>
+        <% end %>
+        <% if index.positive? %>
+          <%= button_to "Use last frame of shot #{index}", film_shot_path(film, shot), method: :patch, params: { film_shot: { start_source: "previous" } },
+                class: "#{source} #{shot.starts_from_previous? ? on : off}", form: { class: "col-span-2" }, aria: { pressed: shot.starts_from_previous? } %>
+        <% end %>
+        <% if shot.start_source %>
+          <%= button_to "No start frame", film_shot_path(film, shot), method: :patch, params: { film_shot: { start_source: "" } },
+                class: "#{source} #{off} border-transparent text-zinc-500", form: { class: "col-span-2" } %>
+        <% end %>
+      </div>
+    </div>
+
+    <%# Description %>
+    <%= form_with model: shot, url: film_shot_path(film, shot), method: :patch, id: form_id,
+          class: "flex flex-col gap-2 rounded-xl border border-white/10 bg-black/20 p-3" do |form| %>
+      <div class="flex items-center justify-between gap-3">
+        <%= form.label :prompt, "Description", class: "studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500" %>
+        <%= form.submit "Save", class: small %>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <% FilmShot::CHIPS.each do |label, phrase| %>
+          <button type="button" class="rounded-full border border-white/10 bg-white/[.03] px-2.5 py-1 text-[11px] text-zinc-300 transition hover:border-[#c9a7ff]/50 hover:text-white"
+                  data-action="film-shot#add" data-phrase="<%= phrase %>"><%= label %></button>
+        <% end %>
+      </div>
+      <%= form.text_area :prompt, rows: 4, maxlength: Creation::MAX_VIDEO_PROMPT,
+            placeholder: index.zero? ? "A lone rider crests a dune at dawn, the camera slowly pushing in." : "What happens next, and how the camera moves.",
+            class: "#{field} block w-full flex-1 resize-y leading-relaxed", data: { film_shot_target: "prompt" } %>
+    <% end %>
+  </div>
+
+  <%# Takes %>
+  <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+    <div class="flex flex-wrap items-center gap-1.5">
+      <span class="studio-mono mr-1 text-[10px] uppercase tracking-[.18em] text-zinc-500">Takes</span>
+      <% takes.each_with_index do |take, take_index| %>
+        <button type="button" data-action="film-shot#show" data-film-shot-target="takeButton" data-index="<%= take_index %>"
+                aria-pressed="<%= take == shown %>" title="<%= take.draft? ? "Draft" : "Final" %> · <%= take.model&.product %><%= " · in the film" if take == chosen %>"
+                class="studio-mono rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-300 transition hover:border-white/30 aria-pressed:border-[#f4b545]/70 aria-pressed:bg-[#f4b545]/10 aria-pressed:text-white">
+          T<%= take_index + 1 %><%= "·d" if take.draft? %><%= " ★" if take == chosen %><%= " …" if take.pending? || take.processing? %><%= " ✕" if take.failed? %>
+        </button>
+      <% end %>
+      <% if takes.any? %>
+        <% again = takes.last.draft? %>
+        <%= button_to "+", take_film_shot_path(film, shot, draft: again ? "1" : "0"), class: small, form: { class: "inline" },
+              disabled: blocked || shot.credits(draft: again) > balance,
+              title: "Another #{again ? "draft" : "final take"} · #{shot.credits(draft: again)} credits", aria: { label: "Another #{again ? "draft" : "final take"}" } %>
+      <% else %>
+        <span class="text-[11px] text-zinc-600">None yet</span>
+      <% end %>
+    </div>
+
+    <div class="ml-auto flex flex-wrap items-center gap-2">
+      <label class="flex items-center gap-2 text-xs text-zinc-400">Length
+        <%= select_tag "film_shot[duration]", options_for_select(engine.durations.map { |seconds| [ "#{seconds} s", seconds ] }, shot.duration),
+              form: form_id, class: "#{field} py-1.5", data: { action: "film-shot#submit" } %>
+      </label>
+      <%= button_to take_film_shot_path(film, shot, draft: "1"), form: { class: "inline" },
+            disabled: blocked || shot.credits(draft: true) > balance,
+            title: "#{shot.draft_engine.product} at #{FilmShot::DRAFT_QUALITY}, to check the motion",
+            class: "studio-mono rounded-lg border border-[#c9a7ff]/40 bg-[#8b7cf6]/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-100 transition hover:bg-[#8b7cf6]/20 disabled:cursor-not-allowed disabled:opacity-40" do %>
+        Draft · <%= shot.credits(draft: true) %> cr
+      <% end %>
+      <%= button_to take_film_shot_path(film, shot), form: { class: "inline" },
+            disabled: blocked || shot.credits > balance,
+            title: "#{engine.product} at #{shot.take_settings.last["resolution"]}",
+            class: "studio-generate inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[11px] font-bold uppercase tracking-[.14em] text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50" do %>
+        <svg class="size-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28A1 1 0 0 0 8 5.14Z"/></svg>
+        Final take · <%= shot.credits %> cr
+      <% end %>
+    </div>
+  </div>
+
+  <p class="mt-2 text-right text-[11px] text-zinc-500">
+    <% if shot.prompt.blank? %>
+      Describe the shot and press Save first.
+    <% elsif shot.waiting_on_previous? %>
+      Starts from shot <%= index %>'s last frame: make a take of shot <%= index %> first.
+    <% elsif shot.making_take? %>
+      A take is being made. About 2 minutes.
+    <% elsif shot.credits > balance %>
+      <span class="text-red-300">You have <%= balance %> credits.</span>
+    <% else %>
+      Draft: <%= shot.draft_engine.product %> <%= FilmShot::DRAFT_QUALITY %>, to check the motion. Final: <%= engine.product %> <%= shot.take_settings.last["resolution"] %><%= " (this shot's engine)" if shot.model_key %>.
+    <% end %>
+  </p>
+
+  <% takes.each_with_index do |take, take_index| %>
+    <div class="mt-3 space-y-2" data-film-shot-target="takePanel" data-index="<%= take_index %>" <%= "hidden" unless take == shown %>>
+      <div class="relative mx-auto <%= aspect %> <%= film.shape == "portrait" ? "max-w-[220px]" : "max-w-xl" %> overflow-hidden rounded-xl border <%= take == chosen ? "border-[#f4b545]/70" : "border-white/10" %> bg-black">
+        <% if take.ready? && take.file.attached? %>
+          <video src="<%= rails_blob_path(take.file, disposition: "inline") %>#t=0.1" controls playsinline preload="metadata"
+                 class="size-full object-contain" aria-label="Shot <%= index + 1 %>, take <%= take_index + 1 %>"></video>
+        <% elsif take.failed? %>
+          <div class="flex size-full flex-col items-center justify-center gap-1 p-3 text-center" role="alert">
+            <p class="text-sm font-medium text-red-300">Take <%= take_index + 1 %> failed</p>
+            <p class="line-clamp-2 text-xs text-zinc-400"><%= take.error %></p>
+            <% if take.credits_charged.positive? %><p class="text-xs text-zinc-500">Credits refunded.</p><% end %>
+          </div>
+        <% else %>
+          <div class="flex size-full animate-pulse flex-col items-center justify-center gap-2 bg-gradient-to-br from-amber-400/10 to-transparent text-amber-300" role="status">
+            <%= render "scenes/spinner" %><span class="text-sm font-medium">Making take <%= take_index + 1 %>... about 2 minutes</span>
+          </div>
+        <% end %>
+      </div>
+      <div class="studio-mono mx-auto flex <%= film.shape == "portrait" ? "max-w-[220px]" : "max-w-xl" %> flex-wrap items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-zinc-500">
+        <span>T<%= take_index + 1 %> · <%= take.draft? ? "Draft" : "Final" %> · <%= take.model&.product %> · <%= take.resolution %> · <%= take.duration %> s</span>
+        <% if take == chosen %>
+          <span class="text-[#f4b545]">★ In the film</span>
+        <% elsif take.ready? && take.file.attached? %>
+          <%= button_to "★ Use this take", film_shot_path(film, shot), method: :patch, params: { film_shot: { take_id: take.id } },
+                class: "uppercase tracking-wider text-zinc-300 hover:text-white", form: { class: "inline" } %>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</li>
