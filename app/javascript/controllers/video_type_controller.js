@@ -6,7 +6,7 @@ import { Controller } from "@hotwired/stimulus"
 // "Your own style" also shows its text box. The setup rows and the run panel follow the choices
 // (summarize). The user can still change any of it; the page reads correctly without JavaScript.
 export default class extends Controller {
-  static targets = ["prompt", "custom", "typeName", "typeTagline", "lengthRow", "lengthName", "lengthNote", "lookThumb", "lookName",
+  static targets = ["prompt", "custom", "format", "typeName", "typeTagline", "lengthName", "lengthNote", "lookThumb", "lookName",
                     "picturesNote", "voice", "runScript", "runScenes", "runPictures", "runFinish"]
   static values = { types: Object, looks: Object, samples: Object, scenesPerMinute: Number }
 
@@ -36,7 +36,8 @@ export default class extends Controller {
   // Keeps the setup rows' summaries and the run panel in step with the form.
   summarize() {
     const type = this.typesValue[this.checked("video_type")] || {}
-    const short = this.checked("video_format") === "short"
+    // New Short is its own page, with no Length row (format "short").
+    const short = this.formatTarget.value === "short"
     const minutes = short ? 1 : Number(this.checked("target_length_minutes")) || 0
     const lookKey = this.checked("ai_look")
     const look = this.looksValue[lookKey] || ""
@@ -46,11 +47,10 @@ export default class extends Controller {
 
     this.typeNameTarget.textContent = type.name || ""
     this.typeTaglineTarget.textContent = type.tagline || ""
-    // A Short is always under a minute, so its Length row is hidden.
-    this.lengthRowTarget.hidden = short
-    if (short) this.lengthRowTarget.open = false
-    this.lengthNameTarget.textContent = `${minutes} minutes`
-    this.lengthNoteTarget.textContent = `About ${scenes} scenes`
+    if (this.hasLengthNameTarget) {
+      this.lengthNameTarget.textContent = `${minutes} minutes`
+      this.lengthNoteTarget.textContent = `About ${scenes} scenes`
+    }
     this.lookNameTarget.textContent = look
     this.picturesNoteTarget.textContent = pictures
     const sample = this.samplesValue[lookKey]

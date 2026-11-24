@@ -16,8 +16,10 @@ class ProjectsController < ApplicationController
     redirect_to project_scenes_path(@project)
   end
 
+  # New video, or New Short (/projects/new/short), which sets the format.
   def new
     @project = current_user.projects.build(video_type: "documentary", target_length_minutes: 6, ai_thumbnail: true)
+    @project.video_format = params[:video_format]
   end
 
   # "Create video": saves the brief and starts research, script, scenes and pictures, then opens

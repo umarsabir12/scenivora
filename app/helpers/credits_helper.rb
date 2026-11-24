@@ -35,8 +35,8 @@ module CreditsHelper
   def credit_prices
     low, high = hook_credit_range
     rows = [ [ "AI image for a scene", "Storyboard", "#{pluralize(CreditPricing.ai_image, "credit")} per image" ],
-             [ "AI video hook", "New project", "#{low}–#{high} credits per clip, by engine" ],
-             [ "AI thumbnail", "New project", "#{pluralize(CreditPricing.ai_image, "credit")} per thumbnail" ] ]
+             [ "AI video hook", "New video or Short", "#{low}–#{high} credits per clip, by engine" ],
+             [ "AI thumbnail", "New video or Short", "#{pluralize(CreditPricing.ai_image, "credit")} per thumbnail" ] ]
     CreationModels::KINDS.each do |kind|
       CreationModels.for(kind).each { |model| rows << [ model.name, CreationsController::TITLES.fetch(kind), model.credit_label ] }
     end
@@ -48,7 +48,7 @@ module CreditsHelper
   def credit_price_groups
     image = CreditPricing.ai_image
     low, high = hook_credit_range
-    groups = { "New project" => [
+    groups = { "Videos & Shorts" => [
       [ "AI image", nil, "For any scene no real picture fits", [ [ image, "per image" ] ] ],
       [ "AI video hook", nil, "An opening clip of up to #{Project::HOOK_MAX_SECONDS} s, if you turn it on", [ [ "#{low}–#{high}", "per clip, by engine" ] ] ],
       [ "AI thumbnail", nil, "A 1280 × 720 cover in your video's look", [ [ image, "per thumbnail" ] ] ]

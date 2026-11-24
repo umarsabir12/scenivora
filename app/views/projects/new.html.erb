@@ -1,4 +1,4 @@
-<% content_for :title, "New project · Scenivora" %>
+<% content_for :title, "#{@project.short? ? "New Short" : "New video"} · Scenivora" %>
 <%# New project, styled like the studios (studio.css). The idea comes first, with example briefs to
     start from; the setup (type, length, look and pictures) shows each choice in one row that opens
     its cards; the rest waits under More options. The run panel beside it follows the choices and
@@ -27,12 +27,20 @@
 <div class="studio mx-auto max-w-6xl space-y-10">
   <header>
     <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
-      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Projects · New
+      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Projects · <%= @project.short? ? "New Short" : "New video" %>
     </p>
     <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
-      Make a <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">video</span>
+      Make a <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent"><%= @project.short? ? "Short" : "video" %></span>
     </h1>
-    <p class="mt-2 max-w-xl text-sm text-zinc-400">Say what it's about. Scenivora researches it, writes the script and builds the storyboard; you review it, then one click finishes the video.</p>
+    <p class="mt-2 max-w-xl text-sm text-zinc-400">
+      <% if @project.short? %>
+        A vertical 9:16 video under a minute, for YouTube Shorts: one idea, a hook in the first second and a punchline at the end.
+        <%= link_to "Making a long video instead? →", new_project_path, class: "text-[#f0b95a] hover:text-amber-300" %>
+      <% else %>
+        Say what it's about. Scenivora researches it, writes the script and builds the storyboard; you review it, then one click finishes the video.
+        <%= link_to "Making a Short instead? →", new_short_project_path, class: "text-[#f0b95a] hover:text-amber-300" %>
+      <% end %>
+    </p>
   </header>
 
   <%= form_with model: @project, url: projects_path, class: "grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]",
@@ -80,24 +88,8 @@
       <section class="space-y-3">
         <%= step.call("02", "Setup") %>
 
-        <%# Long or Short first: a Short is vertical and under a minute, so it has no Length row. %>
-        <fieldset>
-          <legend class="sr-only">Long video or Short</legend>
-          <div class="grid grid-cols-2 gap-2">
-            <% [ [ "long", "Long video", "16:9 · 3 to 10 minutes", "h-3.5 w-6" ], [ Project::SHORT, "Short", "9:16 · under 1 minute", "h-6 w-3.5" ] ].each do |value, title, note, shape| %>
-              <label class="cursor-pointer">
-                <%= form.radio_button :video_format, value, checked: @project.video_format == value, class: "peer sr-only" %>
-                <span class="group/format flex h-full items-center gap-3 rounded-xl border border-white/10 bg-black/20 px-4 py-3 transition hover:border-white/25 peer-checked:border-[#f4b545]/70 peer-checked:bg-[#f4b545]/[.07] peer-focus-visible:ring-2 peer-focus-visible:ring-[#f4b545]/40">
-                  <span class="<%= shape %> shrink-0 rounded-[3px] border-2 border-current text-zinc-500" aria-hidden="true"></span>
-                  <span>
-                    <span class="block text-sm font-semibold text-zinc-100"><%= title %></span>
-                    <span class="studio-mono block text-[10px] uppercase tracking-wider text-zinc-500"><%= note %></span>
-                  </span>
-                </span>
-              </label>
-            <% end %>
-          </div>
-        </fieldset>
+        <%# New video or New Short is the page (ProjectsController#new); a Short has no Length row. %>
+        <%= form.hidden_field :video_format, data: { video_type_target: "format" } %>
 
         <details class="group" name="setup">
           <summary class="<%= row_summary %>">
@@ -123,7 +115,8 @@
           </fieldset>
         </details>
 
-        <details class="group" name="setup" data-video-type-target="lengthRow" <%= "hidden" if @project.short? %>>
+        <% unless @project.short? %>
+        <details class="group" name="setup">
           <summary class="<%= row_summary %>">
             <span class="<%= row_label %>">Length</span>
             <span class="min-w-0 flex-1">
@@ -137,13 +130,14 @@
             <div class="grid grid-cols-4 gap-2 sm:grid-cols-8">
               <% Project::TARGET_LENGTH_MINUTES.each do |minutes| %>
                 <label class="<%= chip %> studio-mono flex-col gap-0 px-1 py-2 text-xs">
-                  <%= form.radio_button :target_length_minutes, minutes, checked: (@project.short? ? 6 : @project.target_length_minutes) == minutes, class: "sr-only" %>
+                  <%= form.radio_button :target_length_minutes, minutes, checked: @project.target_length_minutes == minutes, class: "sr-only" %>
                   <span class="text-base text-zinc-100"><%= minutes %></span><span class="text-[9px] uppercase text-zinc-500">min</span>
                 </label>
               <% end %>
             </div>
           </fieldset>
         </details>
+        <% end %>
 
         <details class="group" name="setup" <%= "open" if @project.errors[:base].any? %>>
           <summary class="<%= row_summary %>">

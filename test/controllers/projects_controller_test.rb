@@ -49,7 +49,8 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "nav[aria-label='Filter projects'] a", text: /All\s+2/
     assert_select "nav[aria-label='Filter projects'] a", text: /Rendered\s+1/
     assert_select "form[action=?]", projects_path, count: 0
-    assert_select "a[href=?]", new_project_path, text: /New project/
+    assert_select "a[href=?]", new_project_path, text: /New video/
+    assert_select "a[href=?]", new_short_project_path, text: /New Short/
   end
 
   test "new renders the project form with its defaults" do
@@ -67,7 +68,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=radio][name='project[video_type]'][value=documentary][checked]"
     assert_select "input[type=radio][name='project[video_type]']", VideoType.all.size
     assert_select "input[type=radio][name='project[video_type]'][value=sleep][data-look=watercolor]"
-    assert_select "#sidebar a[aria-current=page]", text: "New project"
+    assert_select "#sidebar a[aria-current=page]", text: "New video"
   end
 
   test "the form puts the idea first, with an example brief per type, and the setup in rows showing each choice" do
@@ -86,15 +87,23 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "label", text: /LTX-2\.3|Best value/, count: 0
   end
 
-  test "Long or Short comes first; a Short is vertical, under a minute, and labelled so" do
+  test "New Short is its own page: vertical, under a minute, with no Length row, and labelled so" do
     sign_in @user
 
     get new_project_url
-    assert_select "input[type=radio][name='project[video_format]'][value=long][checked]"
-    assert_select "input[type=radio][name='project[video_format]'][value=short]"
-    assert_select "input[type=radio][name='project[target_length_minutes]'][value=short]", 0
+    assert_select "input[type=hidden][name='project[video_format]'][value=long]"
+    assert_select "input[name='project[target_length_minutes]']", Project::TARGET_LENGTH_MINUTES.count
+    assert_select "a[href=?]", new_short_project_path, text: /Making a Short instead/
 
-    post projects_url, params: { project: { prompt: "The night the Panama Canal opened", video_format: "short", target_length_minutes: 6, video_type: "mystery" } }
+    get new_short_project_url
+    assert_response :success
+    assert_select "h1", text: /Make a Short/
+    assert_select "input[type=hidden][name='project[video_format]'][value=short]"
+    assert_select "input[name='project[target_length_minutes]']", 0
+    assert_select "#sidebar a[aria-current=page]", text: "New Short"
+    assert_select "[data-video-type-target=runScenes]", text: "Vertical 9:16, about #{Project::SHORT_SECONDS} seconds"
+
+    post projects_url, params: { project: { prompt: "The night the Panama Canal opened", video_format: "short", video_type: "mystery" } }
     project = Project.order(:created_at).last
     assert project.short?
     assert_equal 1, project.target_length_minutes

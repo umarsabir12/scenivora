@@ -128,7 +128,7 @@ the page shows "Generating..." or "Starting..." until it starts.
 1. **Sign up or sign in.** Signed-out visitors to `/` see the landing page, with **Get started**
    (sign up) and **Sign in**; signed-in users get their projects there. Password reset emails are not sent through a mail service in
    development. Open `log/development.log` and copy the reset link from the email.
-2. **New project** (sidebar: Projects > New project, `/projects/new`). Pick the **type of video**
+2. **New video** or **New Short** (sidebar: Projects, `/projects/new` and `/projects/new/short`). Pick the **type of video**
    (`VideoType`, stored as `settings["video_type"]`; projects from before types are documentaries):
    - **Documentary**: a true story, start to finish, with a hook and a turning point.
    - **Explainer**: teaches how or why something works, one idea at a time, ending on the answer.
@@ -149,9 +149,11 @@ the page shows "Generating..." or "Starting..." until it starts.
 
    The form puts the idea first: **What's your video about?**, with a **Try one** example brief per
    type (clicking one fills the box and picks its type) and optional instructions ("Focus on the
-   escape. Keep it light and playful": the place to steer the feel). **Setup** starts with **Long video**
-   (16:9, 3 to 10 minutes) or **Short** (9:16, under a minute; `video_format`), then three rows, Type,
-   Length (hidden for a Short) and Look, each showing the current choice (the look with its sample picture and where the
+   escape. Keep it light and playful": the place to steer the feel). Long videos and Shorts have their
+   own pages, both in the sidebar under Projects: **New video** (`/projects/new`, 16:9, 3 to 10
+   minutes) and **New Short** (`/projects/new/short`, 9:16, under a minute), the same form with the
+   format set by the page (`video_format`, a hidden field) and a link across to the other. **Setup**
+   is three rows, Type, Length (not on New Short) and Look, each showing the current choice (the look with its sample picture and where the
    pictures come from) and opening its cards when clicked (one at a time). **More options** holds the
    narrator ("Match the type" or any voice, `settings["voice_name"]`, `Project#narrator`, which
    Voice and Finish my video use and the script is sized for), the animated opening (the AI video

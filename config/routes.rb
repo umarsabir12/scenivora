@@ -21,6 +21,8 @@ Rails.application.routes.draw do
     post "enhance", to: "creations#enhance", as: :enhance_creation_prompt
   end
 
+  # New Short: the same form as New video, made vertical and under a minute.
+  get "projects/new/short", to: "projects#new", defaults: { video_format: "short" }, as: :new_short_project
   resources :projects, only: %i[index new create show] do
     resource :voice, only: %i[show create] do
       post :confirm
