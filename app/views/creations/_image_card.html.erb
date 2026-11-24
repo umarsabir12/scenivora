@@ -1,15 +1,16 @@
-<%# One Image studio result as a gallery tile: the picture in the shape it was made, with view and
-    download on hover, and a one-line caption. The viewer shows it full size with the whole prompt. %>
+<%# One Image studio result as a gallery tile: the picture in a 3:2 frame (a portrait or square one
+    sits whole inside it with dark sides, so tiles line up and stay small), with view and download on
+    hover, and a one-line caption. The viewer shows it full size with the whole prompt. %>
 <% shown = creation.ready? && creation.file.attached? %>
-<% aspect = { "1024x1536" => "aspect-[2/3]", "1024x1024" => "aspect-square" }.fetch(creation.size, "aspect-[3/2]") %>
+<% wide = creation.size.to_s.split("x").map(&:to_i).then { |width, height| height.nil? || width > height } %>
 <% details = [ Creation::IMAGE_STYLES[creation.style], "#{Creation::IMAGE_SIZES[creation.size]} · #{creation.size}",
                creation.model&.name, (pluralize(creation.credits_charged, "credit") unless creation.failed?) ].compact %>
 <div class="group space-y-2" data-controller="lightbox">
-  <div class="relative <%= aspect %> overflow-hidden rounded-xl border border-white/10 bg-[#161920]">
+  <div class="relative aspect-[3/2] overflow-hidden rounded-xl border border-white/10 <%= shown ? "bg-black" : "bg-[#161920]" %>">
     <% if shown %>
       <button type="button" class="block size-full cursor-zoom-in" title="View full size" data-action="lightbox#open">
         <%= image_tag rails_blob_path(creation.file, disposition: "inline"), alt: creation.prompt.truncate(120),
-              class: "size-full object-cover transition duration-300 group-hover:scale-[1.02]", loading: "lazy" %>
+              class: "size-full #{wide ? "object-cover" : "object-contain"} transition duration-300 group-hover:scale-[1.02]", loading: "lazy" %>
       </button>
       <div class="absolute top-2 right-2 flex gap-1.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
         <button type="button" class="rounded-lg bg-black/65 px-2.5 py-1.5 text-xs font-medium text-white backdrop-blur hover:bg-black/85"

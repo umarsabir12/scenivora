@@ -1,9 +1,9 @@
-<%# One Video studio result as a gallery tile: the clip in its own shape with the player's controls,
-    a one-line caption, and download or reuse below. %>
+<%# One Video studio result as a gallery tile: the clip with the player's controls in a 16:9 frame (a
+    portrait or square clip sits inside it with dark sides, so tiles line up and stay small), a one-line
+    caption, and download or reuse below. %>
 <% shown = creation.ready? && creation.file.attached? %>
-<% aspect = { "portrait" => "aspect-[9/16]", "square" => "aspect-square" }.fetch(creation.shape, "aspect-video") %>
 <div class="space-y-2">
-  <div class="relative <%= aspect %> overflow-hidden rounded-xl border border-white/10 bg-[#161920]">
+  <div class="relative aspect-video overflow-hidden rounded-xl border border-white/10 <%= shown ? "bg-black" : "bg-[#161920]" %>">
     <% if shown %>
       <video src="<%= rails_blob_path(creation.file, disposition: "inline") %>#t=0.1" controls playsinline preload="metadata"
              class="size-full bg-black object-contain" aria-label="<%= creation.prompt.truncate(120) %>"></video>
