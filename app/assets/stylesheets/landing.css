@@ -110,13 +110,16 @@ html:has(body.landing) { scroll-behavior: smooth; }
     h1 { font-size: clamp(3.3rem, 8.4vw, 6.4rem); }
     h1 em { font-style: normal; color: var(--amber); }
     /* The cycling word (landing_rotate_controller) */
-    .rotate { display: inline-block; color: var(--amber); }
+    /* One line always: a long word ("stickman video") is shrunk to fit by the controller instead of
+       wrapping, which made the hero a line taller and pushed the page down. */
+    .rotate { display: inline-block; color: var(--amber); white-space: nowrap; }
     .rotate-word { display: inline-block; }
     .rotate-word.is-in { animation: landing-word-in .55s cubic-bezier(.2, .7, .2, 1) both; }
   }
   .stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .hero-scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--ink) 0%, rgba(15, 16, 22, .115) 34%, rgba(15, 16, 22, 0) 62%); }
-  .hero-copy { max-width: 560px; display: grid; gap: 24px; }
+  /* minmax(0, 1fr): the column stays 560px even when the cycling word can't wrap, so the word shrinks. */
+  .hero-copy { max-width: 560px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
   .hero-types {
     list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px;
