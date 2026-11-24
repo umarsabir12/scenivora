@@ -7,6 +7,13 @@
 @keyframes landing-pop { from { opacity: 0; transform: translateY(6px) scale(.92); } to { opacity: 1; transform: none; } }
 @keyframes landing-drift { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.12) translate(-2.5%, -1.5%); } }
 @keyframes landing-hold { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes landing-glow-drift {
+  0% { transform: translate(-6%, -4%) scale(1); }
+  50% { transform: translate(5%, 3%) scale(1.12); }
+  100% { transform: translate(-3%, 5%) scale(1.04); }
+}
+@keyframes landing-grid-pan { to { background-position: 48px 48px, 48px 48px; } }
+
 
 html:has(body.landing) { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html:has(body.landing) { scroll-behavior: auto; } }
@@ -20,9 +27,9 @@ html:has(body.landing) { scroll-behavior: smooth; }
   --muted: #a29d98;
   --dim: #6f6c72;
   --amber: #f0a43a;
-  --amber-soft: rgba(240, 164, 58, .14);
+  --amber-soft: rgba(240, 164, 58, .19);
   --teal: #7cc7b5;
-  --teal-soft: rgba(124, 199, 181, .14);
+  --teal-soft: rgba(124, 199, 181, .19);
   --display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
   --body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -62,7 +69,7 @@ html:has(body.landing) { scroll-behavior: smooth; }
   /* Nav */
   .nav {
     position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
-    background: rgba(15, 16, 22, .82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    background: rgba(15, 16, 22, .111); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--line);
     .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px; }
   }
@@ -98,7 +105,7 @@ html:has(body.landing) { scroll-behavior: smooth; }
   /* Hero: the 3D storyboard (landing_stage_controller) sits behind the copy */
   .hero {
     position: relative; overflow: hidden; padding-block: 0; border-bottom: 1px solid var(--line);
-    background: radial-gradient(60% 70% at 72% 45%, rgba(240, 164, 58, .16), transparent 70%), var(--ink);
+    background: radial-gradient(60% 70% at 72% 45%, rgba(240, 164, 58, .22), transparent 70%), var(--ink);
     .wrap { position: relative; padding-block: clamp(72px, 12vw, 140px); min-height: clamp(560px, 82vh, 760px); display: flex; align-items: center; }
     h1 { font-size: clamp(3.3rem, 8.4vw, 6.4rem); }
     h1 em { font-style: normal; color: var(--amber); }
@@ -108,7 +115,7 @@ html:has(body.landing) { scroll-behavior: smooth; }
     .rotate-word.is-in { animation: landing-word-in .55s cubic-bezier(.2, .7, .2, 1) both; }
   }
   .stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .hero-scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--ink) 0%, rgba(15, 16, 22, .85) 34%, rgba(15, 16, 22, 0) 62%); }
+  .hero-scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--ink) 0%, rgba(15, 16, 22, .115) 34%, rgba(15, 16, 22, 0) 62%); }
   .hero-copy { max-width: 560px; display: grid; gap: 24px; }
   .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
   .hero-types {
@@ -121,7 +128,7 @@ html:has(body.landing) { scroll-behavior: smooth; }
     i { width: 8px; height: 8px; border-radius: 50%; background: #e05a4a; animation: landing-blink 1.4s steps(2) infinite; }
   }
   @media (max-width: 900px) {
-    .hero-scrim { background: linear-gradient(180deg, rgba(15, 16, 22, .55) 0%, rgba(15, 16, 22, .88) 55%, var(--ink) 100%); }
+    .hero-scrim { background: linear-gradient(180deg, rgba(15, 16, 22, .74) 0%, rgba(15, 16, 22, .119) 55%, var(--ink) 100%); }
     .hero .wrap { align-items: flex-end; }
   }
 
@@ -142,7 +149,7 @@ html:has(body.landing) { scroll-behavior: smooth; }
   }
   .clip-look { font: 600 .9rem/1.2 var(--body); }
   @media (prefers-reduced-motion: reduce) {
-    .landing .rotate-word.is-in, .landing .ex, .landing .ex * { animation: none !important; }
+    .landing .rotate-word.is-in, .landing .ex, .landing .ex *, .landing #examples::before, .landing #examples::after { animation: none !important; }
   }
 
   /* The steps */
@@ -158,6 +165,38 @@ html:has(body.landing) { scroll-behavior: smooth; }
   .reel-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   @media (max-width: 900px) { .reel { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 560px) { .reel { grid-template-columns: minmax(0, 1fr); } }
+
+  /* Real output's background: a drifting glow in the colour of the example on screen, over a faint
+     grid that slowly pans. Both sit behind the content and hold still with reduced motion. The colour
+     switches at once (a transition on the colour itself didn't run when :has changed it, at least in
+     headless Chrome), so the glow dips while it does (is-switching, set by landing_examples_controller). */
+  #examples {
+    --ex-glow: rgba(240, 164, 58, .30); --ex-glow-2: rgba(139, 124, 246, .19);
+    position: relative; overflow: hidden; isolation: isolate;
+    &:has(input[value="mystery"]:checked) { --ex-glow: rgba(139, 124, 246, .32); --ex-glow-2: rgba(70, 110, 220, .22); }
+    &:has(input[value="motivation"]:checked) { --ex-glow: rgba(245, 120, 60, .30); --ex-glow-2: rgba(240, 164, 58, .19); }
+    &:has(input[value="explainer"]:checked) { --ex-glow: rgba(124, 199, 181, .30); --ex-glow-2: rgba(90, 160, 230, .19); }
+    &:has(input[value="sleep"]:checked) { --ex-glow: rgba(80, 110, 220, .32); --ex-glow-2: rgba(160, 130, 230, .19); }
+    &::before {
+      content: ""; position: absolute; inset: -20%; z-index: -1; pointer-events: none;
+      background:
+        radial-gradient(38% 42% at 72% 58%, var(--ex-glow), transparent 70%),
+        radial-gradient(32% 36% at 22% 30%, var(--ex-glow-2), transparent 70%);
+      filter: blur(10px);
+      animation: landing-glow-drift 18s ease-in-out infinite alternate;
+      transition: opacity .9s ease;
+    }
+    &.is-switching::before { opacity: .25; transition-duration: .25s; }
+    &::after {
+      content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(70% 70% at 50% 50%, #000, transparent 85%);
+      animation: landing-grid-pan 6s linear infinite;
+    }
+  }
 
   /* Real output: one radio tab per example; :has shows the matching article, so no JavaScript is needed */
   .examples { display: grid; gap: 22px; }

@@ -45,6 +45,7 @@ export default class extends Controller {
     void article.offsetWidth // restart the CSS animations (chips, picture)
     article.classList.add("is-playing")
     this.element.classList.remove("is-holding")
+    this.dipGlow()
 
     const lines = [ [ article.querySelector(".ex-sentence"), this.briefSpeedValue ],
                     ...[ ...article.querySelectorAll(".ex-script p:not(.note)") ].map((p) => [ p, this.scriptSpeedValue ]) ]
@@ -97,6 +98,13 @@ export default class extends Controller {
       this.radios[next].checked = true
       this.play()
     }, this.holdValue)
+  }
+
+  // The section's background glow takes the new example's colour: dim it briefly so it fades across.
+  dipGlow() {
+    const section = this.element.closest("section")
+    section?.classList.add("is-switching")
+    setTimeout(() => section?.classList.remove("is-switching"), 260)
   }
 
   current() {

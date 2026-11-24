@@ -527,7 +527,8 @@ type tests with the opening of each real script, unedited, and how long it took;
 `LandingHelper::EXAMPLES`; plain radio tabs styled with `:has`. `landing_examples_controller.js`
 plays each one live while the section is on screen: the brief types in, the chips pop in, the look
 picture drifts, the opening types out with a cursor, then a bar on the tab fills and the next one
-starts, until the visitor picks a tab. Each line keeps its full text, with the untyped part
+starts, until the visitor picks a tab. Behind it, a slowly drifting glow takes the colour of the
+example on screen (amber, violet, orange, teal, deep blue) over a faint panning grid. Each line keeps its full text, with the untyped part
 transparent, so screen readers and search engines always get all of it; nothing moves with reduced
 motion), **Any style** (every
 look's sample from `app/assets/images/looks`), the picture funnel, the render specs (the loudness is
