@@ -319,9 +319,23 @@ class Project < ApplicationRecord
     target_length_minutes * words_per_minute
   end
 
-  # The reading speed of the voice that will narrate: the one picked, else the video type's.
+  # The reading speed of the voice that will narrate.
   def words_per_minute
-    VOICE_WORDS_PER_MINUTE.fetch(voice_track&.voice_name || video_type.voice, WORDS_PER_MINUTE)
+    VOICE_WORDS_PER_MINUTE.fetch(narrator, WORDS_PER_MINUTE)
+  end
+
+  # The narrator picked on New project, or nil to use the video type's (VideoType#voice).
+  def voice_name
+    settings["voice_name"].presence_in(Ai::SpeechGenerator::VOICES.keys)
+  end
+
+  def voice_name=(name)
+    self.settings = settings.merge("voice_name" => name.presence_in(Ai::SpeechGenerator::VOICES.keys))
+  end
+
+  # The voice that narrates: the one already generated, else the one picked, else the type's.
+  def narrator
+    voice_track&.voice_name || voice_name || video_type.voice
   end
 
   private

@@ -145,18 +145,26 @@ the page shows "Generating..." or "Starting..." until it starts.
    type given to the YouTube details. It also sets the project's tone (`VideoType#tone`; no longer
    picked on the form; it steers the script and the render's music search). Picking one also picks
    its AI look and shows an example brief (`video_type_controller.js`); the user can change the
-   look. Storyboard, pictures, voice and render are the same for every type. Pick a length next to
-   the type, then type a brief in "What's your next video about?", optionally add instructions
-   ("Focus on the escape. Keep it light and playful": the place to steer the feel), pick the look of
-   the AI images and where the pictures come from, choose the extras, and click **Create video**.
-   **Look & pictures** groups the looks into Photo & painting and Drawn & animated (Stickman,
+   look. Storyboard, pictures, voice and render are the same for every type.
+
+   The form puts the idea first: **What's your video about?**, with a **Try one** example brief per
+   type (clicking one fills the box and picks its type) and optional instructions ("Focus on the
+   escape. Keep it light and playful": the place to steer the feel). **Setup** is three rows, Type,
+   Length and Look, each showing the current choice (the look with its sample picture and where the
+   pictures come from) and opening its cards when clicked (one at a time). **More options** holds the
+   narrator ("Match the type" or any voice, `settings["voice_name"]`, `Project#narrator`, which
+   Voice and Finish my video use and the script is sized for), the animated opening (the AI video
+   hook, by engine name and tagline) and the AI thumbnail. The run panel follows the choices (the
+   type, the number of scenes, the pictures, the narrator), then **Create video**. The **Look** row
+   groups the looks into Photo & painting and Drawn & animated (Stickman,
    Whiteboard sketch, 2D cartoon, Anime style, Comic book, 3D animated, Clay animation, Pixel art;
    `Ai::ImageGenerator::DRAWN_LOOKS`), plus **Your own style**: a description of up to 200
    characters (`settings["custom_look"]`, look key `custom`) used as the style text, with the
    safety and face rules still added. **Pictures** is "Real pictures first" (archive photos, AI only
    for gaps) or "AI image for every scene" (`settings["image_mode"]` `ai_all`, 5 credits a scene).
    Picking a drawn look or your own style picks AI for every scene, and a photo or painted look real
-   pictures first (`video_type_controller.js`); the user can change it, and the estimate follows. Extras (settings on the project, each paid in credits when made):
+   pictures first (`video_type_controller.js`); the user can change it, and the estimate follows.
+   Extras (settings on the project, each paid in credits when made):
    - AI images aren't an option: every scene with no fitting real picture gets one while the
      user's credits last (no cap; about $0.001 each on Runware).
    - **AI video hook:** off, or a Video studio engine (`ai_hook`) for a moving opening shot that

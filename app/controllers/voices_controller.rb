@@ -64,7 +64,7 @@ class VoicesController < ApplicationController
     end
 
     def default_voice
-      @project.video_type.voice
+      @project.narrator
     end
 
     def voice_settings

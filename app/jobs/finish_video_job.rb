@@ -40,7 +40,7 @@ class FinishVideoJob < ApplicationJob
       track = project.voice_track
       unless track&.ready? && !track.stale_for?(project.latest_script)
         track ||= project.build_voice_track
-        track.assign_attributes(voice_name: track.voice_name || project.video_type.voice, speed: track.speed || 1.0,
+        track.assign_attributes(voice_name: project.narrator, speed: track.speed || 1.0,
                                 status: :pending, error: nil, confirmed_at: nil)
         track.save!
         GenerateVoiceJob.perform_now(track)

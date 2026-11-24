@@ -70,6 +70,36 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#sidebar a[aria-current=page]", text: "New project"
   end
 
+  test "the form puts the idea first, with an example brief per type, and the setup in rows showing each choice" do
+    sign_in @user
+
+    get new_project_url
+
+    assert_select "textarea[name='project[prompt]'][autofocus]"
+    VideoType.all.each { |type| assert_select "button[data-action='video-type#example'][data-type=?][data-text=?]", type.key, type.example }
+    assert_select "details[name=setup]", 3
+    assert_select "[data-video-type-target=typeName]", text: "Documentary"
+    assert_select "[data-video-type-target=lengthName]", text: "6 minutes"
+    assert_select "[data-video-type-target=lookName]", text: "Documentary photo"
+    assert_select "select[name='project[voice_name]'] option[value='']", text: "Match the type (Onyx)"
+    assert_select "[data-video-type-target=runFinish]", text: /Narrated by Onyx/
+    assert_select "label", text: /LTX-2\.3|Best value/, count: 0
+  end
+
+  test "create keeps the narrator picked, and an unknown one means the type's" do
+    sign_in @user
+
+    post projects_url, params: { project: { prompt: "Why we procrastinate", target_length_minutes: 4, video_type: "explainer", voice_name: "sage" } }
+    project = Project.order(:created_at).last
+    assert_equal "sage", project.voice_name
+    assert_equal "sage", project.narrator
+
+    post projects_url, params: { project: { prompt: "Why we procrastinate", target_length_minutes: 4, video_type: "explainer", voice_name: "robot" } }
+    project = Project.order(:created_at).last
+    assert_nil project.voice_name
+    assert_equal "coral", project.narrator
+  end
+
   test "the form groups the drawn looks, offers your own style and both picture modes" do
     sign_in @user
 
