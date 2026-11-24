@@ -21,6 +21,19 @@ Rails.application.routes.draw do
     post "enhance", to: "creations#enhance", as: :enhance_creation_prompt
   end
 
+  # Video studio's "Direct multiple clips": /create/video/films/1
+  scope "create/video" do
+    resources :films, only: %i[create show update] do
+      post :join, on: :member
+      resources :shots, controller: "film_shots", only: %i[create update destroy] do
+        member do
+          post :take
+          post :move
+        end
+      end
+    end
+  end
+
   # New Short: the same form as New video, made vertical and under a minute.
   get "projects/new/short", to: "projects#new", defaults: { video_format: "short" }, as: :new_short_project
   resources :projects, only: %i[index new create show] do

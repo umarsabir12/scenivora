@@ -125,6 +125,10 @@ length, or several hundred scripts with no voice-over.
 - **Create video credits:** 1 credit = $0.01 to the user, and a second costs 2x the list price,
   rounded up: Cinematic (FLUX) 34 at 720p / 58 at 1080p, Balanced (Wan) 10 / 20 / 40, Fast (LTX) 6,
   Draft (MiniMax) 5 / 8. Pricing on list prices keeps the margin when promotions end.
+- **Direct multiple clips (Video studio films):** each take is a Video studio clip at the prices
+  above; the last-frame start and joining the takes are local ffmpeg, free. A 60-second film at
+  list prices costs us about $10.20 (FLUX 720p), $17.40 (FLUX 1080p), $12 (Wan 1080p) or $2.40
+  (MiniMax 768p) before retakes; the user pays 2x in credits for every take, retakes included.
 - **AI Enhance (Create video), `gpt-4o-mini`: measured $0.000096 per call** (2026-11-19). Free to
   the user; recorded in `ApiUsage` against the user.
 

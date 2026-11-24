@@ -14,6 +14,8 @@ class Creation < ApplicationRecord
   MAX_START_IMAGE_BYTES = 10.megabytes
 
   belongs_to :user
+  # A take of one shot in a Video studio film ("Direct multiple clips").
+  belongs_to :film_shot, optional: true
   has_many :api_usages, dependent: :nullify
   has_one_attached :file
   # Video studio: the picture a clip starts from, uploaded or taken from an image result.

@@ -1,0 +1,46 @@
+<%# Video studio's second section, under "Direct a shot": start a film (several shots joined into one
+    video) or open one of the user's films. %>
+<section class="studio space-y-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7" aria-labelledby="films-heading">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+        <span class="size-1.5 rounded-full bg-[#c9a7ff]"></span> Scene by scene
+      </p>
+      <h2 id="films-heading" class="studio-display mt-1 text-4xl font-extrabold uppercase leading-none tracking-tight">
+        Direct <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">multiple clips</span>
+      </h2>
+      <p class="mt-2 max-w-xl text-sm text-zinc-400">
+        Write a shot list, make a take of each shot, keep the best ones and join them into one film.
+        A shot can start where the one before it ends. Each take costs the same as a clip above; joining is free.
+      </p>
+    </div>
+    <%= button_to films_path, class: "studio-generate inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold uppercase tracking-[.14em] text-zinc-950" do %>
+      <span aria-hidden="true">+</span> New film
+    <% end %>
+  </div>
+
+  <% if @films.any? %>
+    <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="list">
+      <% @films.each do |film| %>
+        <% shots = film.shots %>
+        <% done = shots.count(&:chosen_take) %>
+        <li>
+          <%= link_to film_path(film), class: "flex h-full flex-col gap-2 rounded-xl border border-white/10 bg-black/20 p-4 transition hover:border-[#f4b545]/50" do %>
+            <span class="flex items-start justify-between gap-3">
+              <span class="min-w-0 truncate font-semibold text-zinc-100"><%= film.title %></span>
+              <span class="studio-mono shrink-0 text-[10px] uppercase tracking-wider <%= film.ready? ? "text-emerald-300" : "text-zinc-500" %>">
+                <%= { "draft" => "Draft", "joining" => "Joining", "ready" => "Joined", "failed" => "Join failed" }[film.status] %>
+              </span>
+            </span>
+            <span class="studio-mono text-[11px] text-zinc-400">
+              <%= pluralize(shots.size, "shot") %> · <%= shots.sum(&:duration) %> s · <%= done %>/<%= shots.size %> with a take
+            </span>
+            <span class="text-xs text-zinc-500">Edited <%= time_ago_in_words(film.updated_at) %> ago</span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="rounded-xl border border-dashed border-white/10 p-4 text-sm text-zinc-500">No films yet. Start one and add your first shot.</p>
+  <% end %>
+</section>

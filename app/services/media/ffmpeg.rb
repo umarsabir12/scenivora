@@ -60,6 +60,8 @@ module Media
     MUSIC_REFERENCE_LUFS = -16.0
     MAX_MUSIC_GAIN_DB = 18.0
     MUSIC_MEASURE_SECONDS = 120
+    # Video studio films: the AI engines make 24 fps clips (FLUX measured 2026-11-18).
+    FILM_FPS = 24
 
     def self.ffmpeg_bin
       ENV["FFMPEG_BIN"].presence || full_build("ffmpeg") || "ffmpeg"
@@ -228,6 +230,30 @@ module Media
     def thumbnail(video_path, output_path)
       ffmpeg!("-ss", "1", "-i", video_path, "-frames:v", "1", "-vf", vertical? ? "scale=720:1280" : "scale=1280:720", output_path)
       output_path
+    end
+
+    # A clip's final frame as a JPEG: the start frame of a film shot that carries on from it.
+    def last_frame(video_path, output_path)
+      ffmpeg!("-sseof", "-0.25", "-i", video_path, "-update", "1", "-q:v", "2", output_path)
+      output_path
+    end
+
+    # One take of a film, made ready to be joined to the others without re-encoding: width x height
+    # (letterboxed if the engine's shape differs), FILM_FPS, and a 48 kHz stereo track, silent when
+    # the take has no sound.
+    def film_clip(input_path, output_path, width:, height:)
+      sound = audio?(input_path)
+      ffmpeg!("-i", input_path, *(sound ? [] : [ "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000" ]),
+              "-map", "0:v:0", "-map", sound ? "0:a:0" : "1:a:0", "-shortest",
+              "-vf", "scale=#{width}:#{height}:force_original_aspect_ratio=decrease,pad=#{width}:#{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=#{FILM_FPS}",
+              "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+              "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", output_path)
+      output_path
+    end
+
+    def audio?(path)
+      run!(self.class.ffprobe_bin, "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+           "-of", "csv=p=0", path).strip.present?
     end
 
     # An image cut to fill width x height (the middle kept), for the 16:9 AI thumbnail.

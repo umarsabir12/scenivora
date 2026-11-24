@@ -17,6 +17,31 @@ class Media::FfmpegTest < ActiveSupport::TestCase
     ENV["FFMPEG_BIN"], ENV["FFPROBE_BIN"] = original_bins
   end
 
+  test "film takes of different sizes, with and without sound, join into one clip with sound throughout" do
+    ffmpeg = Media::Ffmpeg.new(width: 320, height: 180)
+    Dir.mktmpdir do |dir|
+      with_sound = File.join(dir, "a.mp4")
+      silent = File.join(dir, "b.mp4")
+      ffmpeg.send(:ffmpeg!, "-f", "lavfi", "-i", "testsrc=size=320x176:rate=24:duration=1", "-f", "lavfi", "-i", "sine=duration=1",
+                  "-shortest", "-pix_fmt", "yuv420p", with_sound)
+      ffmpeg.send(:ffmpeg!, "-f", "lavfi", "-i", "testsrc=size=240x240:rate=30:duration=1", "-pix_fmt", "yuv420p", silent)
+      assert ffmpeg.audio?(with_sound)
+      assert_not ffmpeg.audio?(silent)
+
+      parts = [ with_sound, silent ].each_with_index.map do |path, index|
+        ffmpeg.film_clip(path, File.join(dir, "part-#{index}.mp4"), width: 320, height: 180)
+      end
+      film = ffmpeg.concat(parts, File.join(dir, "film.mp4"))
+
+      assert_equal [ 320, 180 ], ffmpeg.dimensions(film)
+      assert ffmpeg.audio?(film)
+      assert_in_delta 2_000, ffmpeg.duration_ms(film), 150
+
+      frame = ffmpeg.last_frame(silent, File.join(dir, "last.jpg"))
+      assert_equal [ 240, 240 ], ffmpeg.dimensions(frame)
+    end
+  end
+
   test "a picture fills the frame when its shape is close to the frame's, landscape or vertical" do
     wide = Media::Ffmpeg.new
     tall = Media::Ffmpeg.new(width: 1080, height: 1920)

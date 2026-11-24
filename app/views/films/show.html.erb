@@ -1,0 +1,208 @@
+<%# A Video studio film: its settings (shared by every take), the shot list with each shot's takes,
+    and the joined film. Takes arrive over the user's creations stream, like Video studio clips. %>
+<% content_for :title, "#{@film.title} · Video studio · Scenivora" %>
+<% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
+<%= turbo_stream_from current_user, :creations %>
+
+<% model = @film.model %>
+<% shots = @film.shots.includes(takes: [ :file_attachment ]).to_a %>
+<% aspect = { "portrait" => "aspect-[9/16]", "square" => "aspect-square" }.fetch(@film.shape, "aspect-video") %>
+<% field = "rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-zinc-100 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10" %>
+<% small = "studio-mono rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] uppercase tracking-wider text-zinc-300 transition hover:border-white/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-40" %>
+
+<div class="studio mx-auto max-w-6xl space-y-6">
+  <header class="space-y-3">
+    <%= link_to "← Video studio", creations_path("video"), class: "studio-mono text-[11px] uppercase tracking-wider text-zinc-500 hover:text-zinc-200" %>
+    <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+      <span class="size-1.5 rounded-full bg-[#c9a7ff]"></span> Direct multiple clips
+    </p>
+  </header>
+
+  <%# Settings every take is made with %>
+  <%= form_with model: @film, url: film_path(@film), method: :patch,
+        class: "studio-grid space-y-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-6" do |form| %>
+    <div>
+      <%= form.label :title, "Film title", class: "sr-only" %>
+      <%= form.text_field :title, maxlength: Film::MAX_TITLE, required: true,
+            class: "studio-display w-full bg-transparent text-4xl font-extrabold uppercase leading-none tracking-tight text-white focus:outline-none" %>
+    </div>
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <label class="block text-xs text-zinc-500">Engine
+        <%= form.select :model_key, @models.map { |entry| [ "#{entry.name} · #{entry.product}", entry.key ] }, {}, class: "#{field} mt-1 w-full" %>
+      </label>
+      <%= form.fields_for :options do |options| %>
+        <label class="block text-xs text-zinc-500">Look
+          <%= options.select :style, Creation::IMAGE_STYLES.invert, { selected: @film.style }, class: "#{field} mt-1 w-full" %>
+        </label>
+        <label class="block text-xs text-zinc-500">Shape
+          <%= options.select :shape, Creation::VIDEO_SHAPES.invert, { selected: @film.shape }, class: "#{field} mt-1 w-full" %>
+        </label>
+        <label class="block text-xs text-zinc-500">Quality
+          <%= options.select :resolution, model.qualities, { selected: @film.resolution }, class: "#{field} mt-1 w-full" %>
+        </label>
+        <label class="flex items-end gap-2 pb-2 text-sm text-zinc-300">
+          <%= options.hidden_field :sound, value: "0", id: nil %>
+          <%= options.check_box :sound, { checked: @film.sound?, disabled: !model.audio, class: "size-4 accent-[#f4b545]" }, "1", nil %>
+          <%= model.audio ? "Generate sound" : "No sound on this engine" %>
+        </label>
+      <% end %>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4">
+      <p class="text-xs text-zinc-500">
+        Every take uses these settings, so the cuts match. A change applies to new takes; takes already made stay as they are.
+        <%= model.product %>: <%= model.durations.to_sentence(last_word_connector: " or ") %> s shots, <%= model.credits_per_second.to_h.map { |quality, rate| "#{rate} credits/s at #{quality}" }.join(", ") %>.
+      </p>
+      <%= form.submit "Save settings", class: small %>
+    </div>
+  <% end %>
+
+  <%# The shot list %>
+  <ol class="space-y-4" role="list">
+    <% shots.each_with_index do |shot, index| %>
+      <% chosen = shot.chosen_take %>
+      <li id="<%= dom_id(shot) %>" class="rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500">
+            <span class="text-[#f4b545]"><%= format("%02d", index + 1) %></span> <span class="text-zinc-700">—</span> Shot
+            <span class="normal-case tracking-normal text-zinc-600">· <%= shot.duration %> s</span>
+          </p>
+          <div class="flex items-center gap-1.5">
+            <%= button_to "↑", move_film_shot_path(@film, shot, step: -1), class: small, disabled: index.zero?, form: { class: "inline" }, aria: { label: "Move shot #{index + 1} up" } %>
+            <%= button_to "↓", move_film_shot_path(@film, shot, step: 1), class: small, disabled: index == shots.size - 1, form: { class: "inline" }, aria: { label: "Move shot #{index + 1} down" } %>
+            <%= button_to "Remove", film_shot_path(@film, shot), method: :delete, class: small, disabled: shots.one?, form: { class: "inline" },
+                  data: { turbo_confirm: "Remove shot #{index + 1}? Its takes stay in My media." } %>
+          </div>
+        </div>
+
+        <div class="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+          <%= form_with model: shot, url: film_shot_path(@film, shot), method: :patch, class: "space-y-3" do |form| %>
+            <%= form.label :prompt, "What happens in shot #{index + 1}", class: "sr-only" %>
+            <%= form.text_area :prompt, rows: 4, maxlength: Creation::MAX_VIDEO_PROMPT,
+                  placeholder: index.zero? ? "e.g. Wide shot: a lone rider crests a dune at dawn, the camera slowly pushing in." : "What happens next, and how the camera moves.",
+                  class: "#{field} block w-full resize-y leading-relaxed" %>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <label class="flex items-center gap-2 text-xs text-zinc-400">Length
+                <%= form.select :duration, model.durations.map { |seconds| [ "#{seconds} s", seconds ] }, {}, class: "#{field} py-1.5" %>
+              </label>
+              <% if index.positive? %>
+                <label class="flex items-center gap-2 text-xs text-zinc-400">
+                  <%= form.check_box :continues, class: "size-4 accent-[#f4b545]" %> Start where shot <%= index %> ends
+                </label>
+              <% end %>
+              <%= form.submit "Save", class: "#{small} ml-auto" %>
+            </div>
+          <% end %>
+
+          <div class="space-y-3">
+            <% if shot.takes.any? %>
+              <ul class="grid grid-cols-2 gap-3" role="list">
+                <% shot.takes.each_with_index do |take, take_index| %>
+                  <% in_film = take == chosen %>
+                  <li class="space-y-1.5">
+                    <div class="relative <%= aspect %> overflow-hidden rounded-lg border <%= in_film ? "border-[#f4b545]/70" : "border-white/10" %> bg-black">
+                      <% if take.ready? && take.file.attached? %>
+                        <video src="<%= rails_blob_path(take.file, disposition: "inline") %>#t=0.1" controls playsinline preload="metadata"
+                               class="size-full object-contain" aria-label="Shot <%= index + 1 %>, take <%= take_index + 1 %>"></video>
+                      <% elsif take.failed? %>
+                        <div class="flex size-full flex-col items-center justify-center gap-1 p-3 text-center" role="alert">
+                          <p class="text-xs font-medium text-red-300">Take failed</p>
+                          <p class="line-clamp-2 text-[11px] text-zinc-400"><%= take.error %></p>
+                          <% if take.credits_charged.positive? %><p class="text-[11px] text-zinc-500">Credits refunded.</p><% end %>
+                        </div>
+                      <% else %>
+                        <div class="flex size-full animate-pulse flex-col items-center justify-center gap-2 bg-gradient-to-br from-amber-400/10 to-transparent text-amber-300" role="status">
+                          <%= render "scenes/spinner" %>
+                          <span class="text-xs font-medium">About 2 minutes</span>
+                        </div>
+                      <% end %>
+                    </div>
+                    <div class="studio-mono flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-zinc-500">
+                      <span>Take <%= take_index + 1 %></span>
+                      <% if in_film %>
+                        <span class="text-[#f4b545]">In the film</span>
+                      <% elsif take.ready? && take.file.attached? %>
+                        <%= button_to "Use this take", film_shot_path(@film, shot), method: :patch, params: { film_shot: { take_id: take.id } },
+                              class: "uppercase tracking-wider text-zinc-300 hover:text-white", form: { class: "inline" } %>
+                      <% end %>
+                    </div>
+                  </li>
+                <% end %>
+              </ul>
+            <% else %>
+              <div class="flex <%= aspect %> max-h-56 w-full items-center justify-center rounded-lg border border-dashed border-white/10 text-center text-xs text-zinc-500">
+                No take yet
+              </div>
+            <% end %>
+
+            <% short = shot.credits > current_user.credits_balance %>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-[11px] <%= short ? "text-red-300" : "text-zinc-500" %>">
+                <% if shot.waiting_on_previous? %>
+                  Starts from shot <%= index %>'s take: make that first.
+                <% elsif short %>
+                  You have <%= current_user.credits_balance %>. Not enough.
+                <% else %>
+                  <%= shot.duration %> s × <%= model.credits_per_second.to_h.fetch(@film.resolution, 0) %> credits/s at <%= @film.resolution %>
+                <% end %>
+              </p>
+              <%= button_to take_film_shot_path(@film, shot),
+                    class: "studio-generate inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold uppercase tracking-[.14em] text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50",
+                    disabled: short || shot.prompt.blank? || shot.waiting_on_previous? || shot.making_take?, form: { class: "inline" } do %>
+                <svg class="size-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28A1 1 0 0 0 8 5.14Z"/></svg>
+                <%= shot.takes.any? ? "New take" : "Make take" %> · <%= shot.credits %> credits
+              <% end %>
+            </div>
+            <% if shot.prompt.blank? %><p class="text-[11px] text-zinc-500">Describe the shot and press Save first.</p><% end %>
+          </div>
+        </div>
+      </li>
+    <% end %>
+  </ol>
+
+  <% if shots.size < Film::MAX_SHOTS %>
+    <%= button_to film_shots_path(@film), class: "flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-white/15 bg-black/20 px-4 py-4 text-sm text-zinc-300 transition hover:border-[#f4b545]/50 hover:text-white" do %>
+      <span aria-hidden="true">+</span> Add shot <%= shots.size + 1 %>
+    <% end %>
+  <% end %>
+
+  <%# The joined film %>
+  <section class="studio-glow rounded-2xl bg-[#0d0f15] p-5 sm:p-6" aria-labelledby="film-heading">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h2 id="film-heading" class="studio-mono text-[11px] uppercase tracking-[.2em] text-zinc-400">The film</h2>
+        <p class="studio-display mt-1 text-3xl font-extrabold leading-none text-white"><%= shots.sum(&:duration) %> s</p>
+        <p class="studio-mono mt-1 text-[11px] text-zinc-500">
+          <%= shots.count(&:chosen_take) %> of <%= pluralize(shots.size, "shot") %> have a take
+          <% unless @film.credits_to_finish.zero? %> · about <%= @film.credits_to_finish %> credits to make the rest<% end %>
+        </p>
+      </div>
+      <%= button_to join_film_path(@film), disabled: !@film.joinable?,
+            class: "studio-generate inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold uppercase tracking-[.14em] text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50" do %>
+        <%= @film.ready? ? "Join again" : "Join the film" %> · free
+      <% end %>
+    </div>
+
+    <% if @film.joining? %>
+      <p class="mt-4 flex items-center gap-3 text-sm font-medium text-amber-300" role="status"><%= render "scenes/spinner" %> Joining the takes...</p>
+    <% elsif @film.failed? %>
+      <p class="mt-4 text-sm text-red-300" role="alert"><%= @film.error %></p>
+    <% elsif @film.ready? && @film.file.attached? %>
+      <div class="mt-4 space-y-2">
+        <div class="mx-auto <%= aspect %> <%= @film.shape == "portrait" ? "max-w-xs" : "max-w-3xl" %> overflow-hidden rounded-xl border border-white/10 bg-black">
+          <video src="<%= rails_blob_path(@film.file, disposition: "inline") %>#t=0.1" controls playsinline preload="metadata" class="size-full object-contain"
+                 aria-label="<%= @film.title %>"></video>
+        </div>
+        <p class="text-center text-xs text-zinc-500">
+          <%= link_to "Download", rails_blob_path(@film.file, disposition: "attachment"), class: "font-medium text-[#f0b95a] hover:text-amber-300" %>
+          · Changed a take? Join again to update it.
+        </p>
+      </div>
+    <% elsif !@film.joinable? %>
+      <p class="mt-4 text-sm text-zinc-500">When every shot has a take, join them here. Pick a different take any time and join again.</p>
+    <% end %>
+
+    <p class="mt-4 rounded-lg border border-amber-400/20 bg-amber-400/[.06] px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
+      Realistic AI footage: when you upload it, set YouTube's "altered or synthetic content" to Yes.
+    </p>
+  </section>
+</div>

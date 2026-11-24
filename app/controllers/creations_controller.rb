@@ -19,7 +19,9 @@ class CreationsController < ApplicationController
     @creation = current_user.creations.build(kind: @kind, model_key: @models.first&.key, options: DEFAULT_OPTIONS.fetch(@kind, {}))
     reuse_settings(params[:from]) if params[:from]
     animate(params[:animate]) if params[:animate] && @kind == "video"
-    @creations = current_user.creations.where(kind: @kind).recent.limit(20).with_attached_file
+    # A film's takes are listed on the film's own page, not here.
+    @creations = current_user.creations.where(kind: @kind, film_shot_id: nil).recent.limit(20).with_attached_file
+    @films = current_user.films.recent.includes(:shots).limit(12) if @kind == "video"
     @samples = VoiceSample.where(voice_name: Ai::SpeechGenerator::VOICES.keys).index_by(&:voice_name) if @kind == "speech"
   end
 

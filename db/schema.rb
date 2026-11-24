@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_25_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -93,6 +93,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
     t.integer "duration_ms"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "film_shot_id"
+    t.index ["film_shot_id"], name: "index_creations_on_film_shot_id"
     t.index ["user_id", "kind", "created_at"], name: "index_creations_on_user_id_and_kind_and_created_at"
     t.index ["user_id"], name: "index_creations_on_user_id"
   end
@@ -108,6 +110,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
     t.index ["project_id"], name: "index_credit_transactions_on_project_id"
     t.index ["user_id", "created_at"], name: "index_credit_transactions_on_user_id_and_created_at"
     t.index ["user_id"], name: "index_credit_transactions_on_user_id"
+  end
+
+  create_table "film_shots", force: :cascade do |t|
+    t.bigint "film_id", null: false
+    t.integer "position", null: false
+    t.text "prompt", default: "", null: false
+    t.integer "duration", null: false
+    t.boolean "continues", default: false, null: false
+    t.bigint "take_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["film_id"], name: "index_film_shots_on_film_id"
+    t.index ["take_id"], name: "index_film_shots_on_take_id"
+  end
+
+  create_table "films", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "title", null: false
+    t.string "model_key", null: false
+    t.jsonb "options", default: {}, null: false
+    t.string "status", default: "draft", null: false
+    t.string "error"
+    t.integer "duration_ms"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_films_on_user_id"
   end
 
   create_table "projects", force: :cascade do |t|
@@ -220,9 +248,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_100000) do
   add_foreign_key "api_usages", "projects"
   add_foreign_key "api_usages", "users"
   add_foreign_key "audio_tracks", "projects"
+  add_foreign_key "creations", "film_shots", on_delete: :nullify
   add_foreign_key "creations", "users"
   add_foreign_key "credit_transactions", "projects", on_delete: :nullify
   add_foreign_key "credit_transactions", "users"
+  add_foreign_key "film_shots", "creations", column: "take_id", on_delete: :nullify
+  add_foreign_key "film_shots", "films"
+  add_foreign_key "films", "users"
   add_foreign_key "projects", "users"
   add_foreign_key "scene_images", "scenes"
   add_foreign_key "scenes", "projects"

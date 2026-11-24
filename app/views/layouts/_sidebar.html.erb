@@ -55,7 +55,7 @@
     <div class="space-y-0.5">
       <%= heading.call("02", "Create") %>
       <% CreationsController::TITLES.each do |kind, label| %>
-        <%= nav_link.call(label, creations_path(kind), icons[kind], controller_name == "creations" && params[:kind] == kind,
+        <%= nav_link.call(label, creations_path(kind), icons[kind], (controller_name == "creations" && params[:kind] == kind) || (kind == "video" && controller_name == "films"),
                         (soon if CreationModels.for(kind).empty?)) %>
       <% end %>
       <%= nav_link.call("My media", media_path, icons[:media], controller_name == "media") %>
