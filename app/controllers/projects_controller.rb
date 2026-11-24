@@ -26,7 +26,11 @@ class ProjectsController < ApplicationController
     @project = current_user.projects.build(project_params)
     @project.tone = @project.video_type.tone
 
-    if @project.save
+    if @project.all_ai_credits > current_user.credits_balance
+      @project.errors.add(:base, "An AI image for every scene needs about #{@project.all_ai_credits} credits at this length, and you have " \
+                                 "#{current_user.credits_balance}. Pick Real pictures first, a shorter length, or add credits.")
+      render :new, status: :unprocessable_entity
+    elsif @project.save
       @project.start_production!
       redirect_to project_scenes_path(@project), notice: "Creating your video. This page updates as it goes."
     else

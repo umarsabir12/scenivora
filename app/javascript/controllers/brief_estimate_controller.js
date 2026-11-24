@@ -5,7 +5,7 @@ import { Controller } from "@hotwired/stimulus"
 // against the user's balance. It also shows the hook's look only when a hook engine is picked, with
 // a sample of that look, and warns when it's realistic enough to need YouTube's synthetic-content label.
 export default class extends Controller {
-  static targets = ["images", "imagesLabel", "hook", "thumbnail", "total", "balance", "note", "hookLook", "hookWarning", "hookOptions", "hookSample"]
+  static targets = ["images", "imagesLabel", "hook", "thumbnail", "total", "balance", "note", "hookLook", "hookWarning", "hookOptions", "hookSample", "submit"]
   static values = { image: Number, balance: Number, hooks: Object, scenesPerMinute: Number }
 
   static PHOTO_LOOKS = ["photo", "cinematic", "vintage"]
@@ -35,11 +35,20 @@ export default class extends Controller {
     this.balanceTarget.textContent = `You have ${this.balanceValue}`
     this.balanceTarget.classList.toggle("text-amber-300", short)
     this.balanceTarget.classList.toggle("text-zinc-500", !short)
-    this.noteTarget.textContent = short
-      ? "More than your balance: extras are skipped when credits run out, and the storyboard says which."
-      : everyScene
-        ? "Charged only for what's made: one AI image per scene, about 6 a minute. Failed items are refunded."
-        : "Charged only for what's made: AI images only for scenes with no fitting real picture, usually far fewer than all. Failed items are refunded."
+    // With an AI image for every scene the images are the video, not an extra: a balance that can't
+    // pay for them would leave scenes with no picture, so the run doesn't start.
+    const blocked = everyScene && images > this.balanceValue
+    this.submitTarget.disabled = blocked
+    this.noteTarget.classList.toggle("text-red-300", blocked)
+    if (blocked) {
+      this.noteTarget.textContent = `An AI image for every scene needs about ${images} credits and you have ${this.balanceValue}. Pick Real pictures first, a shorter length, or add credits.`
+    } else if (short) {
+      this.noteTarget.textContent = "More than your balance: extras are skipped when credits run out, and the storyboard says which."
+    } else if (everyScene) {
+      this.noteTarget.textContent = "Charged only for what's made: one AI image per scene, about 6 a minute. Failed items are refunded."
+    } else {
+      this.noteTarget.textContent = "Charged only for what's made: AI images only for scenes with no fitting real picture, usually far fewer than all. Failed items are refunded."
+    }
 
     this.hookOptionsTarget.hidden = !hookKey
     this.hookLookTarget.disabled = !hookKey

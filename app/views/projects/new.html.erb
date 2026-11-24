@@ -236,7 +236,11 @@
           </p>
         </div>
 
-        <%= form.button type: "submit", class: "studio-generate mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold uppercase tracking-[.14em] text-zinc-950 transition" do %>
+        <%# Disabled (here and by brief-estimate) when an AI image for every scene is more than the balance:
+            those scenes would have no picture at all. The server checks again. %>
+        <%= form.button type: "submit", disabled: @project.all_ai_credits > current_user.credits_balance,
+              class: "studio-generate mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold uppercase tracking-[.14em] text-zinc-950 transition disabled:cursor-not-allowed disabled:opacity-40",
+              data: { brief_estimate_target: "submit" } do %>
           <svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28A1 1 0 0 0 8 5.14Z"/></svg>
           Create video
         <% end %>

@@ -85,8 +85,25 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=radio][name='project[image_mode]'][value=ai_all]"
   end
 
+  test "an AI image for every scene that the balance can't pay for doesn't start, and says why" do
+    sign_in @user
+    @user.grant_credits!(20, reason: "manual_grant")
+
+    assert_no_difference -> { Project.count } do
+      post projects_url, params: { project: { prompt: "Why we procrastinate", target_length_minutes: 3, ai_look: "stickman", image_mode: "ai_all" } }
+    end
+    assert_response :unprocessable_entity
+    assert_select "p", text: /needs about 90 credits at this length, and you have 20/
+    assert_select "button[type=submit][disabled][data-brief-estimate-target=submit]"
+
+    assert_difference -> { Project.count } do
+      post projects_url, params: { project: { prompt: "Why we procrastinate", target_length_minutes: 3, ai_look: "stickman", image_mode: "real_first" } }
+    end
+  end
+
   test "create keeps AI pictures for every scene and the user's own style" do
     sign_in @user
+    @user.grant_credits!(200, reason: "manual_grant")
 
     post projects_url, params: { project: { prompt: "Why we procrastinate", target_length_minutes: 4, video_type: "explainer",
                                             ai_look: "custom", custom_look: "  Paper cut-out collage  ", image_mode: "ai_all" } }

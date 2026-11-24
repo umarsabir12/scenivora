@@ -115,6 +115,12 @@ class Project < ApplicationRecord
     minutes.to_i * SCENES_PER_MINUTE
   end
 
+  # What an AI image for every scene costs at this length, when the video has no real pictures.
+  # A balance below it would leave scenes with no picture, and a storyboard that can't be approved.
+  def all_ai_credits
+    image_mode == "ai_all" ? self.class.most_ai_images(target_length_minutes) * CreditPricing.ai_image : 0
+  end
+
   # The Video studio engine for the hook, or nil when the video has none.
   def ai_hook
     CreationModels.find("video", settings["ai_hook"].to_s)
