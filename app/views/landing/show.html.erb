@@ -10,7 +10,11 @@
     <div class="wrap">
       <div class="hero-copy">
         <span class="eyebrow">For faceless YouTube channels</span>
-        <h1>Type a topic.<br>Get a <em>finished</em> video.</h1>
+        <%# The last word cycles through the kinds of video (landing-rotate); "video" stays for screen readers. %>
+        <h1 data-controller="landing-rotate"
+            data-landing-rotate-words-value="<%= [ *VideoType.all.map { |type| type.name.downcase }, "stickman video", "video" ].to_json %>">
+          Type a topic.<br>Get a <em>finished</em><br><span class="sr-only">video.</span><span class="rotate" aria-hidden="true"><span class="rotate-word" data-landing-rotate-target="word">video</span>.</span>
+        </h1>
         <p class="lede">Scenivora researches it, writes the script, builds a storyboard from real archive pictures or drawings in your style, then voices, scores and renders a 1080p video ready to upload.</p>
         <div class="hero-actions">
           <%= link_to new_user_registration_path, class: "btn btn-primary" do %>Get started <span aria-hidden="true">→</span><% end %>
@@ -22,6 +26,29 @@
       </div>
     </div>
     <div class="rec" aria-hidden="true"><i></i><span class="tc" data-landing-stage-target="timecode">00:00:00:00</span></div>
+  </section>
+
+  <%# Clips made in Video studio, as made (re-encoded for the web, without sound). %>
+  <section id="reel" class="reel-strip" aria-labelledby="reel-heading" data-controller="landing-reel">
+    <div class="wrap">
+      <div class="reel-head">
+        <span class="eyebrow">Made with Scenivora</span>
+        <h2 id="reel-heading">Moving shots from one sentence.</h2>
+      </div>
+      <ul class="clips" role="list">
+        <% LandingHelper::CLIPS.each do |clip| %>
+          <li class="clip">
+            <video muted loop playsinline preload="metadata" poster="<%= asset_path("#{clip.file}.jpg") %>" data-landing-reel-target="video"
+                   aria-label="<%= clip.prompt %>"><source src="<%= asset_path("#{clip.file}.mp4") %>" type="video/mp4"></video>
+            <div class="clip-cap">
+              <span class="clip-look"><%= clip.look %></span>
+              <span class="src"><%= clip.engine %> · <%= clip.details %></span>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+      <p class="note">AI clips from Video studio, shown as made. Use one as a video's opening shot, or on its own.</p>
+    </div>
   </section>
 
   <section id="how">
@@ -58,7 +85,7 @@
         <h2>One sentence in. A script worth keeping.</h2>
         <p class="lede">These are the opening lines Scenivora wrote for five briefs, unedited, each from its own research.</p>
       </div>
-      <div class="examples">
+      <div class="examples" data-controller="landing-examples" data-action="change->landing-examples#pick">
         <div class="ex-tabs" role="radiogroup" aria-label="Example videos">
           <% LandingHelper::EXAMPLES.each_with_index do |example, index| %>
             <label class="ex-tab">

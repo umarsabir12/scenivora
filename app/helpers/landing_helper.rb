@@ -35,6 +35,17 @@ module LandingHelper
                            "district, Bayn al-Qasrayn, had become a busy heart of trade." ])
   ].freeze
 
+  # The clips under the hero: Video studio creations 6 and 5 (2026-11-18), re-encoded for the web
+  # into app/assets/videos without sound, with a poster frame.
+  Clip = Data.define(:file, :look, :engine, :details, :prompt)
+
+  CLIPS = [
+    Clip.new(file: "cavalry-cinematic", look: "Cinematic film still", engine: "FLUX 3 Video", details: "5 s · 720p",
+             prompt: "Ottoman cavalry thundering across a dusty plain at golden hour"),
+    Clip.new(file: "cavalry-oil-painting", look: "Oil painting", engine: "Wan 3.0", details: "5 s · 720p",
+             prompt: "The same cavalry charge as a moving oil painting")
+  ].freeze
+
   # "1 min 12 s" for 72.
   def landing_duration(seconds)
     seconds < 60 ? "#{seconds} s" : "#{seconds / 60} min #{seconds % 60} s"

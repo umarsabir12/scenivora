@@ -6,7 +6,9 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "body.landing"
-    assert_select "h1", text: /finished video/i
+    assert_select "h1", text: /Get a finished/i
+    assert_select "h1 .sr-only", text: "video."
+    assert_select "h1[data-controller=landing-rotate][data-landing-rotate-words-value*=countdown]"
     assert_select "a[href='#{new_user_registration_path}']"
     assert_select "a[href='#{new_user_session_path}']"
   end
@@ -18,6 +20,8 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     Ai::ImageGenerator::LOOKS.each_key { |look| assert_select ".looks img[src*=?]", "looks/#{look}" }
     CreationsController::TITLES.each_value { |title| assert_select ".studio-card h3", text: title }
     assert_select ".ex", LandingHelper::EXAMPLES.size
+    assert_select "#reel .clip video[muted][loop][playsinline][poster]", LandingHelper::CLIPS.size
+    LandingHelper::CLIPS.each { |clip| assert_select "#reel source[src*=?][type='video/mp4']", clip.file }
     assert_select ".ex-tab input[type=radio][checked]", 1
   end
 
