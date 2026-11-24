@@ -608,7 +608,10 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
   simple style throughout and no writing: the prompt starts "Wordless …", and notes, screens,
   calendars, charts and speech bubbles are left blank or show icons (the first full Stickman video
   drew gibberish words on them). A drawn look's AI prompt also leaves out the narration, and every
-  prompt leaves out quoted text; the scene planner avoids visuals that need writing. Image studio and Video
+  prompt leaves out quoted text. The scene planner is told to avoid visuals that need writing, but
+  still asked for them in 4 of 17 scenes, so a drawn look's prompt also drops such phrases in code
+  (`Scene#without_writing`: "with the formula written on it" goes, "handwritten" becomes "blank", a
+  diagram becomes "a simple drawing"). Image studio and Video
   studio share them; each adds its own style text to the prompt (`STYLE_RULES`, and the video
   versions in `Ai::VideoGenerator`). "Your own style" is for projects only.
 - A `Creation` row holds the tool, model, prompt, options (voice, speed; style, size; style, shape,

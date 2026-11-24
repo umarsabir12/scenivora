@@ -61,4 +61,21 @@ class SceneDepictionTest < ActiveSupport::TestCase
     @project.update!(ai_look: "stickman")
     assert_equal "A man at his desk at dawn.", narrated.reload.suggested_ai_prompt
   end
+
+  test "a drawn look's prompt drops phrases that ask for writing" do
+    @project.update!(ai_look: "stickman")
+    {
+      "A whiteboard with the TMT formula written on it, surrounded by distractions." => "A whiteboard, surrounded by distractions.",
+      "A close-up of a handwritten note with motivational reminders." => "A close-up of a blank note.",
+      "A card with an if-then plan written on it." => "A card.",
+      "An animated diagram showing the brain's reward system." => "A simple drawing showing the brain's reward system.",
+      "A kitchen timer counting down while someone works at a desk." => "A kitchen timer counting down while someone works at a desk."
+    }.each do |intent, expected|
+      assert_equal expected, scene("visual_intent" => intent).suggested_ai_prompt
+    end
+
+    @project.update!(ai_look: "photo")
+    assert_includes scene("visual_intent" => "A card with an if-then plan written on it.").suggested_ai_prompt, "written on it",
+                    "photo looks are left as planned: real archive pictures may show writing"
+  end
 end

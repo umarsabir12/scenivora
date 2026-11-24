@@ -61,7 +61,7 @@ class Scene < ApplicationRecord
   def suggested_ai_prompt
     return plan["ai_prompt"] if plan["ai_prompt"].present?
     return without_quotes(text) if plan["visual_intent"].blank?
-    return plan["visual_intent"].strip if drawn_look?
+    return without_writing(plan["visual_intent"]) if drawn_look?
 
     "#{plan["visual_intent"].strip} Period and place, from the narration: #{without_quotes(text)}"
   end
@@ -98,6 +98,23 @@ class Scene < ApplicationRecord
     # A drawn or animated look, or the user's own style, for this scene's AI image.
     def drawn_look?
       [ *Ai::ImageGenerator::DRAWN_LOOKS, Ai::ImageGenerator::CUSTOM_LOOK ].include?(ai_style)
+    end
+
+    # Phrases that ask a drawn picture for writing: clauses like "with the formula written on it" go,
+    # "handwritten" becomes "blank" and a diagram or formula becomes a simple drawing. The planner is
+    # told to avoid them, but 3 of 17 scenes still asked for them (project 34), and each came out
+    # with scribbled pseudo-words.
+    WRITING_CLAUSE = /,?\s*(?:with|showing|that says|saying|reading|listing)\s+[^,.;]*?\b(?:written|writing|words?|text|labels?|
+                      messages?|reminders?|formulas?|equations?|quotes?|slogans?|titles?|captions?|notes?)\b[^,.;]*/ix
+    WRITING_SWAPS = { /\b(?:hand)?written\b/i => "blank", /\b(?:labell?ed)\b/i => "plain",
+                      /\ban?\s+(?:animated\s+)?(?:diagram|chart|graph|infographic)\b/i => "a simple drawing",
+                      /\b(?:animated\s+)?(?:diagram|chart|graph|infographic)\b/i => "simple drawing",
+                      /\b(?:formula|equation)\b/i => "idea" }.freeze
+
+    def without_writing(intent)
+      text = intent.to_s.gsub(WRITING_CLAUSE, "")
+      text = WRITING_SWAPS.reduce(text) { |result, (pattern, swap)| result.gsub(pattern, swap) }.squish.sub(/\s+\./, ".")
+      text.sub(/\A[a-z]/, &:upcase)
     end
 
     # The narration without anything in quotation marks.

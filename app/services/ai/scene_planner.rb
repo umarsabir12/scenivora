@@ -83,6 +83,8 @@ module Ai
         with messages, documents, calendars with dates, or screens with text, because image models
         draw writing as gibberish. Show people, places, objects and actions instead (for "deadlines
         feel heavier as they near", a figure straining under a growing boulder, not a calendar).
+        Never write "written on it", "a note with", "a card with", "a formula", "a diagram" or "a
+        list of": for a plan or a method, show someone doing it.
       - topic_depiction is the rule for the whole video: "no_face" when the video is about a companion
         of the Prophet or another revered figure (every scene then follows it, including battles and
         maps), "no_figure" when it is about a prophet, otherwise "normal".
