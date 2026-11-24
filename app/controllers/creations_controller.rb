@@ -39,19 +39,24 @@ class CreationsController < ApplicationController
     redirect_to creations_path(@kind), alert: "You don't have enough credits for this. You have #{current_user.reload.credits_balance}."
   end
 
-  # AI Enhance (Video studio): rewrites the user's idea as a detailed shot description. Free to the
-  # user for now; the call's cost is recorded against them.
+  # AI Enhance (Video studio and film shots): rewrites the user's idea as a detailed shot description,
+  # or on a film shot writes it from the narration. Free to the user for now; the call's cost is
+  # recorded against them.
   def enhance
     return head(:not_found) unless @kind == "video"
 
     prompt = params[:prompt].to_s.strip
-    return render(json: { error: "Describe the shot first." }, status: :unprocessable_entity) if prompt.empty?
+    narration = params[:narration].to_s.strip.first(FilmShot::MAX_NARRATION)
+    if prompt.empty? && narration.empty?
+      return render(json: { error: "Write the narration or describe the shot first." }, status: :unprocessable_entity)
+    end
 
     result = Ai::PromptEnhancer.new.call(
       prompt: prompt.first(Creation::MAX_VIDEO_PROMPT),
       duration: params[:duration].to_i.presence_in(CreationModels.video_durations) || CreationModels.video_durations.first,
       shape: params[:shape].presence_in(Creation::VIDEO_SHAPES.keys) || "landscape",
-      starts_from_picture: params[:starts_from_picture] == "true"
+      starts_from_picture: params[:starts_from_picture] == "true",
+      narration: narration, previous_scene: params[:previous_scene].to_s.strip.first(Creation::MAX_VIDEO_PROMPT)
     )
     current_user.api_usages.create!(provider: result.provider, operation: "enhance_prompt", units: 1, cost_usd: result.cost_usd)
     render json: { prompt: result.prompt }

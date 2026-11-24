@@ -648,12 +648,17 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
       pictures, `media_picker_controller.js`; the shot uses that file, nothing is copied), or **End
       of shot N** (on by default after the first shot: the last frame of that shot's take, cut with
       ffmpeg for free, so the action carries on across the cut);
-    - a **description** with quick words (Wide, Close-up, Push-in, Dawn... `FilmShot::CHIPS`) that
-      add their phrase to it. It saves itself as it's typed (`film_autosave_controller.js`, a JSON
+    - a **Narration** box (optional: what the voice says over the shot, up to 600 characters) above
+      the **Scene** box (what the camera shows, `prompt`). The narration shows about how long it takes
+      to say (at `Project::WORDS_PER_MINUTE`) and warns when it runs past the clip: pick a longer
+      length, or split it across two shots. The voice itself isn't made yet. The scene has quick words
+      (Wide, Close-up, Push-in, Dawn... `FilmShot::CHIPS`) that add their phrase to it. Both save
+      themselves as they're typed (`film_autosave_controller.js`, a JSON
       PATCH), and any button on the page waits for that save first, so a take is never made from
       older text; the start-picture and take buttons unlock as soon as there's a description.
-      **AI Enhance** (the same `Ai::PromptEnhancer` as Video studio, with Undo) rewrites it as a
-      detailed shot;
+      **AI Enhance** (the same `Ai::PromptEnhancer` as Video studio, with Undo) writes the scene from
+      the narration when the scene is empty, or improves the user's own, keeping on from the shot
+      before (a named person only from behind; the Prophet ﷺ and the Companions never shown);
     - a **Result** column beside the description: its **takes** T1, T2... with a small player (★ is the one in the film: the starred take, else the newest final
       take, else a test clip), **+** for another of the last kind, and two buttons: **Test clip**
       (MiniMax H3 Lite at 480p, a cheap preview to check the motion; `draft` in the code) and

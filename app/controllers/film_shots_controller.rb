@@ -17,7 +17,7 @@ class FilmShotsController < ApplicationController
   end
 
   def update
-    attributes = params.expect(film_shot: [ :prompt, :duration, :model_key, :start_source, :start_image, :start_creation_id, :take_id,
+    attributes = params.expect(film_shot: [ :prompt, :narration, :duration, :model_key, :start_source, :start_image, :start_creation_id, :take_id,
                                             { options: FilmShot::SETTINGS } ])
     attributes[:options] = @shot.options.merge(attributes[:options].to_h) if attributes.key?(:options)
     attributes[:start_source] = attributes[:start_source].presence if attributes.key?(:start_source)

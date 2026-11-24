@@ -1,6 +1,7 @@
 require "tmpdir"
 
-# One shot of a Film: what happens, how long it runs, its engine, look, quality and sound (a new shot
+# One shot of a Film: its narration (what the voice says, optional) and scene (`prompt`: what the
+# camera shows; AI Enhance can write it from the narration), how long it runs, its engine, look, quality and sound (a new shot
 # copies the shot before, so the cuts match unless the user changes one), where its takes start from,
 # and its takes (video creations). A take is a test clip (`draft`: the cheapest engine at 480p, to
 # check the motion) or final (the shot's engine at its quality). The take in the film is the one the
@@ -19,6 +20,7 @@ class FilmShot < ApplicationRecord
   KEYFRAME_SIZES = { "landscape" => "1536x1024", "portrait" => "1024x1536", "square" => "1024x1024" }.freeze
   # What each shot picks for itself (in options); the shape is the film's.
   SETTINGS = %w[style resolution sound].freeze
+  MAX_NARRATION = 600
 
   belongs_to :film, inverse_of: :shots
   belongs_to :take, class_name: "Creation", optional: true
@@ -27,6 +29,7 @@ class FilmShot < ApplicationRecord
   has_one_attached :start_image, dependent: false
 
   validates :prompt, length: { maximum: Creation::MAX_VIDEO_PROMPT }
+  validates :narration, length: { maximum: MAX_NARRATION }
   validates :start_source, inclusion: { in: START_SOURCES }, allow_nil: true
   validate :known_engine
   validate :offered_duration
@@ -62,6 +65,20 @@ class FilmShot < ApplicationRecord
 
   def settings
     { "style" => style, "resolution" => resolution, "sound" => sound? }
+  end
+
+  # About how long the narration takes to say, at the pace project scripts are written for.
+  def spoken_seconds
+    (narration.split.size * 60.0 / Project::WORDS_PER_MINUTE).ceil
+  end
+
+  # When the narration runs past the clip: what to do about it (a longer length the engine offers, or
+  # splitting the line over two shots), for the narration's hint. Nil when it fits.
+  def narration_advice
+    return if spoken_seconds <= duration
+
+    fits = engine.durations.find { |seconds| seconds >= spoken_seconds }
+    fits ? "Pick #{fits} s under Length." : "Split it across two shots (the longest clip is #{engine.durations.max} s)."
   end
 
   def chosen_take

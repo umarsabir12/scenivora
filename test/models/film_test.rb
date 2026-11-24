@@ -37,6 +37,20 @@ class FilmTest < ActiveSupport::TestCase
     assert_equal [ 1280, 720 ], film.frame_size
   end
 
+  test "a shot's narration says how long it takes to speak, and what to do when it runs past the clip" do
+    shot = @film.shots.first
+    assert_nil shot.narration_advice
+
+    shot.update!(narration: Array.new(13, "word").join(" "))
+    assert_equal 6, shot.spoken_seconds, "13 words at #{Project::WORDS_PER_MINUTE} a minute"
+    assert_equal "Pick 10 s under Length.", shot.narration_advice
+
+    shot.update!(narration: Array.new(60, "word").join(" "))
+    assert_equal "Split it across two shots (the longest clip is 20 s).", shot.narration_advice
+    assert_not FilmShot.find(shot.id).update(narration: "x" * (FilmShot::MAX_NARRATION + 1))
+    assert_not @film.reload.untouched?
+  end
+
   test "a new shot copies the engine, look, quality, sound and length of the shot before" do
     first = @film.shots.first
     first.update!(duration: 10, options: { "style" => "watercolor", "resolution" => "1080p", "sound" => "0" })

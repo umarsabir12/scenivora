@@ -244,10 +244,23 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_equal "Cavalry thunder across the plain as the camera tracks behind.", response.parsed_body["prompt"]
-    assert_equal({ prompt: "cavalry charge", duration: 10, shape: "portrait", starts_from_picture: true }, enhancer.options)
+    assert_equal({ prompt: "cavalry charge", duration: 10, shape: "portrait", starts_from_picture: true, narration: "", previous_scene: "" },
+                 enhancer.options)
     usage = @user.api_usages.sole
     assert_equal [ "enhance_prompt", BigDecimal("0.00018") ], [ usage.operation, usage.cost_usd ]
     assert_equal 10, @user.reload.credits_balance
+  end
+
+  test "AI Enhance on a film shot writes the scene from the narration alone, with the shot before" do
+    enhancer = FakeEnhancer.new
+
+    with_stubbed_new(Ai::PromptEnhancer, enhancer) do
+      post enhance_creation_prompt_url("video"), params: { prompt: "", narration: "For three days they held the pass.",
+                                                           previous_scene: "Hoplites lock shields", duration: "5", shape: "landscape" }, as: :json
+    end
+
+    assert_response :success
+    assert_equal [ "", "For three days they held the pass.", "Hoplites lock shields" ], enhancer.options.values_at(:prompt, :narration, :previous_scene)
   end
 
   test "AI Enhance needs some text, works only for video, and says so when the provider fails" do

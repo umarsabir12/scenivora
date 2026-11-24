@@ -26,7 +26,9 @@
 <% blocked = shot.prompt.blank? || take_held %>
 <% ready_hint = "Test clip: a cheap #{FilmShot::DRAFT_QUALITY} preview (#{shot.draft_engine.product}) to check the motion before paying for the real one. Final take: #{engine.product} at #{shot.take_settings.last["resolution"]}." %>
 
-<li id="<%= dom_id(shot) %>" class="rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-6" data-controller="film-shot">
+<li id="<%= dom_id(shot) %>" class="rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-6" data-controller="film-shot"
+    data-film-shot-words-per-minute-value="<%= Project::WORDS_PER_MINUTE %>" data-film-shot-duration-value="<%= shot.duration %>"
+    data-film-shot-durations-value="<%= engine.durations.to_json %>">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500">
       <span class="text-[#f4b545]"><%= format("%02d", index + 1) %></span> <span class="text-zinc-700">—</span> Shot
@@ -102,7 +104,7 @@
         <%= button_to keyframe_film_shot_path(film, shot), class: "#{source} #{off}", form: { class: "col-span-2" },
               disabled: shot.prompt.blank? || shot.making_keyframe? || CreditPricing.ai_image > balance,
               data: { film_shot_target: "needsPrompt", held: shot.making_keyframe? || CreditPricing.ai_image > balance },
-              title: shot.prompt.blank? ? "Describe the shot first" : "An AI picture of the description in this shot's look" do %>
+              title: shot.prompt.blank? ? "Describe the scene first" : "An AI picture of the scene in this shot's look" do %>
           Generate · <%= CreditPricing.ai_image %> cr
         <% end %>
         <%= form_with model: shot, url: film_shot_path(film, shot), method: :patch, class: "contents" do |form| %>
@@ -122,24 +124,37 @@
       </div>
     </div>
 
-    <%# Description %>
+    <%# Narration (what the voice says, optional) above the scene (what the camera shows). AI Enhance
+        writes the scene from the narration when it's empty, or improves it, keeping on from the shot before. %>
+    <% length_hint = shot.narration_advice %>
     <%= form_with model: shot, url: film_shot_path(film, shot), method: :patch, id: form_id,
           class: "flex flex-col gap-2 rounded-xl border border-white/10 bg-black/20 p-3",
           data: { controller: "prompt-enhance", prompt_enhance_url_value: enhance_creation_prompt_path("video"),
                   prompt_enhance_duration_value: shot.duration, prompt_enhance_shape_value: film.shape,
-                  prompt_enhance_picture_value: shot.start_source.present? } do |form| %>
-      <div class="flex items-center justify-between gap-3">
+                  prompt_enhance_picture_value: shot.start_source.present?, prompt_enhance_previous_scene_value: shot.previous&.prompt.to_s } do |form| %>
+      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div class="flex items-center gap-3">
-          <%= form.label :prompt, "Description", class: "studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500" %>
+          <%= form.label :narration, safe_join([ "Narration", tag.span("· optional", class: "normal-case tracking-normal text-zinc-600") ], " "),
+                class: "studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500" %>
           <%# Saves itself as it's typed; the button is for browsers without JavaScript. %>
           <span class="studio-mono text-[10px] text-zinc-500" data-film-shot-target="status" aria-live="polite"></span>
         </div>
+        <span class="studio-mono text-[10px] <%= length_hint ? "text-amber-300" : "text-zinc-500" %>" data-film-shot-target="spoken" aria-live="polite"><% if shot.narration.present? %><%= length_hint ? "~#{shot.spoken_seconds} s spoken: longer than the #{shot.duration} s clip. #{length_hint}" : "~#{shot.spoken_seconds} s spoken" %><% end %></span>
+      </div>
+      <%= form.text_area :narration, rows: 2, maxlength: FilmShot::MAX_NARRATION,
+            placeholder: index.zero? ? "What the voice says over this shot, e.g. \"For three days, three hundred men held the pass.\"" : "What the voice says next. Leave empty for a moment without words.",
+            class: "#{field} block min-h-16 w-full resize-y leading-relaxed field-sizing-content",
+            data: { film_shot_target: "narration", prompt_enhance_target: "narration", autosave_url: film_shot_path(film, shot, format: :json), autosave_attribute: "narration",
+                    action: "input->film-shot#narrated input->film-autosave#typed film-autosave:state->film-shot#saveState" } %>
+
+      <div class="mt-1 flex items-center justify-between gap-3 border-t border-white/5 pt-3">
+        <%= form.label :prompt, "Scene", class: "studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500" %>
         <div class="flex items-center gap-2">
           <%= form.submit "Save", class: small, data: { film_shot_target: "saveButton" } %>
           <button type="button" hidden class="studio-mono text-[11px] uppercase tracking-wider text-zinc-400 hover:text-zinc-100"
                   data-prompt-enhance-target="undo" data-action="prompt-enhance#undo">Undo</button>
           <button type="button" class="inline-flex items-center gap-1.5 rounded-full border border-[#c9a7ff]/40 bg-gradient-to-r from-[#f4b545]/15 to-[#8b7cf6]/20 px-3 py-1 text-[11px] font-semibold text-zinc-100 transition hover:from-[#f4b545]/25 hover:to-[#8b7cf6]/35 disabled:cursor-wait disabled:opacity-60"
-                  data-prompt-enhance-target="button" data-action="prompt-enhance#enhance" title="Rewrites your idea as a detailed shot. Free.">
+                  data-prompt-enhance-target="button" data-action="prompt-enhance#enhance" title="Writes the scene from the narration, or improves yours. Free.">
             <span aria-hidden="true">&#10024;</span> AI Enhance
           </button>
         </div>
@@ -151,9 +166,9 @@
         <% end %>
       </div>
       <%= form.text_area :prompt, rows: 4, maxlength: Creation::MAX_VIDEO_PROMPT,
-            placeholder: index.zero? ? "A lone rider crests a dune at dawn, the camera slowly pushing in." : "What happens next, and how the camera moves.",
+            placeholder: "What the camera shows and how it moves. Or write the narration and press AI Enhance.",
             class: "#{field} block w-full flex-1 resize-y leading-relaxed",
-            data: { film_shot_target: "prompt", prompt_enhance_target: "input", autosave_url: film_shot_path(film, shot, format: :json),
+            data: { film_shot_target: "prompt", prompt_enhance_target: "input", autosave_url: film_shot_path(film, shot, format: :json), autosave_attribute: "prompt",
                     action: "input->film-shot#typed input->film-autosave#typed film-autosave:state->film-shot#saveState" } %>
       <p class="studio-mono min-h-4 text-[11px] text-[#c9a7ff]" role="status" data-prompt-enhance-target="status"></p>
     <% end %>
@@ -236,7 +251,7 @@
 
   <p class="mt-2 text-right text-[11px] text-zinc-500" data-film-shot-target="hint" data-ready-text="<%= ready_hint %>">
     <% if shot.prompt.blank? %>
-      Describe the shot first.
+      Describe the scene first.
     <% elsif shot.waiting_on_previous? %>
       Starts from shot <%= index %>'s last frame: make a take of shot <%= index %> first.
     <% elsif shot.making_take? %>

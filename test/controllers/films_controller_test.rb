@@ -223,6 +223,23 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
     assert_nil shot.reload.start_source
   end
 
+  test "a shot card has the narration above the scene, and the narration saves itself" do
+    film = new_film
+    shot = film.shots.first
+
+    patch film_shot_url(film, shot, format: :json), params: { film_shot: { narration: "For three days, three hundred men held the pass." } }, as: :json
+    assert_response :no_content
+    assert_equal "For three days, three hundred men held the pass.", shot.reload.narration
+
+    get film_url(film)
+    assert_select "##{ActionView::RecordIdentifier.dom_id(shot)}" do
+      assert_select "textarea[name='film_shot[narration]'][data-autosave-attribute=narration]", text: /three hundred men/
+      assert_select "textarea[name='film_shot[prompt]'][data-autosave-attribute=prompt]"
+      assert_select "[data-film-shot-target=spoken]", text: /~4 s spoken/
+      assert_select "label", text: "Scene"
+    end
+  end
+
   test "the description saves itself as JSON, and a bad one says why" do
     film = new_film
     shot = film.shots.first

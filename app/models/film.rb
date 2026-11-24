@@ -40,7 +40,7 @@ class Film < ApplicationRecord
 
   # Nothing typed, picked or made: the untitled film it was when it was opened.
   def untouched?
-    draft? && title == UNTITLED && shots.all? { |shot| shot.prompt.blank? && shot.takes.empty? && !shot.start_image.attached? }
+    draft? && title == UNTITLED && shots.all? { |shot| shot.prompt.blank? && shot.narration.blank? && shot.takes.empty? && !shot.start_image.attached? }
   end
 
   # Shots whose take in the film is only a draft (FilmShot::DRAFT_QUALITY), so the joined film would

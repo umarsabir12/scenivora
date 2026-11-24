@@ -30,6 +30,19 @@ class Ai::PromptEnhancerTest < ActiveSupport::TestCase
     assert_includes generator.system_prompt, "Never name a real or famous person"
   end
 
+  test "with only a narration line, the scene is written from it, keeping on from the shot before" do
+    generator = FakeGenerator.new("Hoplites brace behind their shields in a narrow pass as dust rises.")
+
+    Ai::PromptEnhancer.new(generator: generator).call(prompt: " ", duration: 5, shape: "landscape",
+                                                      narration: "For three days, they held the pass.", previous_scene: "A wide pass at dawn")
+
+    assert_includes generator.user_prompt, "Narration over this clip: For three days, they held the pass."
+    assert_includes generator.user_prompt, "The shot before: A wide pass at dawn"
+    assert_includes generator.user_prompt, "Idea: none yet; write the shot from the narration."
+    assert_includes generator.system_prompt, "Never put the narration's words on screen"
+    assert_includes generator.system_prompt, "The Prophet Muhammad or his Companions are never shown"
+  end
+
   test "a clip from a picture asks for motion only, and an overlong answer is cut to the prompt limit" do
     generator = FakeGenerator.new("word " * 400)
 
