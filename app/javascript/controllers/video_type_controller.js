@@ -36,7 +36,9 @@ export default class extends Controller {
   // Keeps the setup rows' summaries and the run panel in step with the form.
   summarize() {
     const type = this.typesValue[this.checked("video_type")] || {}
-    const minutes = Number(this.checked("target_length_minutes")) || 0
+    const length = this.checked("target_length_minutes")
+    const short = length === "short"
+    const minutes = short ? 1 : Number(length) || 0
     const lookKey = this.checked("ai_look")
     const look = this.looksValue[lookKey] || ""
     const everyScene = this.checked("image_mode") === "ai_all"
@@ -45,8 +47,8 @@ export default class extends Controller {
 
     this.typeNameTarget.textContent = type.name || ""
     this.typeTaglineTarget.textContent = type.tagline || ""
-    this.lengthNameTarget.textContent = `${minutes} minutes`
-    this.lengthNoteTarget.textContent = `About ${scenes} scenes`
+    this.lengthNameTarget.textContent = short ? "Short, vertical" : `${minutes} minutes`
+    this.lengthNoteTarget.textContent = short ? `Under a minute · 9:16 · about ${scenes} scenes` : `About ${scenes} scenes`
     this.lookNameTarget.textContent = look
     this.picturesNoteTarget.textContent = pictures
     const sample = this.samplesValue[lookKey]

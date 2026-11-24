@@ -6,9 +6,10 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
       @error = error
     end
 
-    attr_reader :style, :real_person, :custom_style
+    attr_reader :style, :real_person, :custom_style, :size
 
-    def call(prompt:, style:, real_person:, custom_style: nil)
+    def call(prompt:, style:, real_person:, custom_style: nil, size: Ai::ImageGenerator::SIZE)
+      @size = size
       @style = style
       @custom_style = custom_style
       @real_person = real_person
@@ -70,5 +71,15 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
     assert_equal "illustration", generator.style
     assert generator.real_person, "a real person's face stays turned away"
     assert_equal "AI illustration", @scene.images.find_by(provider: "ai").credit
+  end
+
+  test "a Short's AI image is made in portrait" do
+    generator = FakeGenerator.new
+    with_stubbed_new(Ai::ImageGenerator, generator) { GenerateSceneImageJob.perform_now(@scene, "A gym.", 5) }
+    assert_equal Ai::ImageGenerator::SIZE, generator.size
+
+    @project.update!(target_length_minutes: "short")
+    with_stubbed_new(Ai::ImageGenerator, generator) { GenerateSceneImageJob.perform_now(@scene.reload, "A gym.", 5) }
+    assert_equal "1024x1536", generator.size
   end
 end

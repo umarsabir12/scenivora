@@ -108,17 +108,23 @@
           <summary class="<%= row_summary %>">
             <span class="<%= row_label %>">Length</span>
             <span class="min-w-0 flex-1">
-              <span class="block text-sm font-semibold text-zinc-100" data-video-type-target="lengthName"><%= @project.target_length_minutes %> minutes</span>
-              <span class="block text-xs text-zinc-500" data-video-type-target="lengthNote">About <%= most_images %> scenes</span>
+              <span class="block text-sm font-semibold text-zinc-100" data-video-type-target="lengthName"><%= @project.short? ? "Short, vertical" : "#{@project.target_length_minutes} minutes" %></span>
+              <span class="block text-xs text-zinc-500" data-video-type-target="lengthNote"><%= @project.short? ? "Under a minute · 9:16 · about #{most_images} scenes" : "About #{most_images} scenes" %></span>
             </span>
             <%= chevron %>
           </summary>
           <fieldset class="<%= row_body %>">
-            <legend class="sr-only">Length in minutes</legend>
-            <div class="grid grid-cols-4 gap-2 sm:grid-cols-8">
+            <legend class="sr-only">Length</legend>
+            <%# A Short is a length too: 9:16, under a minute (Project#short?). %>
+            <div class="grid grid-cols-3 gap-2 sm:grid-cols-9">
+              <label class="<%= chip %> col-span-1 flex-col gap-0 px-1 py-2 text-xs">
+                <%= form.radio_button :target_length_minutes, Project::SHORT, checked: @project.short?, class: "sr-only" %>
+                <span class="flex items-center gap-1 text-sm font-semibold text-zinc-100"><span class="inline-block h-3.5 w-2 rounded-[2px] border-[1.5px] border-current" aria-hidden="true"></span>Short</span>
+                <span class="studio-mono text-[9px] uppercase text-zinc-500">9:16 · &lt;1 min</span>
+              </label>
               <% Project::TARGET_LENGTH_MINUTES.each do |minutes| %>
                 <label class="<%= chip %> studio-mono flex-col gap-0 px-1 py-2 text-xs">
-                  <%= form.radio_button :target_length_minutes, minutes, class: "sr-only" %>
+                  <%= form.radio_button :target_length_minutes, minutes, checked: !@project.short? && @project.target_length_minutes == minutes, class: "sr-only" %>
                   <span class="text-base text-zinc-100"><%= minutes %></span><span class="text-[9px] uppercase text-zinc-500">min</span>
                 </label>
               <% end %>

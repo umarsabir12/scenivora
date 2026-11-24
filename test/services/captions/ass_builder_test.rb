@@ -19,6 +19,15 @@ class Captions::AssBuilderTest < ActiveSupport::TestCase
     assert_includes ass, "Style: Caption,Anton,"
   end
 
+  test "a Short's captions are bigger and sit a quarter up, clear of YouTube's buttons" do
+    ass = Captions::AssBuilder.new(words("Hello there."), hook: "A night in Cairo", width: 1080, height: 1920).to_s
+
+    assert_includes ass, "PlayResX: 1080"
+    assert_includes ass, "PlayResY: 1920"
+    assert_match(/^Style: Caption,Anton,100,.*,80,80,518,1$/, ass)
+    assert_match(/^Style: Hook,Anton,96,.*,70,70,260,1$/, ass)
+  end
+
   test "shows 1 to 3 upper-case words at a time, breaking after punctuation" do
     lines = dialogues(Captions::AssBuilder.new(words("the sea rises twice, then falls again")).to_s)
 

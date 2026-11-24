@@ -15,7 +15,9 @@ export default class extends Controller {
   }
 
   update() {
-    const limit = Number(this.checked("target_length_minutes") || 0) * this.scenesPerMinuteValue
+    // A Short ("short") runs under a minute: count it as one.
+    const length = this.checked("target_length_minutes")
+    const limit = (length === "short" ? 1 : Number(length || 0)) * this.scenesPerMinuteValue
     const hookKey = this.checked("ai_hook") || ""
     const thumbnail = this.element.querySelector("input[type=checkbox][name='project[ai_thumbnail]']")?.checked
 

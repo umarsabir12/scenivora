@@ -24,7 +24,7 @@ class RenderVideoJob < ApplicationJob
     raise RenderError, "Every scene needs an image before rendering." if scenes.empty? || scenes.any? { |scene| scene.selected_image.nil? }
 
     music = project.music_track if project.music_track&.ready?
-    ffmpeg = Media::Ffmpeg.new
+    ffmpeg = Media::Ffmpeg.new(**project.frame_size)
 
     Dir.mktmpdir("render-#{project.id}") do |dir|
       video_sources = {}
@@ -91,7 +91,7 @@ class RenderVideoJob < ApplicationJob
 
       project.merge_settings!(remove: [ "render_warning" ])
       words = Captions::WordTimings.new(voice, project.latest_script).words
-      Captions::AssBuilder.new(words, hook: project.yt_title).write(path)
+      Captions::AssBuilder.new(words, hook: project.yt_title, **project.frame_size).write(path)
     end
 
     # Frame counts come from each scene's start and end, so the clips add up to the narration exactly.

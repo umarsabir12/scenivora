@@ -93,7 +93,7 @@
         </p>
       <% end %>
       <div class="studio-glow grid items-center gap-5 rounded-2xl bg-[#0d0f15] p-4 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] sm:p-5">
-        <video controls preload="metadata" class="aspect-video w-full rounded-xl bg-black"
+        <video controls preload="metadata" class="<%= @project.short? ? "mx-auto aspect-[9/16] max-h-[70vh]" : "aspect-video w-full" %> rounded-xl bg-black"
                src="<%= rails_blob_path(@project.video, disposition: "inline") %>"
                <% if @project.thumbnail.attached? %>poster="<%= rails_blob_path(@project.thumbnail, disposition: "inline") %>"<% end %>></video>
         <div class="space-y-3">

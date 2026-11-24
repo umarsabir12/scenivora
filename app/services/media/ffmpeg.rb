@@ -43,6 +43,8 @@ module Media
     REMOTE_TIMEOUT_SECONDS = 30
     # Images whose width/height ratio falls in this range fill the frame (cropping a little).
     # Anything narrower or wider is shown whole over a blurred copy of itself.
+    # (1.45..2.2) for a 16:9 frame: a picture this close to the frame's own shape fills it. For a 9:16
+    # Short the same range is scaled to its shape (fill_ratio?).
     FILL_RATIO_RANGE = (1.45..2.2)
     # The narration's own polish before any mixing: 48 kHz, no rumble under 70 Hz, a gentle
     # compressor, then a limiter for the few sharp peaks. tts-1 voices arrive near -25 LUFS with
@@ -73,6 +75,18 @@ module Media
     end
 
     # Joins MP3 parts (or identically encoded MP4 clips) into one file without re-encoding.
+    attr_reader :width, :height
+
+    # width, height: the video's frame, 1920x1080 by default; a Short is 1080x1920.
+    def initialize(width: VIDEO_WIDTH, height: VIDEO_HEIGHT)
+      @width = width
+      @height = height
+    end
+
+    def vertical?
+      @height > @width
+    end
+
     def concat(part_paths, output_path)
       list_path = File.join(File.dirname(output_path), "#{File.basename(output_path, ".*")}-parts.txt")
       File.write(list_path, part_paths.map { |path| "file '#{path}'" }.join("\n"))
@@ -113,8 +127,8 @@ module Media
     # lightly sharpened. Images close to 16:9 fill it; others are shown whole over a blurred copy.
     # Returns how much the wide view enlarges the image's own pixels, and whether the image fills the frame.
     def prepare_still(image_path, base_path)
-      width = even(VIDEO_WIDTH * BASE_MARGIN)
-      height = even(VIDEO_HEIGHT * BASE_MARGIN)
+      width = even(@width * BASE_MARGIN)
+      height = even(@height * BASE_MARGIN)
       image_width, image_height = dimensions(image_path)
       fill = fill_ratio?(image_width, image_height)
       fitted =
@@ -131,7 +145,7 @@ module Media
       ffmpeg!("-i", image_path, "-filter_complex", "#{fitted},setsar=1,unsharp=5:5:0.5,eq=contrast=1.05[v]",
               "-map", "[v]", "-frames:v", "1", base_path)
       scales = [ width.to_f / image_width, height.to_f / image_height ]
-      [ (fill ? scales.max : scales.min) * VIDEO_WIDTH / width, fill ]
+      [ (fill ? scales.max : scales.min) * @width / width, fill ]
     end
 
     # Cuts `frames` frames from a video (a local path; an HTTPS URL works but streams slowly, so the
@@ -165,7 +179,8 @@ module Media
       if captions_path
         # Relative paths, run from work_dir, so the filter needs no escaping.
         FileUtils.cp_r(FONTS_DIR, File.join(work_dir, "fonts")) unless Dir.exist?(File.join(work_dir, "fonts"))
-        video.unshift("drawbox=y=ih*0.72:w=iw:h=ih*0.28:color=black@0.35:t=fill")
+        # A Short's captions sit higher, clear of YouTube's own buttons along the bottom (Captions::AssBuilder).
+        video.unshift(vertical? ? "drawbox=y=ih*0.62:w=iw:h=ih*0.14:color=black@0.35:t=fill" : "drawbox=y=ih*0.72:w=iw:h=ih*0.28:color=black@0.35:t=fill")
         video << "subtitles=#{File.basename(captions_path)}:fontsdir=fonts"
       end
 
@@ -211,7 +226,7 @@ module Media
     end
 
     def thumbnail(video_path, output_path)
-      ffmpeg!("-ss", "1", "-i", video_path, "-frames:v", "1", "-vf", "scale=1280:720", output_path)
+      ffmpeg!("-ss", "1", "-i", video_path, "-frames:v", "1", "-vf", vertical? ? "scale=720:1280" : "scale=1280:720", output_path)
       output_path
     end
 
@@ -280,7 +295,7 @@ module Media
         bottom = "H*(#{along.call(from_y, to_y)}+#{size}/2)"
         corners = { x0: left, y0: top, x1: right, y1: top, x2: left, y2: bottom, x3: right, y3: bottom }
         "perspective=#{corners.map { |key, value| "#{key}='#{value}'" }.join(":")}:interpolation=cubic:eval=frame," \
-          "scale=#{VIDEO_WIDTH}:#{VIDEO_HEIGHT}:flags=lanczos,format=yuv420p"
+          "scale=#{@width}:#{@height}:flags=lanczos,format=yuv420p"
       end
 
       # How far footage skips between shots: the time left after the scene, spread over the cuts and
@@ -295,8 +310,8 @@ module Media
         keep = 1 - 2 * VIDEO_EDGE_TRIM
         seconds = format("%.3f", frames.to_f / fps)
         filter = "fps=#{fps},crop=iw*#{keep}:ih*#{keep}," \
-                 "scale=#{VIDEO_WIDTH}:#{VIDEO_HEIGHT}:force_original_aspect_ratio=increase:flags=lanczos," \
-                 "crop=#{VIDEO_WIDTH}:#{VIDEO_HEIGHT},setsar=1,eq=contrast=1.05:saturation=0.92," \
+                 "scale=#{@width}:#{@height}:force_original_aspect_ratio=increase:flags=lanczos," \
+                 "crop=#{@width}:#{@height},setsar=1,eq=contrast=1.05:saturation=0.92," \
                  "tpad=stop_mode=clone:stop_duration=#{seconds},format=yuv420p"
 
         with_remote_retries(source) do
@@ -308,7 +323,8 @@ module Media
       end
 
       def fill_ratio?(width, height)
-        FILL_RATIO_RANGE.cover?(width.to_f / height)
+        scale = (@width.to_f / @height) / (VIDEO_WIDTH.to_f / VIDEO_HEIGHT)
+        (FILL_RATIO_RANGE.begin * scale..FILL_RATIO_RANGE.end * scale).cover?(width.to_f / height)
       end
 
       def even(value)

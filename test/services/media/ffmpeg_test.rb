@@ -17,6 +17,18 @@ class Media::FfmpegTest < ActiveSupport::TestCase
     ENV["FFMPEG_BIN"], ENV["FFPROBE_BIN"] = original_bins
   end
 
+  test "a picture fills the frame when its shape is close to the frame's, landscape or vertical" do
+    wide = Media::Ffmpeg.new
+    tall = Media::Ffmpeg.new(width: 1080, height: 1920)
+
+    assert wide.send(:fill_ratio?, 1600, 900)
+    assert_not wide.send(:fill_ratio?, 900, 1600)
+    assert tall.send(:fill_ratio?, 900, 1600)
+    assert_not tall.send(:fill_ratio?, 1600, 900), "a wide archive photo is shown whole over a blurred copy in a Short"
+    assert tall.vertical?
+    assert_not wide.vertical?
+  end
+
   test "music is brought to the reference loudness before its volume, within the gain limit" do
     ffmpeg = Media::Ffmpeg.new
     tone = file_fixture("tone.mp3").to_s

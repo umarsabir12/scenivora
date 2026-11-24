@@ -8,7 +8,7 @@
 <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
   <section class="min-w-0 space-y-5" aria-label="Video">
     <div class="studio-glow rounded-2xl bg-[#0d0f15] p-3 sm:p-4">
-      <video controls preload="metadata" class="aspect-video w-full rounded-xl bg-black"
+      <video controls preload="metadata" class="<%= @project.short? ? "mx-auto aspect-[9/16] max-h-[70vh]" : "aspect-video w-full" %> rounded-xl bg-black"
              src="<%= rails_blob_path(@project.video, disposition: "inline") %>"
              <% if @project.thumbnail.attached? %>poster="<%= rails_blob_path(@project.thumbnail, disposition: "inline") %>"<% end %>></video>
       <dl class="studio-mono mt-3 flex flex-wrap gap-x-6 gap-y-1 px-1 text-[11px] text-zinc-500">

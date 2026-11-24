@@ -11,9 +11,9 @@ class GenerateHookJob < ApplicationJob
     engine = CreationModels.find("video", engine_key)
     raise Ai::Error, "Unknown video engine #{engine_key}" unless scene && engine
 
-    shot = Ai::PromptEnhancer.new.call(prompt: scene.suggested_ai_prompt, duration: seconds, shape: "landscape")
+    shot = Ai::PromptEnhancer.new.call(prompt: scene.suggested_ai_prompt, duration: seconds, shape: project.ai_shape)
     project.api_usages.create!(provider: shot.provider, operation: "enhance_prompt", units: 1, cost_usd: shot.cost_usd)
-    clip = Ai::VideoGenerator.new(spec: engine).call(prompt: shot.prompt, style: project.ai_hook_look, shape: "landscape",
+    clip = Ai::VideoGenerator.new(spec: engine).call(prompt: shot.prompt, style: project.ai_hook_look, shape: project.ai_shape,
                                                      duration: seconds, resolution: quality, sound: false,
                                                      real_person: scene.real_person?)
     project.api_usages.create!(provider: clip.provider, operation: "ai_hook", units: seconds, cost_usd: clip.cost_usd)

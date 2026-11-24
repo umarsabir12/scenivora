@@ -8,7 +8,7 @@ class GenerateSceneImageJob < ApplicationJob
     project = scene.project
     style = scene.ai_style(look)
     result = Ai::ImageGenerator.new.call(prompt: prompt, style: style, real_person: scene.real_person?,
-                                         custom_style: project.custom_look)
+                                         custom_style: project.custom_look, size: project.short? ? "1024x1536" : Ai::ImageGenerator::SIZE)
 
     label = Ai::ImageGenerator::PHOTO_LOOKS.include?(style) ? "AI generated" : "AI illustration"
     image = scene.images.build(provider: SceneImage::AI_PROVIDER, credit: label, license: label, prompt: prompt)

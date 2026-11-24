@@ -44,6 +44,17 @@ class ScriptWriter
       disproving it, and do not fill the length with unrelated background.
   PROMPT
 
+  # Added for a Short: a vertical video under a minute, watched on a phone and swiped past in a second.
+  SHORT_RULES = <<~PROMPT.freeze
+
+    This is a YouTube Short: a vertical video under 60 seconds, watched on a phone.
+    - The first sentence is the hook, said at once: no greeting, no "today we'll", no setup.
+    - One idea only. Keep the structure above in miniature: for a countdown, 3 items; for a story,
+      the single most striking moment.
+    - Short, punchy sentences. The last line lands a twist, a punchline or a surprising fact that makes
+      people want to watch it again. No call to subscribe.
+  PROMPT
+
   # Paragraphs are counted more reliably than words, so the length is also given as paragraphs.
   WORDS_PER_PARAGRAPH = 25
 
@@ -103,7 +114,8 @@ class ScriptWriter
 
     def system_prompt_for(project)
       type = project.video_type
-      format(SYSTEM_PROMPT, type: type.name.downcase, structure: type.structure_for(project.target_length_minutes), ending: type.ending)
+      prompt = format(SYSTEM_PROMPT, type: type.name.downcase, structure: type.structure_for(project.target_length_minutes), ending: type.ending)
+      project.short? ? prompt + SHORT_RULES : prompt
     end
 
     def paragraphs_of(text)
@@ -169,7 +181,8 @@ class ScriptWriter
 
     def user_prompt_for(project)
       lines = [ "Video type: #{project.video_type.name}", "Brief: #{project.prompt}", "Tone: #{project.tone}",
-                "Target length: #{project.target_length_minutes} minutes (about #{project.target_word_count} words)" ]
+                "Target length: #{project.short? ? "a YouTube Short, under 60 seconds" : "#{project.target_length_minutes} minutes"} " \
+                "(about #{project.target_word_count} words)" ]
       lines << "The creator's instructions: #{project.instructions}" if project.instructions.present?
       lines.join("\n")
     end

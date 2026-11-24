@@ -126,6 +126,16 @@ class ScriptWriterTest < ActiveSupport::TestCase
     assert_includes generator.received[:user_prompt], "Video type: Countdown"
   end
 
+  test "a Short asks for a hook at once, one idea, a punchline, and about 50 seconds of words" do
+    @project.update!(target_length_minutes: "short", video_type: "countdown")
+    generator = FakeGenerator.new(generation_result)
+    perform_with(generator)
+
+    assert_includes generator.received[:system_prompt], "This is a YouTube Short"
+    assert_includes generator.received[:system_prompt], "3 items, counted down from number 3"
+    assert_includes generator.received[:user_prompt], "Target length: a YouTube Short, under 60 seconds (about 129 words)"
+  end
+
   test "a project from before types writes a documentary" do
     generator = FakeGenerator.new(generation_result)
     perform_with(generator)

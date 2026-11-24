@@ -7,9 +7,11 @@ VideoType = Data.define(:key, :name, :tagline, :tone, :look, :voice, :structure,
   def self.keys = all.map(&:key)
   def self.find(key) = all.find { |type| type.key == key.to_s }
 
-  # A countdown's number of items for a video length: 5 up to 4 minutes, 7 up to 7, else 10.
+  # A countdown's number of items for a video length: 3 for a Short (1 minute), 5 up to 4 minutes,
+  # 7 up to 7, else 10.
   def self.countdown_items(minutes)
-    if minutes.to_i <= 4 then 5
+    if minutes.to_i <= 1 then 3
+    elsif minutes.to_i <= 4 then 5
     elsif minutes.to_i <= 7 then 7
     else 10
     end

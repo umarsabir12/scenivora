@@ -46,7 +46,8 @@ class Project < ApplicationRecord
   validates :prompt, presence: true, length: { maximum: 2_000 }
   validates :tone, inclusion: { in: TONES }
   validates :instructions, length: { maximum: MAX_INSTRUCTIONS }
-  validates :target_length_minutes, numericality: { only_integer: true, in: TARGET_LENGTH_MINUTES }
+  validates :target_length_minutes, numericality: { only_integer: true, in: TARGET_LENGTH_MINUTES }, unless: :short?
+  validates :target_length_minutes, numericality: { equal_to: 1 }, if: :short?
   validates :yt_title, length: { maximum: Ai::MetadataGenerator::MAX_TITLE }
   validates :yt_description, length: { maximum: 5_000 }
   validates :yt_category, inclusion: { in: Ai::MetadataGenerator::CATEGORIES }, allow_blank: true
@@ -316,7 +317,32 @@ class Project < ApplicationRecord
   end
 
   def target_word_count
-    target_length_minutes * words_per_minute
+    short? ? (SHORT_SECONDS / 60.0 * words_per_minute).round : target_length_minutes * words_per_minute
+  end
+
+  # A Short: a vertical 9:16 video of about SHORT_SECONDS, under YouTube's 60. It's picked as a length
+  # ("short"), and kept as settings["format"] with target_length_minutes 1.
+  SHORT = "short".freeze
+  SHORT_SECONDS = 50
+
+  def short?
+    settings["format"] == SHORT
+  end
+
+  def target_length_minutes=(value)
+    short = value.to_s == SHORT
+    self.settings = settings.merge("format" => (SHORT if short)).compact
+    super(short ? 1 : value)
+  end
+
+  # The rendered frame: 1080x1920 for a Short, else 1920x1080.
+  def frame_size
+    short? ? { width: 1080, height: 1920 } : { width: Media::Ffmpeg::VIDEO_WIDTH, height: Media::Ffmpeg::VIDEO_HEIGHT }
+  end
+
+  # The shape an AI picture or clip is made in.
+  def ai_shape
+    short? ? "portrait" : "landscape"
   end
 
   # The reading speed of the voice that will narrate.

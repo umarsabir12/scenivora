@@ -43,19 +43,29 @@ module Captions
 
           [V4+ Styles]
           Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-          Style: Caption,#{FONT},88,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,6,2,2,80,80,120,1
-          Style: Hook,#{FONT},110,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,8,3,8,100,100,90,1
+          Style: Caption,#{FONT},#{vertical? ? 100 : 88},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,6,2,2,80,80,#{caption_margin},1
+          Style: Hook,#{FONT},#{vertical? ? 96 : 110},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,8,3,8,#{vertical? ? 70 : 100},#{vertical? ? 70 : 100},#{vertical? ? 260 : 90},1
 
           [Events]
           Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         ASS
       end
 
+      # A Short (taller than wide) keeps its captions about a quarter up from the bottom and its hook
+      # title below the top, clear of YouTube's own buttons and labels.
+      def vertical?
+        @height > @width
+      end
+
+      def caption_margin
+        vertical? ? (@height * 0.27).round : 120
+      end
+
       # The hook title: top of the frame, last line in yellow, fading out.
       def hook_event
         return "" if @hook.blank?
 
-        lines = wrap(clean(@hook).upcase, 24)
+        lines = wrap(clean(@hook).upcase, vertical? ? 18 : 24)
         lines[-1] = "{\\c#{YELLOW}}#{lines[-1]}" if lines.size > 1
         "Dialogue: 1,#{timestamp(0)},#{timestamp(HOOK_MS)},Hook,,0,0,0,,{\\fad(0,400)}#{lines.join("\\N")}\n"
       end
