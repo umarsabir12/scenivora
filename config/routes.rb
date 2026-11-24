@@ -41,6 +41,7 @@ Rails.application.routes.draw do
       post :generate
       get :captions
     end
+    resource :youtube_upload, only: :create
   end
 
   # A storyboard scene's narration: edit or delete it, or add an empty scene after it.

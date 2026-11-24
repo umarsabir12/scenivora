@@ -1,0 +1,77 @@
+<%# Upload to YouTube (YoutubeUploadsController): to a connected channel, private or scheduled,
+    never public. Shows the last upload's progress (settings["youtube_upload"], UploadToYoutubeJob). %>
+<% channels = current_user.youtube_channels.order(:title) %>
+<% upload = @project.settings["youtube_upload"].to_h %>
+<% field_label = "studio-mono block text-[10px] uppercase tracking-[.18em] text-zinc-500" %>
+<% realistic_clip = @project.settings.dig("hook", "status") == "done" && Ai::ImageGenerator::PHOTO_LOOKS.include?(@project.ai_hook_look) %>
+
+<section class="space-y-3 rounded-xl border border-white/10 bg-black/20 p-4" aria-labelledby="youtube-upload-heading">
+  <h3 id="youtube-upload-heading" class="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+    <svg class="size-4 text-red-500" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.2 3.6-6.2 3.6Z"/></svg>
+    Upload to YouTube
+  </h3>
+
+  <% case upload["status"] %>
+  <% when "uploading" %>
+    <p class="flex items-center gap-3 rounded-lg border border-dashed border-amber-400/40 bg-amber-400/5 p-3 text-sm text-amber-200" role="status">
+      <%= render "scenes/spinner" %> Uploading to <%= upload["channel"] %>… This page updates when it's done.
+    </p>
+  <% when "done" %>
+    <div class="space-y-1 rounded-lg border border-emerald-400/25 bg-emerald-500/10 p-3 text-sm" role="status">
+      <p class="text-emerald-200">
+        Uploaded to <%= upload["channel"] %> as <%= upload["publish_at"] ? "scheduled for #{l(Time.zone.parse(upload["publish_at"]), format: :long)}" : "private" %>.
+      </p>
+      <%= link_to "Open in YouTube Studio →", "https://studio.youtube.com/video/#{upload["video_id"]}/edit", target: "_blank", rel: "noopener",
+            class: "text-xs font-medium text-[#f0b95a] hover:text-amber-300" %>
+      <% if upload["note"].present? %><p class="text-xs text-zinc-400"><%= upload["note"] %></p><% end %>
+    </div>
+  <% when "failed" %>
+    <p class="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300" role="alert"><%= upload["error"] %></p>
+  <% end %>
+
+  <% if channels.empty? %>
+    <p class="text-xs text-zinc-500">
+      Connect a channel first. <%= link_to "Connect YouTube →", youtube_channels_path, class: "text-[#f0b95a] hover:text-amber-300" %>
+    </p>
+  <% elsif upload["status"] != "uploading" %>
+    <%= form_with url: project_youtube_upload_path(@project), method: :post, class: "space-y-3",
+          data: { controller: "youtube-upload", action: "submit->youtube-upload#submit change->youtube-upload#toggle",
+                  turbo_confirm: (upload["status"] == "done" ? "This video is already on YouTube. Upload it again as a new video?" : nil) } do |form| %>
+      <div>
+        <%= form.label :channel_id, "Channel", class: field_label %>
+        <%= form.select :channel_id, channels.map { |channel| [ channel.title, channel.id ] }, {}, class: field_classes %>
+      </div>
+
+      <fieldset>
+        <legend class="<%= field_label %>">Visibility</legend>
+        <div class="mt-1 grid grid-cols-2 gap-2 text-sm">
+          <% [ [ "private", "Private" ], [ "scheduled", "Scheduled" ] ].each do |value, label| %>
+            <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 px-3 py-2 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]">
+              <%= form.radio_button :privacy, value, checked: value == "private", class: "accent-[#f4b545]" %> <%= label %>
+            </label>
+          <% end %>
+        </div>
+      </fieldset>
+
+      <div data-youtube-upload-target="when" hidden>
+        <%= form.label :publish_at, "Publish at (your time)", class: field_label %>
+        <%= form.datetime_local_field :publish_at, class: field_classes, data: { youtube_upload_target: "local" } %>
+        <%= form.hidden_field :publish_at_utc, data: { youtube_upload_target: "utc" } %>
+      </div>
+
+      <label class="flex cursor-pointer items-start gap-2 text-xs text-zinc-400">
+        <%= form.check_box :synthetic, { class: "mt-0.5 accent-[#f4b545]" }, "1", "0" %>
+        <span>Altered or synthetic content ("Made with AI"): Yes.
+          <% if realistic_clip %>
+            <span class="text-amber-300">This video opens with a realistic AI clip, which YouTube may expect marked Yes.</span>
+          <% else %>
+            Left off, it's answered No.
+          <% end %>
+        </span>
+      </label>
+
+      <%= form.submit "Upload to YouTube", class: "#{button_classes} w-full" %>
+      <p class="text-[11px] text-zinc-500">Never public: you make it public in YouTube Studio. Captions aren't sent; upload the .srt there.</p>
+    <% end %>
+  <% end %>
+</section>

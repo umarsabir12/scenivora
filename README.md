@@ -240,9 +240,18 @@ the page shows "Generating..." or "Starting..." until it starts.
 6. **Publish.** Watch the video; **Downloads** lists the MP4, the AI thumbnail (when made), the
    frame thumbnail and the captions (.srt, to upload in YouTube Studio under Subtitles). Click
    **Write details** for an AI title, description, tags and category (the title and description
-   show their character counts). Edit them, **Save details**, then **Copy all details** and upload
-   to YouTube yourself (pushing to YouTube is marked "coming soon"). A link goes back to Render to
-   change the voice, music or captions.
+   show their character counts). Edit them, **Save details**, then either **Copy all details** and
+   upload to YouTube yourself, or use **Upload to YouTube** (`YoutubeUploadsController`,
+   `UploadToYoutubeJob`, `Youtube::Uploader`): pick a connected channel and **Private** or
+   **Scheduled** (a time at least 15 minutes ahead, entered in your own time and sent as UTC by
+   `youtube_upload_controller.js`), and whether it has altered or synthetic content (unticked means
+   No; a realistic AI opening clip shows a reminder). It's never public and not made for kids. The
+   video goes up as a resumable upload with the title, description, tags and category, then the
+   AI thumbnail (else the frame); a Short's thumbnail is left to YouTube, which only takes one after
+   processing. Captions aren't sent (that needs the wider `youtube.force-ssl` login). Progress
+   shows on the page (`settings["youtube_upload"]`), then a link to the video in YouTube Studio.
+   Free; YouTube allows 100 uploads a day. A link goes back to Render to change the voice, music or
+   captions.
 
 The app uses a dark theme only. Colors are set in `app/helpers/application_helper.rb` (form
 fields and buttons) and in the views.

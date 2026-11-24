@@ -117,6 +117,6 @@
               class="<%= button_classes %> w-full" <%= "disabled" if @project.yt_title.blank? %>>Copy all details</button>
     </div>
 
-    <p class="studio-mono rounded-xl border border-dashed border-white/10 p-3 text-center text-[11px] text-zinc-500">Push to YouTube: coming soon</p>
+    <%= render "publish/youtube_upload" %>
   </aside>
 </div>
