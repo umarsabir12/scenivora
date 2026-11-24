@@ -17,6 +17,20 @@ class Media::FfmpegTest < ActiveSupport::TestCase
     ENV["FFMPEG_BIN"], ENV["FFPROBE_BIN"] = original_bins
   end
 
+  test "music is brought to the reference loudness before its volume, within the gain limit" do
+    ffmpeg = Media::Ffmpeg.new
+    tone = file_fixture("tone.mp3").to_s
+
+    measured = ffmpeg.loudness(tone)
+    assert_in_delta(-22.3, measured, 1.0, "the fixture tone measures about -22 LUFS")
+    assert_in_delta 10**((Media::Ffmpeg::MUSIC_REFERENCE_LUFS - measured) / 20.0), ffmpeg.send(:music_level, tone), 0.001
+
+    ffmpeg.define_singleton_method(:loudness) { |_path| -50.0 }
+    assert_in_delta 10**(Media::Ffmpeg::MAX_MUSIC_GAIN_DB / 20.0), ffmpeg.send(:music_level, tone), 0.001, "a very quiet track is lifted at most 18 dB"
+    ffmpeg.define_singleton_method(:loudness) { |_path| nil }
+    assert_equal 1.0, ffmpeg.send(:music_level, tone), "a track that can't be measured is left as it is"
+  end
+
   test "footage cuts never reach the clip's last moments, where old films go black" do
     ffmpeg = Media::Ffmpeg.new
     ffmpeg.define_singleton_method(:duration_ms) { |_source| 17_464 }

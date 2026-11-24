@@ -488,8 +488,12 @@ an hour.
    over the first 2.8 seconds. This needs ffmpeg with libass; without it, the render finishes
    without captions and the page explains why.
 4. **Sound.** The narration is cleaned first (`Media::Ffmpeg::VOICE_CHAIN`: 48 kHz, a 70 Hz
-   high-pass, a gentle compressor and a limiter for its few sharp peaks). Music, if any, loops
-   underneath at its volume, ducks while the voice speaks, and fades in and out. The final mix is
+   high-pass, a gentle compressor and a limiter for its few sharp peaks). Music, if any, is first
+   brought to −16 LUFS (measured over its first two minutes, `Media::Ffmpeg#loudness`; at most
+   18 dB up or down), so its volume means the same for every track: at the default 18% the bed sits
+   about 15 dB under the voice. Before this, the hand-picked tracks at 18% ranged from −24.5 to
+   −39.4 LUFS; levelled they measure −31.5 to −32.8. It loops underneath, ducks while the voice
+   speaks, and fades in and out. The final mix is
    normalised to −16 LUFS; YouTube turns louder audio down anyway. Text to speech downloads get the
    same voice chain (`master_voice`).
 5. A light vignette is added, and a 1280x720 thumbnail is taken from the first second.

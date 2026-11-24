@@ -2,7 +2,8 @@
 # page and used by "Finish my video". Commons search alone is too noisy to pick from: "motivational"
 # returned a presidential speech, and "calm ambient piano" nothing. Each file was downloaded and
 # decoded on 2026-11-24 and is CC BY, CC BY-SA or public domain; they were picked from their titles
-# and still need a listen. Loudness varies (about -24 to -10 LUFS over the first minute).
+# and still need a listen. Their loudness varies (about -24 to -9 LUFS); the render levels each one
+# before applying its volume (Media::Ffmpeg::MUSIC_REFERENCE_LUFS).
 ---
 documentary:
 - title: Infraction - Landforms

@@ -52,6 +52,12 @@ module Media
                   "alimiter=limit=0.84:attack=5:release=60:level=false".freeze
     # -16 LUFS, not -14: YouTube turns louder audio down anyway, so the extra limiting bought nothing.
     LOUDNESS = "loudnorm=I=-16:TP=-1.5:LRA=11".freeze
+    # Music is brought to this loudness before its volume is applied, so 18% sits the same distance
+    # under the voice whatever the track: the hand-picked tracks measured -24.5 to -9.6 LUFS over
+    # their first minute (2026-11-24), which made the same setting barely audible or too loud.
+    MUSIC_REFERENCE_LUFS = -16.0
+    MAX_MUSIC_GAIN_DB = 18.0
+    MUSIC_MEASURE_SECONDS = 120
 
     def self.ffmpeg_bin
       ENV["FFMPEG_BIN"].presence || full_build("ffmpeg") || "ffmpeg"
@@ -168,7 +174,7 @@ module Media
         if music_path
           inputs += [ "-stream_loop", "-1", "-i", music_path ]
           fade_start = format("%.3f", [ seconds - FADE_OUT_SECONDS, 0 ].max)
-          "[2:a]volume=#{format("%.2f", music_volume)},afade=t=in:d=1.5,afade=t=out:st=#{fade_start}:d=#{FADE_OUT_SECONDS}[bed];" \
+          "[2:a]volume=#{format("%.4f", music_volume * music_level(music_path))},afade=t=in:d=1.5,afade=t=out:st=#{fade_start}:d=#{FADE_OUT_SECONDS}[bed];" \
           "[1:a]#{VOICE_CHAIN},asplit=2[voice][key];" \
           "[bed][key]sidechaincompress=threshold=0.03:ratio=6:attack=40:release=450[ducked];" \
           "[voice][ducked]amix=inputs=2:duration=first:normalize=0,#{LOUDNESS}[a]"
@@ -220,6 +226,19 @@ module Media
       seconds = run!(self.class.ffprobe_bin, "-v", "error", "-show_entries", "format=duration",
                      "-of", "default=noprint_wrappers=1:nokey=1", path)
       (Float(seconds.strip) * 1000).round
+    end
+
+    # Integrated loudness (LUFS) of a file's first MUSIC_MEASURE_SECONDS, or nil when it can't be
+    # measured (silence reads as -70).
+    def loudness(path)
+      _stdout, stderr, status = Open3.capture3(self.class.ffmpeg_bin, "-nostats", "-t", MUSIC_MEASURE_SECONDS.to_s, "-i", path,
+                                               "-vn", "-af", "ebur128=framelog=quiet", "-f", "null", "-")
+      return unless status.success?
+
+      value = stderr[/Integrated loudness:\s+I:\s+(-?[\d.]+) LUFS/m, 1]
+      value && Float(value)
+    rescue Errno::ENOENT
+      raise Error, INSTALL_HINT
     end
 
     # [width, height] of an image or video (a local path or an HTTPS URL).
@@ -315,6 +334,16 @@ module Media
 
         # rw_timeout (microseconds): give up on a stalled stream instead of waiting forever.
         [ "-user_agent", HttpJson::USER_AGENT, "-rw_timeout", (REMOTE_TIMEOUT_SECONDS * 1_000_000).to_s ]
+      end
+
+      # The factor that brings a music track to MUSIC_REFERENCE_LUFS, at most MAX_MUSIC_GAIN_DB either
+      # way (a near-silent track isn't boosted into noise). 1 when it can't be measured.
+      def music_level(path)
+        measured = loudness(path)
+        return 1.0 if measured.nil? || measured <= -60
+
+        gain = (MUSIC_REFERENCE_LUFS - measured).clamp(-MAX_MUSIC_GAIN_DB, MAX_MUSIC_GAIN_DB)
+        10**(gain / 20.0)
       end
 
       def ffmpeg!(*args, chdir: nil)
