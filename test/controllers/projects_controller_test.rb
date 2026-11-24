@@ -71,13 +71,14 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#sidebar a[aria-current=page]", text: "New video"
   end
 
-  test "the form puts the idea first, with an example brief per type, and the setup in rows showing each choice" do
+  test "the form puts the idea first, its placeholder an example for the type, and the setup in rows" do
     sign_in @user
 
     get new_project_url
 
     assert_select "textarea[name='project[prompt]'][autofocus]"
-    VideoType.all.each { |type| assert_select "button[data-action='video-type#example'][data-type=?][data-text=?]", type.key, type.example }
+    assert_select "textarea[name='project[prompt]'][placeholder=?]", "e.g. #{VideoType.find("documentary").example}"
+    assert_select "button[data-action='video-type#example']", 0
     assert_select "details[name=setup]", 3
     assert_select "[data-video-type-target=typeName]", text: "Documentary"
     assert_select "[data-video-type-target=lengthName]", text: "6 minutes"

@@ -147,8 +147,8 @@ the page shows "Generating..." or "Starting..." until it starts.
    its AI look and shows an example brief (`video_type_controller.js`); the user can change the
    look. Storyboard, pictures, voice and render are the same for every type.
 
-   The form puts the idea first: **What's your video about?**, with a **Try one** example brief per
-   type (clicking one fills the box and picks its type) and optional instructions ("Focus on the
+   The form puts the idea first: **What's your video about?** (its placeholder is an example brief
+   for the chosen type), with optional instructions ("Focus on the
    escape. Keep it light and playful": the place to steer the feel). Long videos and Shorts have their
    own pages, both in the sidebar under Projects: **New video** (`/projects/new`, 16:9, 3 to 10
    minutes) and **New Short** (`/projects/new/short`, 9:16, under a minute), the same form with the

@@ -1,8 +1,8 @@
 <% content_for :title, "#{@project.short? ? "New Short" : "New video"} · Scenivora" %>
-<%# New project, styled like the studios (studio.css). The idea comes first, with example briefs to
-    start from; the setup (type, length, look and pictures) shows each choice in one row that opens
-    its cards; the rest waits under More options. The run panel beside it follows the choices and
-    shows the estimate. Also shown again, with errors, when a brief can't be saved. %>
+<%# New video and New Short, styled like the studios (studio.css). The idea comes first; the setup
+    (type, length, look and pictures) shows each choice in one row that opens its cards; the rest
+    waits under More options. The run panel beside it follows the choices and shows the estimate.
+    Also shown again, with errors, when a brief can't be saved. %>
 <% samples = Ai::ImageGenerator::LOOKS.keys.select { |look| Rails.root.join("app/assets/images/looks/#{look}.jpg").exist? }
                                        .to_h { |look| [ look, asset_path("looks/#{look}.jpg") ] } %>
 <% step = ->(number, title) { tag.p(class: "studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), title ], " ") } } %>
@@ -57,22 +57,13 @@
         <p class="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"><%= @project.errors.full_messages.to_sentence %></p>
       <% end %>
 
-      <%# 01: the idea, with a brief per type to start from (video-type#example also picks the type). %>
+      <%# 01: the idea; its placeholder is an example brief for the chosen type. %>
       <section class="space-y-3">
         <%= step.call("01", form.label(:prompt, "What's your video about?", class: "cursor-pointer")) %>
         <%= form.text_area :prompt, rows: 3, required: true, maxlength: 2_000, autofocus: @project.prompt.blank?,
               placeholder: "e.g. #{type.example}",
               data: { video_type_target: "prompt" },
               class: "block w-full resize-y rounded-xl border border-white/10 bg-black/40 px-4 py-3.5 text-lg leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10" %>
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-600">Try one</span>
-          <% VideoType.all.each do |entry| %>
-            <button type="button" data-action="video-type#example" data-type="<%= entry.key %>" data-text="<%= entry.example %>"
-                    class="cursor-pointer rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-left text-xs text-zinc-300 transition hover:border-[#f4b545]/50 hover:text-white">
-              <span class="text-[#f0b95a]"><%= entry.name %>:</span> <%= entry.example.truncate(46, separator: " ") %>
-            </button>
-          <% end %>
-        </div>
         <details class="group" <%= "open" if @project.instructions.present? %>>
           <summary class="studio-mono inline-flex cursor-pointer list-none items-center gap-1.5 text-[11px] uppercase tracking-wider text-zinc-400 hover:text-zinc-100">
             <span class="text-[#f4b545] transition group-open:rotate-45">+</span> Instructions <span class="normal-case tracking-normal text-zinc-600">(optional: focus, feel, what to leave out)</span>

@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
-// The New project form. Picking a type picks the AI look that suits it and shows an example brief for
-// it; an example brief ("Try one") fills the idea and picks its type. Picking a drawn look (or "Your
+// The New video and New Short form. Picking a type picks the AI look that suits it and shows an example
+// brief for it as the idea's placeholder. Picking a drawn look (or "Your
 // own style") picks an AI image for every scene, and a photo or painted look real pictures first;
 // "Your own style" also shows its text box. The setup rows and the run panel follow the choices
 // (summarize). The user can still change any of it; the page reads correctly without JavaScript.
@@ -23,14 +23,6 @@ export default class extends Controller {
     const custom = event.target.value === "custom"
     this.customTarget.hidden = !custom
     if (custom) this.customTarget.querySelector("input")?.focus()
-  }
-
-  // "Try one": the example brief goes into the idea box, and its type is picked.
-  example(event) {
-    const { type, text } = event.currentTarget.dataset
-    this.promptTarget.value = text
-    this.choose("video_type", type)
-    this.promptTarget.focus()
   }
 
   // Keeps the setup rows' summaries and the run panel in step with the form.
