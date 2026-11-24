@@ -14,6 +14,8 @@ class FilmTest < ActiveSupport::TestCase
   setup do
     @user = users(:one)
     @film = Film.start!(@user)
+    # Most tests price takes on FLUX, the most expensive engine; a new film starts on Wan (below).
+    @film.update!(model_key: "runware-flux-3-video")
   end
 
   def take_for(shot, status: "ready")
@@ -23,12 +25,34 @@ class FilmTest < ActiveSupport::TestCase
     end
   end
 
-  test "a new film has the first engine, the default look and one shot of its shortest length" do
-    assert_equal "Untitled film", @film.title
-    assert_equal "runware-flux-3-video", @film.model_key
-    assert_equal({ "style" => "cinematic", "shape" => "landscape", "resolution" => "720p", "sound" => true }, @film.options)
-    assert_equal [ 5 ], @film.shots.map(&:duration)
-    assert_equal [ 1280, 704 ], @film.frame_size
+  test "a new film starts on Balanced (Wan 3.0), the default look and one shot of its shortest length" do
+    film = Film.start!(@user)
+    assert_equal "Untitled film", film.title
+    assert_equal "runware-wan-3", film.model_key
+    assert_equal({ "style" => "cinematic", "shape" => "landscape", "resolution" => "720p", "sound" => true }, film.options)
+    assert_equal [ 5 ], film.shots.map(&:duration)
+    assert_equal [ 1280, 720 ], film.frame_size
+  end
+
+  test "opening Direct multiple clips again reuses an untouched film instead of making another" do
+    film = Film.open_for(@user)
+    assert film.untouched?
+    assert_equal film, Film.open_for(@user)
+
+    film.shots.first.update!(prompt: "A rider at dawn")
+    assert_not film.reload.untouched?
+    assert_not_equal film, Film.open_for(@user)
+  end
+
+  test "the film lists shots whose take is only a draft, and what a final take of every shot costs" do
+    shot = @film.shots.first
+    draft = take_for(shot)
+    draft.update!(options: draft.options.merge("draft" => true))
+    assert_equal [ shot ], @film.reload.draft_shots
+
+    take_for(shot)
+    assert_empty @film.reload.draft_shots
+    assert_equal shot.credits, @film.credits_for_all_final
   end
 
   test "a take costs what the same clip costs in Video studio" do

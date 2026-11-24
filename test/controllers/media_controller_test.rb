@@ -41,4 +41,19 @@ class MediaControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "a[href=?]", creations_path("video"), text: /Video studio/
   end
+
+  test "joined films are listed with their own filter" do
+    film = Film.start!(@user)
+    film.update!(title: "Desert ride", status: :ready, duration_ms: 15_000)
+    film.file.attach(io: StringIO.new("mp4"), filename: "film.mp4", content_type: "video/mp4")
+
+    get media_url
+    assert_select "#media-film", text: /Films\s+· 1/
+    assert_select "##{dom_id(film, :media)}", text: /Desert ride.*15 s/m
+    assert_select "nav a[href=?]", media_path(kind: "film"), text: /Films\s+1/
+
+    get media_url(kind: "film")
+    assert_select "##{dom_id(film, :media)}"
+    assert_select "#media-video", 0
+  end
 end

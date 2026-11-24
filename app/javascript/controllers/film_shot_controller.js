@@ -2,15 +2,37 @@ import { Controller } from "@hotwired/stimulus"
 
 // One shot card on a Video studio film: the description's quick words (Wide, Push-in, Dawn...) add
 // their phrase to the description, a changed engine, length or start picture saves straight away,
-// and the take buttons (T1, T2...) switch which take the player shows.
+// and the take buttons (T1, T2...) switch which take the player shows. The description saves itself
+// (film-autosave), so its buttons (start picture, draft, final take) unlock as soon as it's typed,
+// unless something else holds them (data-held: waiting on the shot before, a take being made, credits).
 export default class extends Controller {
-  static targets = ["prompt", "takeButton", "takePanel"]
+  static targets = ["prompt", "takeButton", "takePanel", "needsPrompt", "hint", "status", "saveButton"]
+
+  connect() {
+    if (this.hasSaveButtonTarget) this.saveButtonTarget.hidden = true
+  }
 
   add(event) {
     const phrase = event.currentTarget.dataset.phrase
     const text = this.promptTarget.value.trim()
     this.promptTarget.value = text ? `${text.replace(/[.,;]$/, "")}, ${phrase}` : phrase.charAt(0).toUpperCase() + phrase.slice(1)
     this.promptTarget.focus()
+    this.promptTarget.dispatchEvent(new Event("input", { bubbles: true }))
+  }
+
+  typed() {
+    const described = this.promptTarget.value.trim().length > 0
+    this.needsPromptTargets.forEach((button) => { button.disabled = !described || button.dataset.held === "true" })
+    if (this.hasHintTarget && described && this.hintTarget.textContent.trim() === "Describe the shot first.") {
+      this.hintTarget.textContent = this.hintTarget.dataset.readyText
+    }
+  }
+
+  saveState(event) {
+    if (!this.hasStatusTarget) return
+    const { state } = event.detail
+    this.statusTarget.textContent = { saving: "Saving…", saved: "Saved", failed: "Not saved: check your connection" }[state] || ""
+    this.statusTarget.classList.toggle("text-red-300", state === "failed")
   }
 
   // A changed engine, length or start picture saves straight away.

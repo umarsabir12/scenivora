@@ -4,6 +4,10 @@
 class Film < ApplicationRecord
   MAX_TITLE = 80
   MAX_SHOTS = 20
+  UNTITLED = "Untitled film".freeze
+  # A new film starts on Balanced (Wan 3.0): a film is many clips, and FLUX's price per second adds up
+  # fast (6 shots of 5 s: about 1,020 credits). Any engine can still be picked.
+  DEFAULT_MODEL_KEY = "runware-wan-3".freeze
   DEFAULT_OPTIONS = { "style" => "cinematic", "shape" => "landscape", "resolution" => "720p", "sound" => true }.freeze
 
   belongs_to :user
@@ -20,10 +24,32 @@ class Film < ApplicationRecord
   scope :recent, -> { order(updated_at: :desc) }
 
   def self.start!(user)
-    model = CreationModels.for("video").first
-    user.films.create!(title: "Untitled film", model_key: model.key, options: DEFAULT_OPTIONS).tap do |film|
+    model = CreationModels.find("video", DEFAULT_MODEL_KEY) || CreationModels.for("video").first
+    user.films.create!(title: UNTITLED, model_key: model.key, options: DEFAULT_OPTIONS).tap do |film|
       film.shots.create!(duration: model.durations.first)
     end
+  end
+
+  # "Direct multiple clips" opens the user's newest film nobody has touched yet, so repeated clicks
+  # don't pile up empty "Untitled film"s; only when there's none is a new one made.
+  def self.open_for(user)
+    user.films.draft.where(title: UNTITLED).recent.includes(shots: [ :takes, :start_image_attachment ]).find(&:untouched?) || start!(user)
+  end
+
+  # Nothing typed, picked or made: the untitled film it was when it was opened.
+  def untouched?
+    draft? && title == UNTITLED && shots.all? { |shot| shot.prompt.blank? && shot.takes.empty? && !shot.start_image.attached? }
+  end
+
+  # Shots whose take in the film is only a draft (FilmShot::DRAFT_QUALITY), so the joined film would
+  # carry them at draft quality.
+  def draft_shots
+    shots.select { |shot| shot.chosen_take&.draft? }
+  end
+
+  # Credits for a final take of every shot, for the settings' estimate.
+  def credits_for_all_final
+    shots.sum(&:credits)
   end
 
   def model

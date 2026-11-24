@@ -4,8 +4,7 @@ class FilmsController < ApplicationController
   before_action :set_film, except: :create
 
   def create
-    film = Film.start!(current_user)
-    redirect_to film_path(film)
+    redirect_to film_path(Film.open_for(current_user))
   end
 
   def show

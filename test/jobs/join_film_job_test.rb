@@ -57,7 +57,8 @@ class JoinFilmJobTest < ActiveJob::TestCase
     @film.reload
     assert @film.ready?
     assert_equal "FIRST|SECOND", @film.file.download
-    assert_equal [ [ 1280, 704 ] ] * 2, ffmpeg.sizes
+    assert_equal [ @film.frame_size ] * 2, ffmpeg.sizes, "the film engine's size for its quality and shape"
+    assert_equal [ 1280, 720 ], @film.frame_size
     assert_equal 15_000, @film.duration_ms
   end
 

@@ -14,7 +14,8 @@
       <p class="mt-2 max-w-xl text-sm text-zinc-400">Everything you've made in the studios: clips, images and voice-overs, ready to download.</p>
     </div>
     <nav class="flex gap-1 rounded-xl border border-white/10 bg-black/20 p-1 text-sm" aria-label="Filter media">
-      <% [ [ "All", nil, @counts.values.sum ] ].concat(MediaController::KINDS.map { |kind, label| [ label, kind, @counts.fetch(kind, 0) ] }).each do |label, kind, count| %>
+      <% [ [ "All", nil, @counts.values.sum ] ].concat(MediaController::KINDS.map { |kind, label| [ label, kind, @counts.fetch(kind, 0) ] })
+           .push([ "Films", MediaController::FILMS, @counts.fetch(MediaController::FILMS, 0) ]).each do |label, kind, count| %>
         <%= link_to media_path(kind: kind),
               class: "flex items-center gap-2 rounded-lg px-3 py-1.5 transition #{@kind == kind ? "bg-[#f4b545] font-semibold text-zinc-950" : "text-zinc-300 hover:bg-white/5"}",
               aria: { current: (@kind == kind ? "page" : nil) } do %>
@@ -25,7 +26,7 @@
     </nav>
   </header>
 
-  <% if @creations.empty? %>
+  <% if @creations.empty? && @films.empty? %>
     <div class="studio-grid rounded-2xl border border-dashed border-white/10 px-6 py-16 text-center">
       <p class="studio-display text-2xl font-extrabold uppercase">Nothing here yet</p>
       <p class="mx-auto mt-2 max-w-sm text-sm text-zinc-400">What you make in the studios shows up here.</p>
@@ -36,6 +37,36 @@
       </div>
     </div>
   <% else %>
+    <%# Films joined in Video studio ("Direct multiple clips"), each with its player and a download. %>
+    <% if @films.any? %>
+      <section class="space-y-4" aria-labelledby="media-film">
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="media-film" class="studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500">
+            Films <span class="text-zinc-600">· <%= @counts.fetch(MediaController::FILMS, 0) %></span>
+          </h2>
+          <%= link_to "Open Video studio →", creations_path("video"), class: "text-xs font-medium text-[#f0b95a] hover:text-amber-300" %>
+        </div>
+        <ul class="grid grid-cols-1 items-start gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3" role="list">
+          <% @films.each do |film| %>
+            <li id="<%= dom_id(film, :media) %>" class="space-y-2">
+              <div class="overflow-hidden rounded-xl border border-white/10 bg-black">
+                <video src="<%= rails_blob_path(film.file, disposition: "inline") %>#t=0.1" controls playsinline preload="metadata"
+                       class="aspect-video w-full object-contain" aria-label="<%= film.title %>"></video>
+              </div>
+              <p class="truncate text-sm font-medium text-zinc-100"><%= film.title %></p>
+              <p class="studio-mono text-[11px] text-zinc-500">
+                Film · <%= pluralize(film.shots.size, "shot") %> · <%= (film.duration_ms.to_i / 1000.0).round %> s · <%= time_ago_in_words(film.updated_at) %> ago
+              </p>
+              <p class="flex gap-4 text-xs font-medium">
+                <%= link_to "Open film", film_path(film), class: "text-zinc-300 hover:text-white" %>
+                <%= link_to "Download", rails_blob_path(film.file, disposition: "attachment"), class: "text-[#f0b95a] hover:text-amber-300" %>
+              </p>
+            </li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+
     <% MediaController::KINDS.each do |kind, label| %>
       <% items = @creations[kind] or next %>
       <section class="space-y-4" aria-labelledby="media-<%= kind %>">

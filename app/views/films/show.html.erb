@@ -10,7 +10,9 @@
 <% field = "rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-zinc-100 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10" %>
 <% small = "studio-mono rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] uppercase tracking-wider text-zinc-300 transition hover:border-white/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-40" %>
 
-<div class="studio mx-auto max-w-6xl space-y-6">
+<%# film-autosave: the shots' descriptions save as they're typed, and any button on the page waits
+    for an unsaved one first, so a take is never made from older text. %>
+<div class="studio mx-auto max-w-6xl space-y-6" data-controller="film-autosave">
   <header class="space-y-3">
     <%= link_to "← Video studio", creations_path("video"), class: "studio-mono text-[11px] uppercase tracking-wider text-zinc-500 hover:text-zinc-200" %>
     <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
@@ -18,9 +20,10 @@
     </p>
   </header>
 
-  <%# Settings every take is made with %>
+  <%# Settings every take is made with; they save as soon as one changes. %>
   <%= form_with model: @film, url: film_path(@film), method: :patch,
-        class: "studio-grid space-y-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-6" do |form| %>
+        class: "studio-grid space-y-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-6",
+        data: { controller: "auto-submit", action: "change->auto-submit#submit" } do |form| %>
     <div>
       <%= form.label :title, "Film title", class: "sr-only" %>
       <%= form.text_field :title, maxlength: Film::MAX_TITLE, required: true,
@@ -49,10 +52,10 @@
     </div>
     <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4">
       <p class="text-xs text-zinc-500">
-        Every take uses these settings, so the cuts match. A change applies to new takes; takes already made stay as they are.
+        Every take uses these settings, so the cuts match. A change saves at once and applies to new takes; takes already made stay as they are.
         <%= model.product %>: <%= model.durations.to_sentence(last_word_connector: " or ") %> s shots, <%= model.credits_per_second.to_h.map { |quality, rate| "#{rate} credits/s at #{quality}" }.join(", ") %>.
       </p>
-      <%= form.submit "Save settings", class: small %>
+      <p class="studio-mono shrink-0 text-[11px] text-zinc-300">A final take of every shot: about <span class="text-[#f4b545]"><%= @film.credits_for_all_final %></span> credits</p>
     </div>
   <% end %>
 
@@ -78,12 +81,20 @@
           <% unless @film.credits_to_finish.zero? %> · about <%= @film.credits_to_finish %> credits to make the rest<% end %>
         </p>
       </div>
+      <% drafts = @film.draft_shots.map(&:number) %>
       <%= button_to join_film_path(@film), disabled: !@film.joinable?,
+            form: { data: { turbo_confirm: (drafts.any? ? "#{drafts.size == 1 ? "Shot" : "Shots"} #{drafts.to_sentence} #{drafts.size == 1 ? "has" : "have"} only a draft take (#{FilmShot::DRAFT_QUALITY}), so the film will look rough there. Join anyway?" : nil) } },
             class: "studio-generate inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold uppercase tracking-[.14em] text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50" do %>
         <%= @film.ready? ? "Join again" : "Join the film" %> · free
       <% end %>
     </div>
 
+    <% if drafts.any? && !@film.joining? %>
+      <p class="mt-4 rounded-lg border border-[#c9a7ff]/30 bg-[#8b7cf6]/10 px-3 py-2 text-xs text-[#d9c9ff]" role="status">
+        <%= drafts.size == 1 ? "Shot" : "Shots" %> <%= drafts.to_sentence %> <%= drafts.size == 1 ? "uses a draft take" : "use draft takes" %>
+        (<%= FilmShot::DRAFT_QUALITY %>, to check the motion). Make a final take to have it at full quality in the film.
+      </p>
+    <% end %>
     <% if @film.joining? %>
       <p class="mt-4 flex items-center gap-3 text-sm font-medium text-amber-300" role="status"><%= render "scenes/spinner" %> Joining the takes...</p>
     <% elsif @film.failed? %>

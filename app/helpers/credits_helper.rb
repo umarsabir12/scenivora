@@ -13,6 +13,8 @@ module CreditsHelper
     "ai_thumbnail" => "AI thumbnail",
     "ai_thumbnail_refund" => "Refund: AI thumbnail failed",
     "create_video" => "Video studio",
+    "film_keyframe" => "Film: start picture",
+    "film_keyframe_refund" => "Refund: film start picture failed",
     "create_video_refund" => "Refund: video failed",
     "create_speech" => "Text to speech",
     "create_speech_refund" => "Refund: speech failed",

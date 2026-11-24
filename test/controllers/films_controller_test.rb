@@ -154,7 +154,7 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
       assert_select "button[data-phrase]", count: FilmShot::CHIPS.size
       assert_select "button[data-film-shot-target=takeButton]", text: /T1 ★/
       assert_select "form[action=?] button", take_film_shot_path(film, shot, draft: "1"), text: /Draft · 25 cr/
-      assert_select "form[action=?] button", take_film_shot_path(film, shot), text: /Final take · 170 cr/
+      assert_select "form[action=?] button", take_film_shot_path(film, shot), text: /Final take · 100 cr/
     end
     assert_select "##{ActionView::RecordIdentifier.dom_id(film.shots.last)} button", text: "Use last frame of shot 1"
   end
@@ -188,5 +188,40 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
     assert shot.reload.starts_from_image?
     patch film_shot_url(film, shot), params: { film_shot: { start_source: "" } }
     assert_nil shot.reload.start_source
+  end
+
+  test "the description saves itself as JSON, and a bad one says why" do
+    film = new_film
+    shot = film.shots.first
+
+    patch film_shot_url(film, shot, format: :json), params: { film_shot: { prompt: "A rider at dawn, the camera slowly pushes in" } }, as: :json
+    assert_response :no_content
+    assert_equal "A rider at dawn, the camera slowly pushes in", shot.reload.prompt
+
+    patch film_shot_url(film, shot, format: :json), params: { film_shot: { prompt: "x" * (Creation::MAX_VIDEO_PROMPT + 1) } }, as: :json
+    assert_response :unprocessable_entity
+    assert_predicate response.parsed_body["errors"], :any?
+  end
+
+  test "Direct multiple clips reopens an untouched film instead of making another" do
+    film = new_film
+    assert_no_difference -> { Film.count } do
+      post films_url
+    end
+    assert_redirected_to film_url(film)
+  end
+
+  test "joining asks first when a shot's take is only a draft, and the settings show a whole-film estimate" do
+    film = new_film
+    shot = film.shots.first
+    shot.update!(prompt: "A rider at dawn")
+    take = ready_take(shot)
+    take.update!(options: take.options.merge("draft" => true))
+
+    get film_url(film)
+    assert_select "[role=status]", text: /Shot 1 uses a draft take/
+    assert_select "form[action=?][data-turbo-confirm]", join_film_path(film)
+    assert_select "p", text: /A final take of every shot: about #{film.credits_for_all_final} credits/
+    assert_select "form[action=?][data-controller~=auto-submit]", film_path(film)
   end
 end

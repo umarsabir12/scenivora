@@ -23,10 +23,17 @@ class FilmShotsController < ApplicationController
       return redirect_to(film_path(@film), alert: "That take isn't ready.")
     end
 
-    if @shot.update(attributes)
-      redirect_to film_path(@film, anchor: helpers.dom_id(@shot))
-    else
-      redirect_to film_path(@film, anchor: helpers.dom_id(@shot)), alert: @shot.errors.full_messages.to_sentence
+    saved = @shot.update(attributes)
+    respond_to do |format|
+      # The description saves itself as it's typed (film-autosave).
+      format.json { saved ? head(:no_content) : render(json: { errors: @shot.errors.full_messages }, status: :unprocessable_entity) }
+      format.html do
+        if saved
+          redirect_to film_path(@film, anchor: helpers.dom_id(@shot))
+        else
+          redirect_to film_path(@film, anchor: helpers.dom_id(@shot)), alert: @shot.errors.full_messages.to_sentence
+        end
+      end
     end
   end
 
@@ -63,18 +70,27 @@ class FilmShotsController < ApplicationController
                          alert: "Shot #{@shot.number} starts where shot #{@shot.number - 1} ends: make a take of shot #{@shot.number - 1} first.")
     end
 
-    creation = Creation.start!(current_user, @shot.take_attributes(draft: draft))
+    attributes = @shot.take_attributes(draft: draft)
+    creation = Creation.start!(current_user, attributes)
     if creation.persisted?
       redirect_to film_path(@film, anchor: anchor),
                   notice: "Making a #{draft ? "draft" : "final"} take of shot #{@shot.number}. #{helpers.pluralize(creation.credits_charged, "credit")} charged."
     else
+      discard_last_frame(attributes)
       redirect_to film_path(@film, anchor: anchor), alert: creation.errors.full_messages.to_sentence
     end
   rescue User::InsufficientCredits
+    discard_last_frame(attributes)
     redirect_to film_path(@film, anchor: anchor), alert: "You don't have enough credits for this. You have #{current_user.reload.credits_balance}."
   end
 
   private
+    # The still cut from the shot before for a take that didn't start: nothing else uses it.
+    def discard_last_frame(attributes)
+      blob = attributes&.dig(:input_image)
+      blob.purge_later if @shot.starts_from_previous? && blob.is_a?(ActiveStorage::Blob) && blob.attachments.none?
+    end
+
     def set_film
       @film = current_user.films.find(params[:film_id])
     end
