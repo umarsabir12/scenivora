@@ -654,7 +654,7 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
       older text; the start-picture and take buttons unlock as soon as there's a description.
       **AI Enhance** (the same `Ai::PromptEnhancer` as Video studio, with Undo) rewrites it as a
       detailed shot;
-    - its **takes** T1, T2... (★ is the one in the film: the starred take, else the newest final
+    - a **Result** column beside the description: its **takes** T1, T2... with a small player (★ is the one in the film: the starred take, else the newest final
       take, else a test clip), **+** for another of the last kind, and two buttons: **Test clip**
       (MiniMax H3 Lite at 480p, a cheap preview to check the motion; `draft` in the code) and
       **Final take** (the shot's engine at its quality). Takes are Video studio clips
