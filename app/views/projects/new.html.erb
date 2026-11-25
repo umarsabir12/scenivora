@@ -1,5 +1,6 @@
-<% content_for :title, "#{@project.short? ? "New Short" : "New video"} · Scenivora" %>
-<%# New video and New Short, styled like the studios (studio.css). The idea comes first; the setup
+<% content_for :title, "New project · Scenivora" %>
+<%# New project, styled like the studios (studio.css), with Video and Short as tabs (video-type#format:
+    switching keeps everything typed and picked; a Short has no Length row). The idea comes first; the setup
     (type, length, look and pictures) shows each choice in one row that opens its cards; the rest
     waits under More options. The run panel beside it follows the choices and shows the estimate.
     Also shown again, with errors, when a brief can't be saved. %>
@@ -23,23 +24,22 @@
 <% chevron = tag.svg(tag.path(stroke_linecap: "round", stroke_linejoin: "round", d: "m6 9 6 6 6-6"), class: "size-4 shrink-0 text-zinc-500 transition group-open:rotate-180 group-open:text-[#f4b545]", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2", aria: { hidden: true }) %>
 <% row_label = "studio-mono w-20 shrink-0 text-[10px] uppercase tracking-[.18em] text-zinc-500" %>
 <% row_body = "rounded-b-xl border border-t-0 border-[#f4b545]/40 bg-black/20 p-3" %>
+<%# Shown only for one format; video-type#format shows and hides it when the tab changes. %>
+<% only = ->(format) { { data: { format_only: format } }.merge(@project.video_format == format ? {} : { hidden: true }) } %>
 
 <div class="studio mx-auto max-w-6xl space-y-10">
   <header>
     <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
-      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Projects · <%= @project.short? ? "New Short" : "New video" %>
+      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Projects · New project
     </p>
     <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
-      Make a <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent"><%= @project.short? ? "Short" : "video" %></span>
+      Make a <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent"><span <%= tag.attributes(only.call("long")) %>>video</span><span <%= tag.attributes(only.call("short")) %>>Short</span></span>
     </h1>
-    <p class="mt-2 max-w-xl text-sm text-zinc-400">
-      <% if @project.short? %>
-        A vertical 9:16 video under a minute, for YouTube Shorts: one idea, a hook in the first second and a punchline at the end.
-        <%= link_to "Making a long video instead? →", new_project_path, class: "text-[#f0b95a] hover:text-amber-300" %>
-      <% else %>
-        Say what it's about. Scenivora researches it, writes the script and builds the storyboard; you review it, then one click finishes the video.
-        <%= link_to "Making a Short instead? →", new_short_project_path, class: "text-[#f0b95a] hover:text-amber-300" %>
-      <% end %>
+    <p class="mt-2 max-w-xl text-sm text-zinc-400" <%= tag.attributes(only.call("long")) %>>
+      Say what it's about. Scenivora researches it, writes the script and builds the storyboard; you review it, then one click finishes the video.
+    </p>
+    <p class="mt-2 max-w-xl text-sm text-zinc-400" <%= tag.attributes(only.call("short")) %>>
+      A vertical 9:16 video under a minute, for YouTube Shorts: one idea, a hook in the first second and a punchline at the end.
     </p>
   </header>
 
@@ -53,6 +53,21 @@
                 video_type_samples_value: samples.to_json,
                 video_type_scenes_per_minute_value: Project::SCENES_PER_MINUTE } do |form| %>
     <div class="studio-grid min-w-0 space-y-8 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7">
+      <%# Video or Short: tabs that set project[video_format] (video-type#format). %>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex rounded-xl border border-white/10 bg-black/30 p-1" role="tablist" aria-label="Video or Short">
+          <% { "long" => [ "Video", "16:9 · #{Project::TARGET_LENGTH_MINUTES.min}–#{Project::TARGET_LENGTH_MINUTES.max} min", "M3.75 6.75h16.5v10.5H3.75z" ], "short" => [ "Short", "9:16 · under 1 min", "M8.25 3.75h7.5v16.5h-7.5z" ] }.each do |format, (name, note, icon)| %>
+            <button type="button" role="tab" aria-selected="<%= @project.video_format == format %>" data-format="<%= format %>"
+                    data-video-type-target="formatTab" data-action="video-type#format"
+                    class="flex items-center gap-2.5 rounded-lg px-4 py-2 text-left text-zinc-400 transition hover:text-white aria-selected:bg-[#f4b545] aria-selected:text-zinc-950">
+              <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linejoin="round" d="<%= icon %>"/></svg>
+              <span><span class="block text-sm font-bold"><%= name %></span><span class="studio-mono block text-[10px] opacity-75"><%= note %></span></span>
+            </button>
+          <% end %>
+        </div>
+        <p class="text-xs text-zinc-500">Switch any time before you create it; what you've typed stays.</p>
+      </div>
+
       <% if @project.errors.any? %>
         <p class="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"><%= @project.errors.full_messages.to_sentence %></p>
       <% end %>
@@ -89,7 +104,7 @@
       <section class="space-y-3">
         <%= step.call("02", "Setup") %>
 
-        <%# New video or New Short is the page (ProjectsController#new); a Short has no Length row. %>
+        <%# Set by the Video / Short tabs above; a Short has no Length row. %>
         <%= form.hidden_field :video_format, data: { video_type_target: "format" } %>
 
         <details class="group" name="setup">
@@ -116,8 +131,7 @@
           </fieldset>
         </details>
 
-        <% unless @project.short? %>
-        <details class="group" name="setup">
+        <details class="group" name="setup" <%= tag.attributes(only.call("long")) %>>
           <summary class="<%= row_summary %>">
             <span class="<%= row_label %>">Length</span>
             <span class="min-w-0 flex-1">
@@ -138,7 +152,6 @@
             </div>
           </fieldset>
         </details>
-        <% end %>
 
         <details class="group" name="setup" <%= "open" if @project.errors[:base].any? %>>
           <summary class="<%= row_summary %>">

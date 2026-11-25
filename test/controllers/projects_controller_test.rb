@@ -49,8 +49,8 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "nav[aria-label='Filter projects'] a", text: /All\s+2/
     assert_select "nav[aria-label='Filter projects'] a", text: /Rendered\s+1/
     assert_select "form[action=?]", projects_path, count: 0
-    assert_select "a[href=?]", new_project_path, text: /New video/
-    assert_select "a[href=?]", new_short_project_path, text: /New Short/
+    assert_select "a[href=?]", new_project_path, text: /New project/
+    assert_select "a[href=?]", new_short_project_path, 0
   end
 
   test "new renders the project form with its defaults" do
@@ -68,7 +68,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=radio][name='project[video_type]'][value=documentary][checked]"
     assert_select "input[type=radio][name='project[video_type]']", VideoType.all.size
     assert_select "input[type=radio][name='project[video_type]'][value=sleep][data-look=watercolor]"
-    assert_select "#sidebar a[aria-current=page]", text: "New video"
+    assert_select "#sidebar a[aria-current=page]", text: "New project"
   end
 
   test "the form puts the idea first, its placeholder an example for the type, and the setup in rows" do
@@ -88,20 +88,25 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "label", text: /LTX-2\.3|Best value/, count: 0
   end
 
-  test "New Short is its own page: vertical, under a minute, with no Length row, and labelled so" do
+  test "New project has Video and Short tabs; a Short is vertical, under a minute, with no Length row" do
     sign_in @user
 
     get new_project_url
     assert_select "input[type=hidden][name='project[video_format]'][value=long]"
-    assert_select "input[name='project[target_length_minutes]']", Project::TARGET_LENGTH_MINUTES.count
-    assert_select "a[href=?]", new_short_project_path, text: /Making a Short instead/
+    assert_select "[role=tablist] button[role=tab][data-format=long][aria-selected=true]", text: /Video/
+    assert_select "[role=tablist] button[role=tab][data-format=short][aria-selected=false]", text: /Short/
+    assert_select "details[data-format-only=long]:not([hidden]) input[name='project[target_length_minutes]']", Project::TARGET_LENGTH_MINUTES.count
+    assert_select "#sidebar a", text: "New Short", count: 0
 
+    # The Short tab, opened directly (the old New Short address still works).
     get new_short_project_url
     assert_response :success
-    assert_select "h1", text: /Make a Short/
+    assert_select "h1 [data-format-only=short]:not([hidden])", text: "Short"
+    assert_select "h1 [data-format-only=long][hidden]", text: "video"
     assert_select "input[type=hidden][name='project[video_format]'][value=short]"
-    assert_select "input[name='project[target_length_minutes]']", 0
-    assert_select "#sidebar a[aria-current=page]", text: "New Short"
+    assert_select "button[role=tab][data-format=short][aria-selected=true]"
+    assert_select "details[data-format-only=long][hidden]"
+    assert_select "#sidebar a[aria-current=page]", text: "New project"
     assert_select "[data-video-type-target=runScenes]", text: "Vertical 9:16, about #{Project::SHORT_SECONDS} seconds"
 
     post projects_url, params: { project: { prompt: "The night the Panama Canal opened", video_format: "short", video_type: "mystery" } }

@@ -128,7 +128,7 @@ the page shows "Generating..." or "Starting..." until it starts.
 1. **Sign up or sign in.** Signed-out visitors to `/` see the landing page, with **Get started**
    (sign up) and **Sign in**; signed-in users get their projects there. Password reset emails are not sent through a mail service in
    development. Open `log/development.log` and copy the reset link from the email.
-2. **New video** or **New Short** (sidebar: Projects, `/projects/new` and `/projects/new/short`). Pick the **type of video**
+2. **New project** (sidebar: Projects, `/projects/new`), with **Video** and **Short** tabs. Pick the **type of video**
    (`VideoType`, stored as `settings["video_type"]`; projects from before types are documentaries):
    - **Documentary**: a true story, start to finish, with a hook and a turning point.
    - **Explainer**: teaches how or why something works, one idea at a time, ending on the answer.
@@ -150,11 +150,13 @@ the page shows "Generating..." or "Starting..." until it starts.
    The form puts the idea first: **What's your video about?**, a prompt bar that glows while you type,
    with a character count (its placeholder is an example brief for the chosen type) and a
    **+ Instructions** toggle inside it that opens optional instructions ("Focus on the
-   escape. Keep it light and playful": the place to steer the feel). Long videos and Shorts have their
-   own pages, both in the sidebar under Projects: **New video** (`/projects/new`, 16:9, 3 to 10
-   minutes) and **New Short** (`/projects/new/short`, 9:16, under a minute), the same form with the
-   format set by the page (`video_format`, a hidden field) and a link across to the other. **Setup**
-   is three rows, Type, Length (not on New Short) and Look, each showing the current choice (the look with its sample picture and where the
+   escape. Keep it light and playful": the place to steer the feel). The **Video | Short** tabs at the
+   top of the form pick the format: Video is 16:9, 3 to 10 minutes; Short is 9:16, under a minute.
+   Switching (`video_type_controller.js#format`) sets the hidden `video_format` field, shows only what
+   that format has (`data-format-only`: the headline word, the intro, the Length row) and updates
+   the run panel and estimate, keeping everything typed and picked. It also updates the address, so
+   `/projects/new/short` (still a route) opens on the Short tab. **Setup** is three rows, Type, Length
+   (Video only) and Look, each showing the current choice (the look with its sample picture and where the
    pictures come from) and opening its cards when clicked (one at a time). **Extras** are rows
    the same way: the narrator ("Match the type" or any voice, `settings["voice_name"]`, `Project#narrator`, which
    Voice and Finish my video use and the script is sized for), the animated opening (the AI video
