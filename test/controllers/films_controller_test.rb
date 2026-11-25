@@ -19,23 +19,33 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "Video studio has Direct a shot, then Direct multiple clips with the user's films, then the clip history" do
+  test "Video studio has Single clip and Film tabs: the clip form in the order people think, and the user's films" do
     @user.films.create!(title: "Desert ride", model_key: "runware-flux-3-video", options: Film::DEFAULT_OPTIONS)
     shot = Film.start!(@user).shots.first
     ready_take(shot)
+    untouched = Film.start!(@user)
     @user.creations.create!(kind: "video", model_key: "runware-wan-3", prompt: "A lone clip", status: "failed",
                             options: { "style" => "photo", "shape" => "landscape", "duration" => 5, "resolution" => "720p" })
 
     get creations_url("video")
 
     assert_response :success
-    assert_select "h1", /Direct a shot/i
-    assert_select "h2#films-heading", /Direct multiple clips/i
-    assert_select "form[action=?] button", films_path, text: /New film/
-    assert_select "a[href=?]", film_path(@user.films.find_by(title: "Desert ride")), text: /Desert ride/
-    assert_select "#history-heading", "Your results"
-    assert_select "li", text: /A lone clip/
+    assert_select "h1", /Make an AI video/i
+    assert_select "[role=tablist] button[role=tab][aria-controls=clip][aria-selected=true]", text: /Single clip/
+    assert_select "[role=tablist] button[role=tab][aria-controls=films]", text: /Film/
+    steps = css_select("#clip p.studio-mono").map(&:text).grep(/\A0\d —/).map { |text| text.squish }
+    assert_equal [ "01 — Describe the shot", "02 — Look", "03 — Format", "04 — Engine the AI model that makes it" ], steps
+    assert_select "input[type=radio][name='creation[model_key]'][value=runware-wan-3][checked]"
+    assert_select "[data-video-studio-target=engineName]", text: /Wan 3\.0/
+    assert_select "#clip details summary [data-video-studio-target=lookName]"
+    assert_select "#clip #history-heading", "Your clips"
+    assert_select "#clip li", text: /A lone clip/
     assert_select "li", text: /A shot/, count: 0
+
+    assert_select "#films[hidden] h2#films-heading", /Your films/i
+    assert_select "#films form[action=?] button", films_path, text: /New film/
+    assert_select "#films a[href=?]", film_path(@user.films.find_by(title: "Desert ride")), text: /Desert ride/
+    assert_select "#films a[href=?]", film_path(untouched), 0, "an untouched empty film isn't listed"
   end
 
   test "a new film opens with one shot to describe" do

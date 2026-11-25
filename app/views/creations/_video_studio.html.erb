@@ -1,7 +1,9 @@
-<%# Video studio's page: a console on the left (engine, shot, start frame, look, format) and a monitor
-    on the right that previews the frame's shape and look, reads back the settings, and shows the
-    cost. Each engine card names its model and what it costs for the settings picked now.
-    video-studio keeps the cards and monitor in step with the form; prompt-enhance runs AI Enhance. %>
+<%# Video studio: two tabs (studio-tabs). Single clip: a console on the left, in the order people think
+    (the shot and its optional start picture, the look, the format, then the engine), and a monitor
+    on the right that previews the frame's shape and look, reads back the settings and shows the cost;
+    the user's clips follow. Look and engine are one row each, showing the choice, that open their
+    cards. Film: several shots joined into one video (creations/films). video-studio keeps the rows,
+    cards and monitor in step with the form; prompt-enhance runs AI Enhance. %>
 <% engines = @models.to_h { |entry| [ entry.key, { rates: entry.credits_per_second.to_h, sound_rates: entry.credits_per_second_with_sound.to_h, durations: entry.durations, qualities: entry.qualities, audio: entry.audio == true } ] } %>
 <% all_qualities = @models.flat_map(&:qualities).uniq.sort_by(&:to_i) %>
 <% samples = Creation::IMAGE_STYLES.keys.select { |look| Rails.root.join("app/assets/images/looks/#{look}.jpg").exist? }
@@ -19,20 +21,33 @@
      [ seconds, quality, seconds * entry.credits_per_second.to_h.fetch(quality, 0) ]
    end %>
 <% step = ->(number, title) { tag.p(class: "studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), title ], " ") } } %>
+<% row_summary = "flex cursor-pointer list-none items-center gap-4 rounded-xl border border-white/10 bg-black/20 px-4 py-3 transition hover:border-white/25 group-open:rounded-b-none group-open:border-[#f4b545]/40 group-open:bg-[#f4b545]/[.04] [&::-webkit-details-marker]:hidden" %>
+<% row_body = "rounded-b-xl border border-t-0 border-[#f4b545]/40 bg-black/20 p-3" %>
+<% change = tag.span(safe_join([ tag.span("Change", class: "group-open:hidden"), tag.span("Done", class: "hidden group-open:inline") ]),
+                     class: "studio-mono shrink-0 rounded-md border border-white/10 px-2.5 py-1 text-[10px] uppercase tracking-wider text-zinc-300") %>
+<% tab = "studio-mono rounded-lg px-4 py-2 text-xs uppercase tracking-[.14em] text-zinc-400 transition hover:text-white aria-selected:bg-[#f4b545] aria-selected:text-zinc-950" %>
 <% chip = "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2 py-2 text-sm text-zinc-300 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10 has-[:checked]:text-white" %>
 
-<div class="studio space-y-6">
-  <header class="flex flex-wrap items-end justify-between gap-4">
+<div class="studio space-y-6" data-controller="studio-tabs">
+  <header class="space-y-4">
     <div>
       <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
         <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Video studio
       </p>
       <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
-        Direct a <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">shot</span>
+        Make an <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">AI video</span>
       </h1>
-      <p class="mt-2 max-w-xl text-sm text-zinc-400">Describe it, pick a look, and an AI clip is rendered in about two minutes. Separate from your YouTube projects.</p>
+      <p class="mt-2 max-w-2xl text-sm text-zinc-400">Separate from your YouTube projects. One clip takes about two minutes; a film is several clips joined into one.</p>
+    </div>
+    <div class="inline-flex flex-wrap gap-1 rounded-xl border border-white/10 bg-black/30 p-1" role="tablist" aria-label="Video studio">
+      <button type="button" role="tab" id="tab-clip" aria-controls="clip" aria-selected="true" class="<%= tab %>"
+              data-studio-tabs-target="tab" data-action="studio-tabs#show">Single clip <span class="normal-case tracking-normal opacity-70">· one shot, 5–30 s</span></button>
+      <button type="button" role="tab" id="tab-films" aria-controls="films" aria-selected="false" class="<%= tab %>"
+              data-studio-tabs-target="tab" data-action="studio-tabs#show">Film <span class="normal-case tracking-normal opacity-70">· several shots joined</span></button>
     </div>
   </header>
+
+  <div id="clip" role="tabpanel" aria-labelledby="tab-clip" class="space-y-8" data-studio-tabs-target="panel">
 
   <%= form_with model: @creation, url: creations_path("video"), method: :post, id: "creation_form",
         class: "grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]",
@@ -42,36 +57,9 @@
 
     <%# The console %>
     <div class="studio-grid space-y-7 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7">
-      <section class="space-y-3">
-        <%= step.call("01", "Engine") %>
-        <div class="grid grid-cols-2 gap-2 xl:grid-cols-4">
-          <% @models.each do |entry| %>
-            <% seconds, quality, credits = fit.call(entry) %>
-            <label class="flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]"
-                   data-video-studio-target="engineCard" data-key="<%= entry.key %>" data-label="<%= entry.name %> · <%= entry.product %>">
-              <%= form.radio_button :model_key, entry.key, checked: entry.key == model.key, class: "sr-only" %>
-              <span class="studio-mono text-[10px] uppercase tracking-[.2em] text-[#f4b545]"><%= entry.name %></span>
-              <span class="text-sm font-semibold text-zinc-100"><%= entry.product %></span>
-              <span class="text-xs leading-snug text-zinc-500"><%= entry.tagline %></span>
-              <span class="studio-mono text-[10px] text-zinc-400">
-                <span class="whitespace-nowrap"><%= [ entry.qualities.first, entry.qualities.last ].uniq.join("–") %></span> ·
-                <span class="whitespace-nowrap">up to <%= entry.durations.max %> s</span><%= " · sound" if entry.audio %>
-              </span>
-              <span class="mt-auto border-t border-white/5 pt-2">
-                <span class="studio-display text-2xl font-extrabold leading-none text-white" data-price><%= credits %></span>
-                <span class="text-xs text-zinc-400">credits</span>
-                <span class="studio-mono block text-[10px] text-zinc-500" data-rate>
-                  <%= entry.credits_per_second.to_h.fetch(quality, 0) %>/s at <%= quality %><%= " · #{seconds} s max" if seconds < @creation.duration %>
-                </span>
-              </span>
-            </label>
-          <% end %>
-        </div>
-      </section>
-
       <section class="space-y-3" data-controller="prompt-enhance" data-prompt-enhance-url-value="<%= enhance_creation_prompt_path("video") %>">
         <div class="flex items-center justify-between gap-3">
-          <%= step.call("02", form.label(:prompt, "The shot", class: "cursor-pointer")) %>
+          <%= step.call("01", form.label(:prompt, "Describe the shot", class: "cursor-pointer")) %>
           <div class="flex items-center gap-3">
             <button type="button" hidden class="studio-mono text-[11px] uppercase tracking-wider text-zinc-400 hover:text-zinc-100"
                     data-prompt-enhance-target="undo" data-action="prompt-enhance#undo">Undo</button>
@@ -89,10 +77,8 @@
           <p class="text-xs text-zinc-500">Say what moves and how the camera moves. People are made up; no real or famous people, text or logos.</p>
           <p class="studio-mono min-h-4 text-[11px] text-[#c9a7ff]" role="status" data-prompt-enhance-target="status"></p>
         </div>
-      </section>
 
-      <section class="space-y-3">
-        <%= step.call("03", safe_join([ "Start frame", tag.span("optional", class: "normal-case tracking-normal text-zinc-600") ], " ")) %>
+        <%# Optional: the clip starts from a picture. %>
         <% if start_picture %>
           <div class="flex items-center gap-4 rounded-xl border border-white/10 bg-black/30 p-2.5">
             <%= image_tag rails_blob_path(start_picture, disposition: "inline"), alt: "", class: "h-16 w-28 rounded-lg object-cover",
@@ -102,12 +88,12 @@
             <%= link_to "Remove", creations_path("video"), class: "studio-mono px-2 text-[11px] uppercase tracking-wider text-zinc-400 hover:text-zinc-100" %>
           </div>
         <% else %>
-          <label class="group flex cursor-pointer items-center gap-4 rounded-xl border border-dashed border-white/15 bg-black/20 px-4 py-4 transition hover:border-[#f4b545]/50 hover:bg-[#f4b545]/[.03]">
-            <span class="flex size-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-zinc-400 group-hover:text-[#f4b545]" aria-hidden="true">
+          <label class="group flex cursor-pointer items-center gap-4 rounded-xl border border-dashed border-white/15 bg-black/20 px-4 py-3 transition hover:border-[#f4b545]/50 hover:bg-[#f4b545]/[.03]">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-zinc-400 group-hover:text-[#f4b545]" aria-hidden="true">
               <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5V18a2.25 2.25 0 0 0 2.25 2.25h13.5A2.25 2.25 0 0 0 21 18v-1.5M16.5 7.5 12 3m0 0L7.5 7.5M12 3v13.5"/></svg>
             </span>
             <span class="min-w-0">
-              <span class="block text-sm text-zinc-200" data-video-studio-target="fileName">Drop in a picture to animate</span>
+              <span class="block text-sm text-zinc-200" data-video-studio-target="fileName">Start from a picture <span class="text-zinc-500">· optional</span></span>
               <span class="block text-xs text-zinc-500">JPEG, PNG or WebP up to 10 MB. Or press <strong>Animate</strong> on an Image studio result.</span>
             </span>
             <%= form.file_field :input_image, accept: Creation::START_IMAGE_TYPES.join(","), class: "sr-only",
@@ -118,13 +104,26 @@
 
       <%= form.fields_for :options do |options| %>
         <section class="space-y-3">
-          <%= step.call("04", "Look") %>
-          <%= render "creations/look_picker", options: options, legend: false, columns: "grid-cols-2 sm:grid-cols-3 2xl:grid-cols-5" %>
+          <%= step.call("02", "Look") %>
+          <details class="group">
+            <summary class="<%= row_summary %>">
+              <img src="<%= samples[@creation.style] %>" alt="" class="h-11 w-16 shrink-0 rounded-md object-cover ring-1 ring-white/10" data-video-studio-target="lookThumb">
+              <span class="min-w-0 flex-1">
+                <span class="block text-sm font-semibold text-zinc-100" data-video-studio-target="lookName"><%= Creation::IMAGE_STYLES[@creation.style] %></span>
+                <span class="block text-xs text-zinc-500">The style every frame is made in</span>
+              </span>
+              <%= change %>
+            </summary>
+            <div class="<%= row_body %>" data-action="change->video-studio#closeRow">
+              <%= render "creations/look_picker", options: options, legend: false, columns: "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4" %>
+            </div>
+          </details>
         </section>
 
         <section class="space-y-4">
-          <%= step.call("05", "Format") %>
-          <div class="grid gap-4 md:grid-cols-3">
+          <%= step.call("03", "Format") %>
+          <%# Shape and quality side by side; length gets its own row, as an engine may offer five. %>
+          <div class="grid gap-4 sm:grid-cols-2">
             <fieldset>
               <legend class="mb-1.5 text-xs text-zinc-500">Shape</legend>
               <div class="flex gap-2">
@@ -138,7 +137,7 @@
                 <% end %>
               </div>
             </fieldset>
-            <fieldset>
+            <fieldset class="sm:order-last sm:col-span-2">
               <legend class="mb-1.5 text-xs text-zinc-500">Length</legend>
               <div class="flex gap-2">
                 <% CreationModels.video_durations.each do |seconds| %>
@@ -176,6 +175,46 @@
           </label>
         </section>
       <% end %>
+
+      <section class="space-y-3">
+        <%= step.call("04", safe_join([ "Engine", tag.span("the AI model that makes it", class: "normal-case tracking-normal text-zinc-600") ], " ")) %>
+        <% _, _, model_credits = fit.call(model) %>
+        <details class="group">
+          <summary class="<%= row_summary %>">
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-semibold text-zinc-100" data-video-studio-target="engineName"><%= model.name %> · <%= model.product %></span>
+              <span class="block truncate text-xs text-zinc-500" data-video-studio-target="engineTagline"><%= model.tagline %></span>
+            </span>
+            <span class="studio-mono shrink-0 text-right text-xs text-zinc-300"><span class="text-base text-white" data-video-studio-target="enginePrice"><%= model_credits %></span> credits</span>
+            <%= change %>
+          </summary>
+          <div class="<%= row_body %>" data-action="change->video-studio#closeRow">
+            <div class="grid grid-cols-2 gap-2 xl:grid-cols-4">
+            <% @models.each do |entry| %>
+              <% seconds, quality, credits = fit.call(entry) %>
+              <label class="flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]"
+                     data-video-studio-target="engineCard" data-key="<%= entry.key %>" data-label="<%= entry.name %> · <%= entry.product %>" data-tagline="<%= entry.tagline %>">
+                <%= form.radio_button :model_key, entry.key, checked: entry.key == model.key, class: "sr-only" %>
+                <span class="studio-mono text-[10px] uppercase tracking-[.2em] text-[#f4b545]"><%= entry.name %></span>
+                <span class="text-sm font-semibold text-zinc-100"><%= entry.product %></span>
+                <span class="text-xs leading-snug text-zinc-500"><%= entry.tagline %></span>
+                <span class="studio-mono text-[10px] text-zinc-400">
+                  <span class="whitespace-nowrap"><%= [ entry.qualities.first, entry.qualities.last ].uniq.join("–") %></span> ·
+                  <span class="whitespace-nowrap">up to <%= entry.durations.max %> s</span><%= " · sound" if entry.audio %>
+                </span>
+                <span class="mt-auto border-t border-white/5 pt-2">
+                  <span class="studio-display text-2xl font-extrabold leading-none text-white" data-price><%= credits %></span>
+                  <span class="text-xs text-zinc-400">credits</span>
+                  <span class="studio-mono block text-[10px] text-zinc-500" data-rate>
+                    <%= entry.credits_per_second.to_h.fetch(quality, 0) %>/s at <%= quality %><%= " · #{seconds} s max" if seconds < @creation.duration %>
+                  </span>
+                </span>
+              </label>
+            <% end %>
+          </div>
+          </div>
+        </details>
+      </section>
     </div>
 
     <%# The monitor %>
@@ -245,4 +284,23 @@
       </div>
     </aside>
   <% end %>
+
+    <%# The user's clips (not a film's takes). %>
+    <section class="space-y-3" aria-labelledby="history-heading">
+      <h2 id="history-heading" class="studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500">Your clips</h2>
+      <% if @creations.empty? %>
+        <p class="rounded-xl border border-dashed border-white/10 p-4 text-sm text-zinc-500">No clips yet. Describe a shot above and press Generate.</p>
+      <% else %>
+        <ul class="grid grid-cols-1 items-start gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3" role="list">
+          <% @creations.each do |creation| %>
+            <li id="<%= dom_id(creation) %>"><%= render "creations/video_card", creation: creation %></li>
+          <% end %>
+        </ul>
+      <% end %>
+    </section>
+  </div>
+
+  <div id="films" role="tabpanel" aria-labelledby="tab-films" hidden data-studio-tabs-target="panel">
+    <%= render "creations/films" %>
+  </div>
 </div>

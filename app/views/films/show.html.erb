@@ -13,7 +13,7 @@
 <% pictures = current_user.creations.ready.where(kind: "image").joins(:file_attachment).recent.limit(48).with_attached_file %>
 <div class="studio mx-auto max-w-6xl space-y-6" data-controller="film-autosave media-picker">
   <header class="space-y-3">
-    <%= link_to "← Video studio", creations_path("video"), class: "studio-mono text-[11px] uppercase tracking-wider text-zinc-500 hover:text-zinc-200" %>
+    <%= link_to "← Your films", creations_path("video", anchor: "films"), class: "studio-mono text-[11px] uppercase tracking-wider text-zinc-500 hover:text-zinc-200" %>
     <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
       <span class="size-1.5 rounded-full bg-[#c9a7ff]"></span> Direct multiple clips
     </p>

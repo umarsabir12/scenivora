@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Video studio's engine cards and monitor: as the form changes, each engine card shows what it would
+// Video studio's form, engine cards and monitor: as the form changes, the Look and Engine rows show
+// what's picked (and close once a card is picked), each engine card shows what it would
 // cost for the length and quality picked (or the nearest it offers), the form offers only the
 // lengths, qualities and sound switch the chosen engine supports, the monitor reshapes its frame, shows the start picture (or the
 // look's sample), reads back the settings, and works out the cost (seconds times the engine's
@@ -8,7 +9,8 @@ import { Controller } from "@hotwired/stimulus"
 // the server checks again.
 export default class extends Controller {
   static targets = ["engineCard", "breakdown", "frame", "picture", "caption", "timecode", "engine", "look", "format", "length", "sound",
-                    "total", "balance", "generate", "fileName", "durationChoice", "qualityChoice", "soundSwitch", "soundNote"]
+                    "total", "balance", "generate", "fileName", "durationChoice", "qualityChoice", "soundSwitch", "soundNote",
+                    "engineName", "engineTagline", "enginePrice", "lookName", "lookThumb"]
   static values = { engines: Object, looks: Object, samples: Object, balance: Number }
 
   static SHAPES = {
@@ -50,7 +52,16 @@ export default class extends Controller {
     this.captionTarget.textContent = this.looksValue[look] || ""
     this.timecodeTarget.textContent = `00:00:${String(seconds).padStart(2, "0")}:00`
 
-    this.engineTarget.textContent = this.engineCardTargets.find((card) => card.dataset.key === key)?.dataset.label || "—"
+    const card = this.engineCardTargets.find((entry) => entry.dataset.key === key)
+    this.engineTarget.textContent = card?.dataset.label || "—"
+    if (this.hasEngineNameTarget) {
+      this.engineNameTarget.textContent = card?.dataset.label || "—"
+      this.engineTaglineTarget.textContent = card?.dataset.tagline || ""
+    }
+    if (this.hasLookNameTarget) {
+      this.lookNameTarget.textContent = this.looksValue[look] || "—"
+      if (this.samplesValue[look]) this.lookThumbTarget.src = this.samplesValue[look]
+    }
     this.lookTarget.textContent = this.looksValue[look] || "—"
     this.formatTarget.textContent = `${shape.label} · ${quality}`
     this.lengthTarget.textContent = `${seconds} s`
@@ -61,9 +72,16 @@ export default class extends Controller {
     this.breakdownTarget.textContent = `${seconds} s × ${rate} credits/s at ${quality}`
     const short = credits > this.balanceValue
     this.totalTarget.textContent = credits
+    if (this.hasEnginePriceTarget) this.enginePriceTarget.textContent = credits
     this.balanceTarget.textContent = short ? `You have ${this.balanceValue}. Not enough.` : `You have ${this.balanceValue} credits`
     this.balanceTarget.classList.toggle("text-red-300", short)
     this.generateTarget.disabled = short
+  }
+
+  // Picking a look or an engine card closes its row, which now shows the choice.
+  closeRow(event) {
+    const row = event.target.closest("details")
+    if (row && event.target.type === "radio") row.open = false
   }
 
   // A picture chosen from the computer shows in the monitor straight away.

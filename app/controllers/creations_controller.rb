@@ -4,6 +4,8 @@ class CreationsController < ApplicationController
   TITLES = { "video" => "Video studio", "image" => "Image studio", "speech" => "Text to speech" }.freeze
   # Tools with a form so far; the others say "Models coming soon".
   FORMS = %w[speech image video].freeze
+  # The model a new result starts on: for video, Balanced (Wan 3.0), as films do; FLUX costs 70% more.
+  DEFAULT_MODELS = { "video" => Film::DEFAULT_MODEL_KEY }.freeze
   DEFAULT_OPTIONS = {
     "speech" => { "voice" => Ai::SpeechGenerator::VOICES.keys.first, "speed" => 1.0 },
     "image" => { "style" => "photo", "size" => "1536x1024" },
@@ -16,12 +18,13 @@ class CreationsController < ApplicationController
 
   def index
     @models = CreationModels.for(@kind)
-    @creation = current_user.creations.build(kind: @kind, model_key: @models.first&.key, options: DEFAULT_OPTIONS.fetch(@kind, {}))
+    default = @models.find { |model| model.key == DEFAULT_MODELS[@kind] } || @models.first
+    @creation = current_user.creations.build(kind: @kind, model_key: default&.key, options: DEFAULT_OPTIONS.fetch(@kind, {}))
     reuse_settings(params[:from]) if params[:from]
     animate(params[:animate]) if params[:animate] && @kind == "video"
     # A film's takes are listed on the film's own page, not here.
     @creations = current_user.creations.where(kind: @kind, film_shot_id: nil).recent.limit(20).with_attached_file
-    @films = current_user.films.recent.includes(:shots).limit(12) if @kind == "video"
+    @films = current_user.films.recent.includes(shots: [ :takes, :start_image_attachment ]).limit(12).reject(&:untouched?) if @kind == "video"
     @samples = VoiceSample.where(voice_name: Ai::SpeechGenerator::VOICES.keys).index_by(&:voice_name) if @kind == "speech"
   end
 

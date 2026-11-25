@@ -656,8 +656,14 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
     The four new engines are not yet tested with a real call. A shot
     description (up to 1,000 characters), an optional starting picture (upload, or **Animate** on
     an image result), one of the five looks, shape, length, quality and sound where the engine has
-    a switch. The engine is picked from eight cards at the top, each showing the model's own name
-    (`product` in the config), what it's good for, its limits, and its price for the length and
+    a switch. The page has two tabs (`studio_tabs_controller.js`; `#films` opens the second): **Single
+    clip** and **Film**. The Single clip form follows the order people think: **01 Describe the shot**
+    (with AI Enhance, and "Start from a picture" under it), **02 Look** and **04 Engine**, each one row
+    showing the choice (the look's sample; the engine and its price) that opens its cards and closes
+    once one is picked, and **03 Format** (shape and quality, then length on its own row, as Balanced
+    offers five). A new clip starts on Balanced (Wan 3.0, `CreationsController::DEFAULT_MODELS`; FLUX
+    costs 70% more). **Your clips** follow the form. The eight engine cards each show the model's own
+    name (`product` in the config), what it's good for, its limits, and its price for the length and
     quality picked now (or the nearest it offers); the studio hides choices the chosen engine
     can't do, the monitor shows "5 s × 20 credits/s at 720p", and each result names its model.
     Charged per second by engine and quality: 1 credit = $0.01 and a second costs 2x the list
@@ -671,7 +677,8 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
     `ApiUsage` against the user) rewrites a short idea as a detailed shot, with Undo; 10 a minute. Runware takes 1–2 minutes, so the task is sent async and polled every
     8 s (15 minutes at most). The page reminds the user that realistic AI footage needs YouTube's
     "altered or synthetic content" set to Yes.
-    Under "Direct a shot" comes **Direct multiple clips** (`creations/_films`): **New film** opens a
+    The **Film** tab ("Your films", `creations/_films`, three steps spelled out; untouched empty films
+    aren't listed) is for several clips joined into one: **New film** opens a
     film page (`/create/video/films/:id`, `FilmsController`, `films/show`; an untouched empty film is
     reused rather than making another, `Film.open_for`). The top holds only the film's **title** and
     **shape** (Landscape, Portrait or Square, the same for every shot) and about what a final take of
@@ -710,7 +717,7 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
     chosen takes), 24 fps and a stereo track (silent
     for a take without sound) and joins them into one MP4 to watch and download. Changing a take
     or the settings doesn't touch takes already made; join again to update the film. Takes are
-    listed on the film page, not in Video studio's "Your results".
+    listed on the film page, not in Video studio's "Your clips".
 - **Looks** (`Ai::ImageGenerator::LOOKS`): Documentary photo, Cinematic film still, Vintage archive
   photo, Oil painting, Ink & watercolour, and the drawn looks (Stickman, Whiteboard sketch, 2D
   cartoon, Anime style, Comic book, 3D animated, Clay animation, Pixel art), which ask for one

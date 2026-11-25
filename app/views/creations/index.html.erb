@@ -36,8 +36,8 @@
     <% end %>
   <% end %>
 
-  <%= render "creations/films" if @films %>
-
+  <%# Video studio shows its own clips and films, in its tabs. %>
+  <% unless @kind == "video" && studio %>
   <section class="space-y-3" aria-labelledby="history-heading">
     <h2 id="history-heading" class="text-lg font-semibold">Your results</h2>
     <% if @creations.empty? %>
@@ -77,4 +77,5 @@
       </ul>
     <% end %>
   </section>
+  <% end %>
 </div>
