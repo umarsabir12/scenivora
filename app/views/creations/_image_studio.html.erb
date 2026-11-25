@@ -1,24 +1,25 @@
-<%# Image studio's page, styled like Video studio's studio (studio.css): a console on the left (engine,
-    the picture, look, shape) and a monitor on the right that previews the frame's shape and look,
-    reads back the settings, and shows the cost. image-studio keeps the monitor in step with the form. %>
+<%# Image studio's page, laid out like Video studio's (studio.css): a console on the left in the order
+    people think (describe the picture, the look as one row that opens its cards, the shape, then the
+    engine) and a monitor on the right that previews the frame's shape and look, reads back the
+    settings and shows the cost; the user's images follow. image-studio keeps the row and the monitor
+    in step with the form. %>
 <% samples = Creation::IMAGE_STYLES.keys.select { |look| Rails.root.join("app/assets/images/looks/#{look}.jpg").exist? }
                                         .to_h { |look| [ look, asset_path("looks/#{look}.jpg") ] } %>
 <% model = @models.find { |entry| entry.key == @creation.model_key } || @models.first %>
 <% shapes = { "1536x1024" => [ "3:2", "3 / 2", "100%", "h-2.5 w-4" ], "1024x1536" => [ "2:3", "2 / 3", "46%", "h-4 w-2.5" ],
               "1024x1024" => [ "1:1", "1 / 1", "68%", "size-3.5" ] } %>
 <% ratio_label, ratio, width, _box = shapes.fetch(@creation.size, shapes["1536x1024"]) %>
-<% step = ->(number, title) { tag.p(class: "studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), title ], " ") } } %>
 <% chip = "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2 py-2 text-sm text-zinc-300 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10 has-[:checked]:text-white" %>
 
-<div class="studio space-y-6">
+<div class="studio space-y-8">
   <header>
     <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
       <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Image studio
     </p>
     <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
-      Compose a <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">frame</span>
+      Make an <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">AI image</span>
     </h1>
-    <p class="mt-2 max-w-xl text-sm text-zinc-400">Describe a picture, pick a look and a shape. It's ready in seconds. Separate from your YouTube projects.</p>
+    <p class="mt-2 max-w-xl text-sm text-zinc-400">Describe a picture, pick a look and a shape. It's ready in about 20 seconds. Separate from your YouTube projects.</p>
   </header>
 
   <%= form_with model: @creation, url: creations_path("image"), method: :post, id: "creation_form",
@@ -31,26 +32,7 @@
     <%# The console %>
     <div class="studio-grid space-y-7 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7">
       <section class="space-y-3">
-        <%= step.call("01", "Engine") %>
-        <div class="grid grid-cols-2 gap-2 xl:grid-cols-4">
-          <% @models.each do |entry| %>
-            <label class="flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]"
-                   data-image-studio-target="engineCard" data-key="<%= entry.key %>" data-label="<%= [ entry.name, entry.product ].compact.join(" · ") %>">
-              <%= form.radio_button :model_key, entry.key, checked: entry.key == model.key, class: "sr-only" %>
-              <span class="studio-mono text-[10px] uppercase tracking-[.2em] text-[#f4b545]"><%= entry.name %></span>
-              <% if entry.product %><span class="text-sm font-semibold text-zinc-100"><%= entry.product %></span><% end %>
-              <% if entry.tagline %><span class="text-xs leading-snug text-zinc-500"><%= entry.tagline %></span><% end %>
-              <span class="mt-auto border-t border-white/5 pt-2">
-                <span class="studio-display text-2xl font-extrabold leading-none text-white"><%= entry.credits_per_image %></span>
-                <span class="text-xs text-zinc-400">credits per image</span>
-              </span>
-            </label>
-          <% end %>
-        </div>
-      </section>
-
-      <section class="space-y-3">
-        <%= step.call("02", form.label(:prompt, "The picture", class: "cursor-pointer")) %>
+        <%= studio_step("01", form.label(:prompt, "Describe the picture", class: "cursor-pointer")) %>
         <%= form.text_area :prompt, rows: 5, maxlength: Creation::MAX_IMAGE_PROMPT, required: true,
               placeholder: "e.g. A lighthouse on a rocky coast at dawn, waves breaking below.",
               class: "block w-full resize-y rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10" %>
@@ -59,12 +41,24 @@
 
       <%= form.fields_for :options do |options| %>
         <section class="space-y-3">
-          <%= step.call("03", "Look") %>
-          <%= render "creations/look_picker", options: options, legend: false, columns: "grid-cols-2 sm:grid-cols-3 2xl:grid-cols-5" %>
+          <%= studio_step("02", "Look") %>
+          <details class="group">
+            <summary class="<%= StudioHelper::STUDIO_ROW_SUMMARY %>">
+              <img src="<%= samples[@creation.style] %>" alt="" class="h-11 w-16 shrink-0 rounded-md object-cover ring-1 ring-white/10" data-image-studio-target="lookThumb">
+              <span class="min-w-0 flex-1">
+                <span class="block text-sm font-semibold text-zinc-100" data-image-studio-target="lookName"><%= Creation::IMAGE_STYLES[@creation.style] %></span>
+                <span class="block text-xs text-zinc-500">The style the picture is made in</span>
+              </span>
+              <%= studio_change_tag %>
+            </summary>
+            <div class="<%= StudioHelper::STUDIO_ROW_BODY %>" data-action="change->image-studio#closeRow">
+              <%= render "creations/look_picker", options: options, legend: false, columns: "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4" %>
+            </div>
+          </details>
         </section>
 
         <section class="space-y-3">
-          <%= step.call("04", "Shape") %>
+          <%= studio_step("03", "Shape") %>
           <fieldset>
             <legend class="sr-only">Shape</legend>
             <div class="flex max-w-md gap-2">
@@ -80,6 +74,47 @@
           </fieldset>
         </section>
       <% end %>
+
+      <%# The engine: one quiet line while there's only one; a row that opens the cards once there are more. %>
+      <section class="space-y-3">
+        <%= studio_step("04", "Engine", "the AI model that makes it") %>
+        <% if @models.one? %>
+          <label class="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-black/20 px-4 py-3"
+                 data-image-studio-target="engineCard" data-key="<%= model.key %>" data-label="<%= [ model.name, model.product ].compact.join(" · ") %>">
+            <%= form.radio_button :model_key, model.key, checked: true, class: "sr-only" %>
+            <span class="min-w-0">
+              <span class="block text-sm font-semibold text-zinc-100"><%= [ model.name, model.product ].compact.join(" · ") %></span>
+              <span class="block text-xs text-zinc-500"><%= model.tagline %></span>
+            </span>
+            <span class="studio-mono shrink-0 text-xs text-zinc-300"><span class="text-base text-white"><%= model.credits_per_image %></span> credits per image</span>
+          </label>
+        <% else %>
+          <details class="group">
+            <summary class="<%= StudioHelper::STUDIO_ROW_SUMMARY %>">
+              <span class="min-w-0 flex-1 text-sm font-semibold text-zinc-100" data-image-studio-target="engineName"><%= [ model.name, model.product ].compact.join(" · ") %></span>
+              <%= studio_change_tag %>
+            </summary>
+            <div class="<%= StudioHelper::STUDIO_ROW_BODY %>" data-action="change->image-studio#closeRow">
+              <div class="grid grid-cols-2 gap-2 xl:grid-cols-4">
+              <% @models.each do |entry| %>
+                <label class="flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]"
+                       data-image-studio-target="engineCard" data-key="<%= entry.key %>" data-label="<%= [ entry.name, entry.product ].compact.join(" · ") %>">
+                  <%= form.radio_button :model_key, entry.key, checked: entry.key == model.key, class: "sr-only" %>
+                  <span class="studio-mono text-[10px] uppercase tracking-[.2em] text-[#f4b545]"><%= entry.name %></span>
+                  <% if entry.product %><span class="text-sm font-semibold text-zinc-100"><%= entry.product %></span><% end %>
+                  <% if entry.tagline %><span class="text-xs leading-snug text-zinc-500"><%= entry.tagline %></span><% end %>
+                  <span class="mt-auto border-t border-white/5 pt-2">
+                    <span class="studio-display text-2xl font-extrabold leading-none text-white"><%= entry.credits_per_image %></span>
+                    <span class="text-xs text-zinc-400">credits per image</span>
+                  </span>
+                </label>
+              <% end %>
+            </div>
+              </div>
+            </div>
+          </details>
+        <% end %>
+      </section>
     </div>
 
     <%# The monitor %>
@@ -142,4 +177,18 @@
       </div>
     </aside>
   <% end %>
+
+  <%# The user's images. %>
+  <section class="space-y-3" aria-labelledby="history-heading">
+    <h2 id="history-heading" class="studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500">Your images</h2>
+    <% if @creations.empty? %>
+      <p class="rounded-xl border border-dashed border-white/10 p-4 text-sm text-zinc-500">No images yet. Describe a picture above and press Generate.</p>
+    <% else %>
+      <ul class="grid grid-cols-1 items-start gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3" role="list">
+        <% @creations.each do |creation| %>
+          <li id="<%= dom_id(creation) %>"><%= render "creations/image_card", creation: creation %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
 </div>

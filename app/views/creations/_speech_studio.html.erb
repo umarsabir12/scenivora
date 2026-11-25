@@ -1,21 +1,22 @@
-<%# Text to speech's page, styled like the video and image studios (studio.css): a console on the left
-    (engine, the script, voice, delivery) and a monitor on the right with a waveform that moves while a
-    voice sample plays, a readout, and the cost. speech-studio keeps the monitor in step and plays samples. %>
+<%# Text to speech's page, laid out like the video and image studios (studio.css): a console on the left
+    in the order people think (the script, the voice as one row that opens its cards with samples to
+    play, the speed, then the engine) and a monitor on the right with a waveform that moves while a
+    voice sample plays, a readout and the cost; the user's voice-overs follow. speech-studio keeps the
+    row and the monitor in step and plays samples. %>
 <% model = @models.find { |entry| entry.key == @creation.model_key } || @models.first %>
 <% voice = @creation.voice.presence_in(Ai::SpeechGenerator::VOICES.keys) || Ai::SpeechGenerator::VOICES.keys.first %>
 <% speed = @creation.speed.nonzero? || 1.0 %>
 <% characters = @creation.prompt.to_s.length %>
-<% step = ->(number, title) { tag.p(class: "studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), title ], " ") } } %>
 
-<div class="studio space-y-6">
+<div class="studio space-y-8">
   <header>
     <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
-      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Create · Voice
+      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Text to speech
     </p>
     <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
       Give it a <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">voice</span>
     </h1>
-    <p class="mt-2 max-w-xl text-sm text-zinc-400">Paste a script, pick a narrator and a pace, and get a mastered MP3. Separate from your YouTube projects.</p>
+    <p class="mt-2 max-w-xl text-sm text-zinc-400">Paste a script, pick a voice and a pace, and get a mastered MP3. Separate from your YouTube projects.</p>
   </header>
 
   <%= form_with model: @creation, url: creations_path("speech"), method: :post, id: "creation_form",
@@ -27,27 +28,8 @@
     <%# The console %>
     <div class="studio-grid space-y-7 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7">
       <section class="space-y-3">
-        <%= step.call("01", "Engine") %>
-        <div class="grid grid-cols-2 gap-2 xl:grid-cols-4">
-          <% @models.each do |entry| %>
-            <label class="flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]"
-                   data-speech-studio-target="engineCard" data-key="<%= entry.key %>" data-label="<%= [ entry.name, entry.product ].compact.join(" · ") %>">
-              <%= form.radio_button :model_key, entry.key, checked: entry.key == model.key, class: "sr-only" %>
-              <span class="studio-mono text-[10px] uppercase tracking-[.2em] text-[#f4b545]"><%= entry.name %></span>
-              <% if entry.product %><span class="text-sm font-semibold text-zinc-100"><%= entry.product %></span><% end %>
-              <% if entry.tagline %><span class="text-xs leading-snug text-zinc-500"><%= entry.tagline %></span><% end %>
-              <span class="mt-auto border-t border-white/5 pt-2">
-                <span class="studio-display text-2xl font-extrabold leading-none text-white"><%= entry.credits_per_1000_characters %></span>
-                <span class="text-xs text-zinc-400"><%= "credit".pluralize(entry.credits_per_1000_characters) %> per 1,000 characters</span>
-              </span>
-            </label>
-          <% end %>
-        </div>
-      </section>
-
-      <section class="space-y-3">
         <div class="flex items-center justify-between gap-3">
-          <%= step.call("02", form.label(:prompt, "The script", class: "cursor-pointer")) %>
+          <%= studio_step("01", form.label(:prompt, "The script", class: "cursor-pointer")) %>
           <p class="studio-mono text-[11px] text-zinc-500">
             <span data-speech-studio-target="count"><%= number_with_delimiter(characters) %></span> / <%= number_with_delimiter(Creation::MAX_SPEECH_CHARACTERS) %>
           </p>
@@ -61,8 +43,19 @@
 
       <%= form.fields_for :options do |options| %>
         <section class="space-y-3">
-          <%= step.call("03", "Voice") %>
-          <fieldset>
+          <%= studio_step("02", "Voice") %>
+          <details class="group">
+            <summary class="<%= StudioHelper::STUDIO_ROW_SUMMARY %>">
+              <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#f4b545]/30 to-[#8b7cf6]/30 text-[#f4b545]" aria-hidden="true">
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M4 12h1m3-4v8m4-11v14m4-11v8m4-4h-1"/></svg>
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block text-sm font-semibold capitalize text-zinc-100" data-speech-studio-target="voiceRowName"><%= voice %></span>
+                <span class="block truncate text-xs text-zinc-500" data-speech-studio-target="voiceRowNote"><%= Ai::SpeechGenerator::VOICES[voice] %> · play any voice under Change</span>
+              </span>
+              <%= studio_change_tag %>
+            </summary>
+          <fieldset class="<%= StudioHelper::STUDIO_ROW_BODY %>" data-action="change->speech-studio#closeRow">
             <legend class="sr-only">Voice</legend>
             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
               <% Ai::SpeechGenerator::VOICES.each do |name, description| %>
@@ -87,10 +80,11 @@
               <% end %>
             </div>
           </fieldset>
+          </details>
         </section>
 
         <section class="space-y-3">
-          <%= step.call("04", "Delivery") %>
+          <%= studio_step("03", "Speed") %>
           <div class="rounded-xl border border-white/10 bg-black/20 px-4 py-4">
             <div class="flex items-center justify-between">
               <%= options.label :speed, "Speed", class: "text-sm text-zinc-200" %>
@@ -104,6 +98,47 @@
           </div>
         </section>
       <% end %>
+
+      <%# The engine: one quiet line while there's only one; a row that opens the cards once there are more. %>
+      <section class="space-y-3">
+        <%= studio_step("04", "Engine", "the AI model that reads it") %>
+        <% if @models.one? %>
+          <label class="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-black/20 px-4 py-3"
+                 data-speech-studio-target="engineCard" data-key="<%= model.key %>" data-label="<%= [ model.name, model.product ].compact.join(" · ") %>">
+            <%= form.radio_button :model_key, model.key, checked: true, class: "sr-only" %>
+            <span class="min-w-0">
+              <span class="block text-sm font-semibold text-zinc-100"><%= [ model.name, model.product ].compact.join(" · ") %></span>
+              <span class="block text-xs text-zinc-500"><%= model.tagline %></span>
+            </span>
+            <span class="studio-mono shrink-0 text-xs text-zinc-300"><span class="text-base text-white"><%= model.credits_per_1000_characters %></span> <%= "credit".pluralize(model.credits_per_1000_characters) %> per 1,000 characters</span>
+          </label>
+        <% else %>
+          <details class="group">
+            <summary class="<%= StudioHelper::STUDIO_ROW_SUMMARY %>">
+              <span class="min-w-0 flex-1 text-sm font-semibold text-zinc-100"><%= [ model.name, model.product ].compact.join(" · ") %></span>
+              <%= studio_change_tag %>
+            </summary>
+            <div class="<%= StudioHelper::STUDIO_ROW_BODY %>" data-action="change->speech-studio#closeRow">
+              <div class="grid grid-cols-2 gap-2 xl:grid-cols-4">
+              <% @models.each do |entry| %>
+                <label class="flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]"
+                       data-speech-studio-target="engineCard" data-key="<%= entry.key %>" data-label="<%= [ entry.name, entry.product ].compact.join(" · ") %>">
+                  <%= form.radio_button :model_key, entry.key, checked: entry.key == model.key, class: "sr-only" %>
+                  <span class="studio-mono text-[10px] uppercase tracking-[.2em] text-[#f4b545]"><%= entry.name %></span>
+                  <% if entry.product %><span class="text-sm font-semibold text-zinc-100"><%= entry.product %></span><% end %>
+                  <% if entry.tagline %><span class="text-xs leading-snug text-zinc-500"><%= entry.tagline %></span><% end %>
+                  <span class="mt-auto border-t border-white/5 pt-2">
+                    <span class="studio-display text-2xl font-extrabold leading-none text-white"><%= entry.credits_per_1000_characters %></span>
+                    <span class="text-xs text-zinc-400"><%= "credit".pluralize(entry.credits_per_1000_characters) %> per 1,000 characters</span>
+                  </span>
+                </label>
+              <% end %>
+            </div>
+              </div>
+            </div>
+          </details>
+        <% end %>
+      </section>
     </div>
 
     <%# The monitor %>
@@ -164,4 +199,18 @@
       </div>
     </aside>
   <% end %>
+
+  <%# The user's voice-overs. %>
+  <section class="space-y-3" aria-labelledby="history-heading">
+    <h2 id="history-heading" class="studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500">Your voice-overs</h2>
+    <% if @creations.empty? %>
+      <p class="rounded-xl border border-dashed border-white/10 p-4 text-sm text-zinc-500">No voice-overs yet. Paste a script above and press Generate.</p>
+    <% else %>
+      <ul class="space-y-3" role="list">
+        <% @creations.each do |creation| %>
+          <li id="<%= dom_id(creation) %>"><%= render "creations/speech_card", creation: creation %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
 </div>

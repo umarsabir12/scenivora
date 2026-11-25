@@ -1,12 +1,14 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Text to speech's monitor: counts the script's characters, estimates how long it will run (about
+// Text to speech's form and monitor: the Voice row shows the voice picked (and closes once a voice
+// card is picked; playing a sample picks the voice but leaves the row open), and the monitor counts the script's characters, estimates how long it will run (about
 // 150 words a minute at 1x), shows the chosen voice and speed, and works out the cost (credits per
 // started 1,000 characters). The play buttons preview a voice's sample (and pick that voice) while
 // the waveform moves. Generate is disabled when the balance can't cover it; the server checks again.
 export default class extends Controller {
   static targets = ["engineCard", "input", "count", "speed", "speedOutput", "player", "wave", "status", "voiceName", "voiceNote",
-                    "engine", "readVoice", "readSpeed", "readLength", "readDuration", "total", "balance", "generate"]
+                    "engine", "readVoice", "readSpeed", "readLength", "readDuration", "total", "balance", "generate",
+                    "voiceRowName", "voiceRowNote"]
   static values = { prices: Object, voices: Object, balance: Number }
 
   connect() {
@@ -29,6 +31,10 @@ export default class extends Controller {
     this.speedOutputTarget.textContent = `${speed.toFixed(2)}×`
     this.voiceNameTarget.textContent = voice
     this.voiceNoteTarget.textContent = this.voicesValue[voice] || ""
+    if (this.hasVoiceRowNameTarget) {
+      this.voiceRowNameTarget.textContent = voice
+      this.voiceRowNoteTarget.textContent = `${this.voicesValue[voice] || ""} · play any voice under Change`
+    }
 
     this.engineTarget.textContent = this.engineCardTargets.find((card) => card.dataset.key === key)?.dataset.label || "—"
     this.readVoiceTarget.textContent = voice ? voice[0].toUpperCase() + voice.slice(1) : "—"
@@ -42,6 +48,12 @@ export default class extends Controller {
     this.balanceTarget.textContent = short ? `You have ${this.balanceValue}. Not enough.` : `You have ${this.balanceValue} credits`
     this.balanceTarget.classList.toggle("text-red-300", short)
     this.generateTarget.disabled = short || characters === 0
+  }
+
+  // Picking a voice or an engine card closes its row, which now shows the choice.
+  closeRow(event) {
+    const row = event.target.closest("details")
+    if (row && event.target.type === "radio") row.open = false
   }
 
   // Plays a voice's sample (pressing it again stops it) and picks that voice.

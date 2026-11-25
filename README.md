@@ -621,21 +621,27 @@ its player, Open film and Download). The studios still list their own results to
 Separate from YouTube projects: each tool makes one thing with a model the user picks, charged in
 credits by that model. The tabs are **Video studio**, **Image studio** and **Text to speech**
 (`/create/:kind`, `CreationsController`; there's no text tool). Each page has a form and the user's last
-20 results with playback and download.
+20 results with playback and download. All three studios follow one layout: describe it first, the
+main choice (look, voice) as one row that shows it and opens its cards on **Change** (closing once
+one is picked), the format, then the engine (one quiet line while there's only one engine, a row
+with cards once there are more); a sticky monitor with the cost and Generate on the right; the
+results ("Your clips", "Your images", "Your voice-overs") under the form. The shared row styles and
+step headings are in `StudioHelper`.
 
 - Models live in `config/creation_models.yml` (key, name, provider, model, price, credits). A tool
   with no models shows "Models coming soon" and a **Soon** badge in the sidebar. So far:
   - **Text to speech:** OpenAI `tts-1`, shown as "Standard voice · TTS-1", 1 credit per started
     1,000 characters (placeholder). A studio like the others (`creations/_speech_studio`,
-    `speech_studio_controller.js`): engine card, the script with a character count, nine voice
-    cards whose play buttons preview the sample (and pick the voice), and a speed slider; the
+    `speech_studio_controller.js`): the script with a character count, the **Voice** row opening
+    nine voice cards whose play buttons preview the sample (and pick the voice without closing the
+    row), a speed slider, then the engine; the
     monitor's waveform moves while a sample plays, and it shows the voice, speed, characters,
     estimated length (about 150 words a minute) and cost. Results are cards with the player.
   - **Image studio:** OpenAI `gpt-image-1-mini` (medium quality), shown as "Standard image ·
     GPT Image 1 Mini", 5 credits per image (placeholder). One of five looks (below), size
     landscape, portrait or square, a description up to 1,000 characters. The page is a studio like
-    Video studio's (`creations/_image_studio`, `image_studio_controller.js`): engine cards, the
-    picture, look and shape on the left; a monitor that previews the shape and look, reads the
+    Video studio's (`creations/_image_studio`, `image_studio_controller.js`): describe the picture,
+    the **Look** row, the shape, then the engine on the left; a monitor that previews the shape and look, reads the
     settings back and shows the cost on the right. `Ai::ImageGenerator`'s safety rules apply: made-up people
     only (faces allowed), no text or logos.
     Results show as a gallery (3 columns on desktop, 1 on a phone) in each image's own shape. A

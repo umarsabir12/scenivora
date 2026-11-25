@@ -36,8 +36,8 @@
     <% end %>
   <% end %>
 
-  <%# Video studio shows its own clips and films, in its tabs. %>
-  <% unless @kind == "video" && studio %>
+  <%# The studios show their own results under their forms. %>
+  <% unless studio %>
   <section class="space-y-3" aria-labelledby="history-heading">
     <h2 id="history-heading" class="text-lg font-semibold">Your results</h2>
     <% if @creations.empty? %>

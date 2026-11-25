@@ -19,11 +19,15 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "h1", /Give it a voice/i
+    steps = css_select("form p.studio-mono").map(&:text).grep(/\A0\d —/).map(&:squish)
+    assert_equal [ "01 — The script", "02 — Voice", "03 — Speed", "04 — Engine the AI model that reads it" ], steps
+    assert_select "[data-speech-studio-target=voiceRowName]", "alloy"
     assert_select "[data-key=openai-tts-1]" do
       assert_select "input[type=radio][name=?][checked]", "creation[model_key]"
-      assert_select "span", text: "TTS-1"
-      assert_select "span", text: "credit per 1,000 characters"
+      assert_select "span", text: "Standard voice · TTS-1"
+      assert_select "span", text: /1 credit per 1,000 characters/
     end
+    assert_select "#history-heading", "Your voice-overs"
     assert_select "button[data-action='speech-studio#play'][data-voice]", count: Ai::SpeechGenerator::VOICES.size
     assert_select "input[type=radio][name=?]", "creation[options][voice]", count: Ai::SpeechGenerator::VOICES.size
     assert_select "li", text: /An older one/
@@ -93,12 +97,16 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
   test "create image shows the model by name with its price, styles and sizes" do
     get creations_url("image")
 
-    assert_select "h1", /Compose a frame/i
+    assert_select "h1", /Make an AI image/i
+    steps = css_select("form p.studio-mono").map(&:text).grep(/\A0\d —/).map(&:squish)
+    assert_equal [ "01 — Describe the picture", "02 — Look", "03 — Shape", "04 — Engine the AI model that makes it" ], steps
+    assert_select "details summary [data-image-studio-target=lookName]", "Documentary photo"
     assert_select "[data-key=openai-gpt-image-1-mini]" do
       assert_select "input[type=radio][name=?][checked]", "creation[model_key]"
-      assert_select "span", text: "GPT Image 1 Mini"
+      assert_select "span", text: "Standard image · GPT Image 1 Mini"
       assert_select "span", text: "5"
     end
+    assert_select "#history-heading", "Your images"
     assert_select "[data-image-studio-target=total]", text: "5"
     assert_select "input[type=radio][name=?]", "creation[options][style]", count: Creation::IMAGE_STYLES.size
     assert_select "input[type=radio][name=?]", "creation[options][size]", count: Creation::IMAGE_SIZES.size

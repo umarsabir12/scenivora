@@ -1,10 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Image studio's monitor: as the form changes, it reshapes the preview frame, shows the look's
+// Image studio's form and monitor: as the form changes, the Look row (and the Engine row, when there
+// are several engines) shows what's picked, and the monitor reshapes the preview frame, shows the look's
 // sample, reads back the settings, and shows the engine's price per image. Generate is disabled
 // when the balance can't cover it; the server checks again.
 export default class extends Controller {
-  static targets = ["engineCard", "frame", "picture", "caption", "pixels", "engine", "look", "shape", "total", "balance", "generate"]
+  static targets = ["engineCard", "frame", "picture", "caption", "pixels", "engine", "look", "shape", "total", "balance", "generate",
+                    "lookName", "lookThumb", "engineName"]
   static values = { prices: Object, looks: Object, samples: Object, balance: Number }
 
   static SHAPES = {
@@ -31,7 +33,11 @@ export default class extends Controller {
     this.captionTarget.textContent = this.looksValue[look] || ""
     this.pixelsTarget.textContent = (size || "").replace("x", " × ")
 
-    this.engineTarget.textContent = this.engineCardTargets.find((card) => card.dataset.key === key)?.dataset.label || "—"
+    const label = this.engineCardTargets.find((card) => card.dataset.key === key)?.dataset.label || "—"
+    this.engineTarget.textContent = label
+    if (this.hasEngineNameTarget) this.engineNameTarget.textContent = label
+    if (this.hasLookNameTarget) this.lookNameTarget.textContent = this.looksValue[look] || "—"
+    if (this.hasLookThumbTarget && sample) this.lookThumbTarget.src = sample
     this.lookTarget.textContent = this.looksValue[look] || "—"
     this.shapeTarget.textContent = shape.label
 
@@ -41,6 +47,12 @@ export default class extends Controller {
     this.balanceTarget.textContent = short ? `You have ${this.balanceValue}. Not enough.` : `You have ${this.balanceValue} credits`
     this.balanceTarget.classList.toggle("text-red-300", short)
     this.generateTarget.disabled = short
+  }
+
+  // Picking a look or an engine card closes its row, which now shows the choice.
+  closeRow(event) {
+    const row = event.target.closest("details")
+    if (row && event.target.type === "radio") row.open = false
   }
 
   option(name) {
