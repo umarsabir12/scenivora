@@ -25,6 +25,9 @@ class FindSceneImagesJob < ApplicationJob
   # Scenes the picture scout searches per run, which caps its cost (about 1-2 cents a scene).
   MAX_SCOUTED = 10
   RESEARCH_PICTURES_PER_ARTICLE = 6
+  # Picture checks asked at once (each is one AI call of about 10 seconds), and scenes searched at once.
+  CHECK_THREADS = 4
+  SEARCH_THREADS = 4
   # Opening on footage holds viewers better than a still, so the first scenes look for video first.
   HOOK_SCENES = 2
   MAX_VIDEOS = 2
@@ -36,15 +39,34 @@ class FindSceneImagesJob < ApplicationJob
   # Fetches each article's pictures once per run, so the library can be built from the research
   # before planning and again after it without asking Wikipedia twice. An article's pictures are the
   # ones it shows, then the rest of its Commons category, which is often several times bigger.
+  # prefetch fetches several articles at once (about 8 seconds each, so 10 one by one took 80).
   class CachedArticleImages
+    THREADS = 5
+
     def initialize(fetcher = Media::WikipediaArticleImages.new, categories = Media::CommonsCategoryImages.new)
       @fetcher = fetcher
       @categories = categories
       @cache = {}
+      @failed = {}
     end
 
     def images(article)
-      @cache.fetch(article) { @cache[article] = (@fetcher.images(article) + category_images(article)).uniq(&:image_url) }
+      raise @failed[article] if @failed.key?(article)
+
+      @cache.fetch(article) { @cache[article] = fetch(article) }
+    end
+
+    # Fetches the articles not fetched yet, THREADS at a time, so images then answers from the cache.
+    # An article that can't be read raises its error again when asked for.
+    def prefetch(articles)
+      missing = articles.compact_blank.map(&:squish).uniq - @cache.keys - @failed.keys
+      missing.zip(ConcurrentWork.map(missing, threads: THREADS) { |article| fetch(article) }).each do |article, outcome|
+        case outcome.error
+        when nil then @cache[article] = outcome.value
+        when Media::Error then @failed[article] = outcome.error
+        else raise outcome.error
+        end
+      end
     end
 
     # The search for videos in the article's Commons category, or nil.
@@ -56,6 +78,10 @@ class FindSceneImagesJob < ApplicationJob
     end
 
     private
+      def fetch(article)
+        (@fetcher.images(article) + category_images(article)).uniq(&:image_url)
+      end
+
       # A category that can't be read leaves the article's own pictures.
       def category_images(article)
         @categories.images(article)
@@ -79,7 +105,7 @@ class FindSceneImagesJob < ApplicationJob
       scenes.each { |scene| suggest_ai(scene, "AI images were chosen for every scene.") }
     else
       @library = project.time_step!("picture_library") { build_library(project, scenes) }
-      project.time_step!("picture_search") { scenes.each { |scene| find_images(scene) } }
+      project.time_step!("picture_search") { find_all_images(scenes) }
       project.time_step!("picture_check") { check_pictures(project) }
       project.time_step!("picture_retry") do
         second_chance(project)
@@ -176,12 +202,14 @@ class FindSceneImagesJob < ApplicationJob
     def build_library(project, scenes)
       articles = Array(project.settings["articles"]) + Array(project.settings.dig("research", "articles")) +
                  scenes.flat_map { |scene| Array(scene.plan["articles"]) }
+      @article_images.prefetch(articles)
       Media::ArticleLibrary.build(articles, fetcher: @article_images)
     end
 
     # What the research articles can show, as short lines for the scene plan: a few from each
     # article, so every article is represented.
     def research_pictures(research)
+      @article_images.prefetch(Array(research["articles"]))
       library = Media::ArticleLibrary.build(Array(research["articles"]), fetcher: @article_images)
       library.by_article.values.flat_map { |items| items.first(RESEARCH_PICTURES_PER_ARTICLE) }.map do |item|
         title = CGI.unescape(item.page_url.to_s[/File:(.+)\z/, 1].to_s).tr("_", " ").sub(/\.\w+\z/, "")
@@ -189,13 +217,28 @@ class FindSceneImagesJob < ApplicationJob
       end
     end
 
+    # Every scene's search (Commons and Wikipedia, several seconds a scene) runs SEARCH_THREADS at a
+    # time; what each finds is then saved in scene order. The threads only read: each scene's project
+    # is loaded first, so they don't need database connections.
+    def find_all_images(scenes)
+      scenes.each(&:project)
+      found = ConcurrentWork.map(scenes, threads: SEARCH_THREADS) { |scene| search_scene(scene) }
+      scenes.zip(found).each { |scene, outcome| save_found(scene, outcome) }
+    end
+
     # use_library: false for the second chance, whose scenes already saw (and rejected) the library.
     def find_images(scene, use_library: true)
-      # Without a plan there is nothing to search for. The error was set when planning failed.
-      if scene.search_query.blank?
-        scene.update!(search_error: "No search terms for this scene. Create scene again to retry.") if scene.search_error.blank?
-        return
+      outcome = begin
+        ConcurrentWork::Outcome.new(value: search_scene(scene, use_library: use_library), error: nil)
+      rescue Media::Error => e
+        ConcurrentWork::Outcome.new(value: nil, error: e)
       end
+      save_found(scene, outcome)
+    end
+
+    # The scene's video and picture candidates, [videos, images]; nil without search terms.
+    def search_scene(scene, use_library: true)
+      return if scene.search_query.blank?
 
       videos = wants_video?(scene) ? video_candidates_for(scene) : []
       images =
@@ -206,46 +249,92 @@ class FindSceneImagesJob < ApplicationJob
 
           []
         end
+      [ videos, images ]
+    end
 
-      store_candidates(scene, videos, images)
+    def save_found(scene, outcome)
+      if outcome.error
+        raise outcome.error unless outcome.error.is_a?(Media::Error)
+
+        Rails.logger.warn("Image search failed for scene #{scene.id}: #{outcome.error.message}")
+        return scene.update!(search_error: "Image search failed. Try again later.")
+      end
+      # Without a plan there is nothing to search for. The error was set when planning failed.
+      if outcome.value.nil?
+        scene.update!(search_error: "No search terms for this scene. Create scene again to retry.") if scene.search_error.blank?
+        return
+      end
+
+      store_candidates(scene, *outcome.value)
       scene.update!(search_error: nil)
-    rescue Media::Error => e
-      Rails.logger.warn("Image search failed for scene #{scene.id}: #{e.message}")
-      scene.update!(search_error: "Image search failed. Try again later.")
     end
 
     # Looks at each scene's best candidates and keeps one only if it truly fits. A scene with none
     # gets its sourced picture deselected and an AI image suggested, so nothing unchecked reaches
-    # the video. The user's own uploads and AI images are left alone.
+    # the video. The user's own uploads and AI images are left alone. The checks (one AI call each,
+    # about 10 seconds) run CHECK_THREADS at a time; their answers are applied in scene order, so a
+    # picture two scenes both chose goes to the first, and the second is checked again without it.
     def check_pictures(project, only: nil)
       verifier = Ai::ImageVerifier.new
       all_scenes = project.scenes.includes(:images).to_a
       # A picture is used once per video: pictures other scenes already show can't be picked again.
       used = all_scenes.filter_map { |scene| scene.selected_image&.image_url if scene.media_check.in?(%w[verified chosen]) }
-      scenes = only ? all_scenes.select { |scene| only.map(&:id).include?(scene.id) } : all_scenes
-      scenes.each do |scene|
-        next if scene.selected_image&.stored_file?
+      scenes = (only ? all_scenes.select { |scene| only.map(&:id).include?(scene.id) } : all_scenes)
+               .reject { |scene| scene.selected_image&.stored_file? }
+      own = ->(scene) { scene.selected_image&.image_url if scene.media_check.in?(%w[verified chosen]) }
+      candidates = scenes.to_h do |scene|
+        [ scene, check_candidates(scene, used - [ own.call(scene) ]) ]
+      end
+      checking = scenes.select { |scene| candidates[scene].any? }
+      outcomes = ConcurrentWork.map(checking, threads: CHECK_THREADS, stop_on: Ai::OutOfCredits) do |scene|
+        verifier.call(scene: scene, candidates: candidates[scene])
+      end
+      out_of_credits = outcomes.find { |outcome| outcome&.error.is_a?(Ai::OutOfCredits) }
+      raise out_of_credits.error if out_of_credits
 
-        used.delete(scene.selected_image&.image_url) if scene.media_check.in?(%w[verified chosen])
-        candidates = scene.images.reject { |media| media.stored_file? || used.include?(media.image_url) }
-                              .sort_by { |media| media.selected? ? 0 : 1 }
-        if candidates.empty?
+      answers = checking.zip(outcomes).to_h
+
+      scenes.each do |scene|
+        used.delete(own.call(scene))
+        if candidates[scene].empty?
           next use_filler(project, scene, FILLER_NOTE) if mood_scene?(scene)
 
           next suggest_ai(scene, scene.search_error.presence || "No free picture fits this scene.")
         end
 
-        chosen = check_scene(project, scene, candidates, verifier)
+        chosen = apply_check(project, scene, candidates[scene], answers[scene], used)
         used << chosen.image_url if chosen
       end
     end
 
+    def check_candidates(scene, used)
+      scene.images.reject { |media| media.stored_file? || used.include?(media.image_url) }
+           .sort_by { |media| media.selected? ? 0 : 1 }
+    end
+
     def check_scene(project, scene, candidates, verifier)
-      result = verifier.call(scene: scene, candidates: candidates)
+      outcome = begin
+        ConcurrentWork::Outcome.new(value: verifier.call(scene: scene, candidates: candidates), error: nil)
+      rescue Ai::Error => e
+        ConcurrentWork::Outcome.new(value: nil, error: e)
+      end
+      apply_check(project, scene, candidates, outcome)
+    end
+
+    # Records a check's cost and acts on its answer. A picture an earlier scene took in the meantime
+    # (used) sends the scene back for one more check without it.
+    def apply_check(project, scene, candidates, outcome, used = [])
+      raise outcome.error if outcome.error
+
+      result = outcome.value
       project.api_usages.create!(provider: Ai::TextGenerator::PROVIDER, operation: "image_check",
                                  units: result.total_tokens, cost_usd: result.cost_usd)
 
       chosen = candidates.find { |media| media.id == result.choice_id }
+      if chosen && used.include?(chosen.image_url)
+        rest = check_candidates(scene, used)
+        return rest.any? ? check_scene(project, scene, rest, Ai::ImageVerifier.new) : suggest_ai(scene, "No free picture fits this scene.") && nil
+      end
       # A scene about a revered figure never shows a face, whatever else the check thought of the picture.
       if chosen && result.faces && scene.depiction != "normal"
         suggest_ai(scene, "The best real picture shows faces, which this video avoids for revered figures.")

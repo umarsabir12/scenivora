@@ -352,7 +352,13 @@ plan reads the same research (and the pictures found in its articles) instead of
   suggested where nothing real fits.
 - **AI images for every scene**: no searching; every scene is marked "AI image suggested".
 
-`FindSceneImagesJob` (real photos first) runs in this order:
+`FindSceneImagesJob` (real photos first) runs in this order. The slow network work runs a few at a
+time (`ConcurrentWork`): the articles' pictures are fetched 5 at a time (`CachedArticleImages#prefetch`;
+10 articles took 81 s one by one, 13 s this way), the scenes' searches 4 at a time (results saved in
+scene order; 6 scenes from 17–25 s to 5 s, the same candidates), and the picture checks 4 at a time
+(answers applied in scene order, so a picture two scenes chose goes to the first and the second is
+checked again without it; an out-of-credit answer stops new checks). Each step's time is recorded
+(`Project#time_step!`, `settings["timings"]`) and shown in Admin › Projects.
 1. Splits the confirmed narration into scenes of about 10 seconds (`NarrationScenes`, no API calls).
 2. **The plan.** A project researched before its script (every **Create video** project) is planned
    by the cheap planner (`Ai::ScenePlanner`, `gpt-4o-mini`, under a cent) from that research: its

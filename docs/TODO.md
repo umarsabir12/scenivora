@@ -64,7 +64,8 @@ Deferred
       8 were relevant on visual review (first run: 5, with one Seattle dredge slipping through earlier).
 - [ ] Trim archive borders: many Library of Congress / NARA scans include the mount, stamps,
       handwriting or a printed caption. Auto-crop to the photo (ffmpeg cropdetect) before rendering.
-- [ ] Fetching is slow (about 3.5 minutes for 10 scenes): run scene searches and checks in parallel.
+- [x] Fetching is slow (about 3.5 minutes for 10 scenes): article pictures, scene searches and picture
+  checks now run a few at a time (`ConcurrentWork`); each step's time is recorded for Admin › Projects.
 - [ ] Archive footage often has burned-in text; the 5% edge trim and 16:9 fill remove most, not all.
 - [ ] Modern stock footage (Pexels, free API key) for scenes archives can't cover.
 

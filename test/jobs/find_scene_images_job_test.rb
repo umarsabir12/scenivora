@@ -560,7 +560,7 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
     scout = FakeScout.new
 
     assert_raises(Ai::OutOfCredits) { run_job(verifier: verifier, scout: scout) }
-    assert_equal 1, verifier.calls
+    assert_operator verifier.calls, :<=, FindSceneImagesJob::CHECK_THREADS, "no new checks start once one is out of credit"
     assert_empty scout.calls
     assert_nil @project.reload.settings["scenes_searching"]
   end
