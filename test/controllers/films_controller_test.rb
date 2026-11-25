@@ -150,7 +150,7 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "a shot card has its settings, start frame, quick words, AI Enhance, takes, test clip and final" do
+  test "a shot card has its settings, start frame, AI Enhance, takes, test clip and final" do
     film = new_film
     shot = film.shots.first
     shot.update!(prompt: "A rider at dawn")
@@ -170,7 +170,7 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
       assert_select "button[data-action='media-picker#open'][data-media-picker-url-param=?]", film_shot_path(film, shot), text: "My media"
       assert_select "button", text: /End of shot/, count: 0
       assert_select "form[data-controller=prompt-enhance] button[data-action='prompt-enhance#enhance']", text: /AI Enhance/
-      assert_select "button[data-phrase]", count: FilmShot::CHIPS.size
+      assert_select "button[data-phrase]", 0
       assert_select "button[data-film-shot-target=takeButton]", text: /T1 ★/
       assert_select "form[action=?] button", take_film_shot_path(film, shot, draft: "1"), text: /Test clip · 25 cr/
       assert_select "form[action=?] button", take_film_shot_path(film, shot), text: /Final take · 100 cr/

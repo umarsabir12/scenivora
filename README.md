@@ -713,8 +713,8 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
     - a **Narration** box (optional: what the voice says over the shot, up to 600 characters) above
       the **Scene** box (what the camera shows, `prompt`). The narration shows about how long it takes
       to say (at `Project::WORDS_PER_MINUTE`) and warns when it runs past the clip: pick a longer
-      length, or split it across two shots. The voice itself isn't made yet. The scene has quick words
-      (Wide, Close-up, Push-in, Dawn... `FilmShot::CHIPS`) that add their phrase to it. Both save
+      length, or split it across two shots. The voice itself isn't made yet. Camera moves and light
+      go in the scene's own words (AI Enhance adds them). The name, narration and scene save
       themselves as they're typed (`film_autosave_controller.js`, a JSON
       PATCH), and any button on the page waits for that save first, so a take is never made from
       older text; the start-picture and take buttons unlock as soon as there's a description.

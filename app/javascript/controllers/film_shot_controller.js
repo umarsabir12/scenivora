@@ -1,8 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 // One shot card on a Video studio film: the narration shows how long it takes to say (and warns when
-// it runs past the clip), the scene's quick words (Wide, Push-in, Dawn...) add their phrase to the
-// scene, a changed engine, length or start picture saves straight away, and the take buttons (T1,
+// it runs past the clip), a changed engine, length or start picture saves straight away, and the take buttons (T1,
 // T2...) switch which take the player shows. Narration and scene save themselves (film-autosave), so
 // the scene's buttons (start picture, test clip, final take) unlock as soon as it's typed, unless
 // something else holds them (data-held: waiting on the shot before, a take being made, credits).
@@ -12,14 +11,6 @@ export default class extends Controller {
 
   connect() {
     if (this.hasSaveButtonTarget) this.saveButtonTarget.hidden = true
-  }
-
-  add(event) {
-    const phrase = event.currentTarget.dataset.phrase
-    const text = this.promptTarget.value.trim()
-    this.promptTarget.value = text ? `${text.replace(/[.,;]$/, "")}, ${phrase}` : phrase.charAt(0).toUpperCase() + phrase.slice(1)
-    this.promptTarget.focus()
-    this.promptTarget.dispatchEvent(new Event("input", { bubbles: true }))
   }
 
   typed() {

@@ -11,12 +11,6 @@ class FilmShot < ApplicationRecord
   DRAFT_QUALITY = "480p".freeze
   # image: start_image (uploaded or generated). previous: the last frame of the shot before.
   START_SOURCES = %w[image previous].freeze
-  # The description's quick words: shot size, camera move and light, as the phrase each adds.
-  CHIPS = {
-    "Wide" => "wide shot", "Close-up" => "close-up", "Over the shoulder" => "over-the-shoulder shot", "Aerial" => "aerial view",
-    "Push-in" => "the camera slowly pushes in", "Tracking" => "the camera tracks alongside", "Pan" => "a slow pan",
-    "Static" => "a still, locked-off camera", "Dawn" => "at dawn", "Golden hour" => "in golden-hour light", "Night" => "at night"
-  }.freeze
   KEYFRAME_SIZES = { "landscape" => "1536x1024", "portrait" => "1024x1536", "square" => "1024x1024" }.freeze
   # What each shot picks for itself (in options); the shape is the film's.
   SETTINGS = %w[style resolution sound].freeze

@@ -1,10 +1,10 @@
 <%# The open shot's editor, under the filmstrip: its name, where it starts and a menu (move, remove);
-    the narration (what the voice says) above what we see (the scene), with quick words and AI
-    Enhance; the settings as chips that open small panels (engine with quality and sound, look,
+    the narration (what the voice says) above what we see (the scene), with AI Enhance; the settings as chips that open small panels (engine with quality and sound, look,
     length, start frame); the test clip and final take buttons; and its takes on the right (T1, T2...;
     the star is the one in the film). film-shot switches the player between takes, unlocks the take
     buttons once the scene is typed and shows the narration's spoken length; film-autosave saves the
-    name, narration and scene as they're typed. Locals: film, shot, shots, models. %>
+    name, narration and scene as they're typed. Camera moves and light go in the scene's own words;
+    AI Enhance adds them. Locals: film, shot, shots, models. %>
 <% index = shots.index(shot) %>
 <% engine = shot.engine %>
 <% chosen = shot.chosen_take %>
@@ -95,11 +95,7 @@
                       action: "input->film-shot#typed input->film-autosave#typed film-autosave:state->film-shot#saveState" } %>
       </div>
 
-      <div class="flex flex-wrap items-center gap-1.5">
-        <% FilmShot::CHIPS.each do |label, phrase| %>
-          <button type="button" class="rounded-full border border-white/10 bg-white/[.03] px-2.5 py-1 text-[11px] text-zinc-300 transition hover:border-[#c9a7ff]/50 hover:text-white"
-                  data-action="film-shot#add" data-phrase="<%= phrase %>"><%= label %></button>
-        <% end %>
+      <div class="flex flex-wrap items-center gap-2">
         <button type="button" class="inline-flex items-center gap-1.5 rounded-full border border-[#c9a7ff]/50 bg-[#8b7cf6]/15 px-3 py-1 text-[11px] font-semibold text-[#e2d6ff] transition hover:bg-[#8b7cf6]/25 disabled:cursor-wait disabled:opacity-60"
                 data-prompt-enhance-target="button" data-action="prompt-enhance#enhance" title="Writes the scene from the narration, or improves yours. Free.">
           <span aria-hidden="true">&#10024;</span> AI Enhance
@@ -108,11 +104,11 @@
                 data-prompt-enhance-target="undo" data-action="prompt-enhance#undo">Undo</button>
         <%# Saves itself as it's typed; the button is for browsers without JavaScript. %>
         <%= form.submit "Save", class: small, data: { film_shot_target: "saveButton" } %>
+        <p class="studio-mono text-[11px] text-[#c9a7ff]" role="status" data-prompt-enhance-target="status"></p>
       </div>
-      <p class="studio-mono min-h-4 text-[11px] text-[#c9a7ff]" role="status" data-prompt-enhance-target="status"></p>
     <% end %>
 
-    <%# The settings as chips, then the take buttons. %>
+    <%# The settings as chips; under them, the hint and the take buttons. %>
     <div class="flex flex-wrap items-center gap-2 border-t border-white/5 pt-4">
       <%= form_with model: shot, url: film_shot_path(film, shot), method: :patch, class: "contents" do |form| %>
         <details class="group relative" data-popover>
@@ -219,7 +215,23 @@
         </div>
       </details>
 
-      <div class="ml-auto flex flex-wrap items-center gap-2">
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <p class="min-w-0 flex-1 basis-60 text-[11px] leading-relaxed text-zinc-500" data-film-shot-target="hint" data-ready-text="<%= ready_hint %>">
+        <% if shot.prompt.blank? %>
+          Describe the scene first.
+        <% elsif shot.waiting_on_previous? %>
+          Starts from shot <%= index %>'s last frame: make a take of shot <%= index %> first.
+        <% elsif shot.making_take? %>
+          A take is being made. About 2 minutes.
+        <% elsif shot.credits > balance %>
+          <span class="text-red-300">You have <%= balance %> credits.</span>
+        <% else %>
+          <%= ready_hint %>
+        <% end %>
+      </p>
+      <div class="flex shrink-0 items-center gap-2">
         <%= button_to take_film_shot_path(film, shot, draft: "1"), form: { class: "inline" },
               disabled: blocked || shot.credits(draft: true) > balance,
               data: { film_shot_target: "needsPrompt", held: take_held || shot.credits(draft: true) > balance },
@@ -236,20 +248,6 @@
         <% end %>
       </div>
     </div>
-
-    <p class="text-right text-[11px] text-zinc-500" data-film-shot-target="hint" data-ready-text="<%= ready_hint %>">
-      <% if shot.prompt.blank? %>
-        Describe the scene first.
-      <% elsif shot.waiting_on_previous? %>
-        Starts from shot <%= index %>'s last frame: make a take of shot <%= index %> first.
-      <% elsif shot.making_take? %>
-        A take is being made. About 2 minutes.
-      <% elsif shot.credits > balance %>
-        <span class="text-red-300">You have <%= balance %> credits.</span>
-      <% else %>
-        <%= ready_hint %>
-      <% end %>
-    </p>
   </div>
 
   <%# The takes: the one shown, then the buttons to switch (★ is the one in the film). %>
