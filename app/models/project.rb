@@ -316,6 +316,20 @@ class Project < ApplicationRecord
     with_lock { update!(settings: settings.except(*remove).merge(changes), **attributes) }
   end
 
+  # Runs the block and records how long it took, in seconds, as settings["timings"][step] (added up
+  # with add: true, for steps that run once per scene), so slow steps show in Admin > Projects.
+  # Returns the block's value; a failed step is timed too.
+  def time_step!(step, add: false)
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    yield
+  ensure
+    seconds = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round(1)
+    with_lock do
+      timings = settings["timings"].is_a?(Hash) ? settings["timings"] : {}
+      update!(settings: settings.merge("timings" => timings.merge(step => (add ? timings[step].to_f : 0) + seconds)))
+    end
+  end
+
   def target_word_count
     short? ? (SHORT_SECONDS / 60.0 * words_per_minute).round : target_length_minutes * words_per_minute
   end

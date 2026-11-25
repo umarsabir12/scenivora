@@ -9,6 +9,26 @@ module AdminHelper
     "#{project.short? ? "Short" : "Long"} · #{project.video_type.name}"
   end
 
+  # A project's recorded step times (Project#time_step!): the time to the storyboard, and every step
+  # for the tooltip ("Research 12 s · Script 18 s ...").
+  STEP_NAMES = { "research" => "Research", "script" => "Script", "scene_plan" => "Scene plan", "picture_library" => "Picture library",
+                 "picture_search" => "Picture search", "picture_check" => "Picture check", "picture_retry" => "Second try",
+                 "ai_images" => "AI pictures", "opening_clip" => "Opening clip", "thumbnail" => "Thumbnail", "voice" => "Voice",
+                 "music" => "Music", "render" => "Render", "details" => "YouTube details" }.freeze
+
+  def duration(seconds)
+    seconds = seconds.to_f.round
+    seconds < 60 ? "#{seconds} s" : "#{seconds / 60} min #{seconds % 60} s"
+  end
+
+  def step_times(project)
+    timings = project.settings["timings"]
+    return unless timings.is_a?(Hash) && timings.any?
+
+    [ timings["to_storyboard"] && duration(timings["to_storyboard"]),
+      STEP_NAMES.filter_map { |key, name| "#{name} #{duration(timings[key])}" if timings[key] }.join(" · ") ]
+  end
+
   def youtube_uploaded?(project)
     project.settings.dig("youtube_upload", "status") == "done"
   end

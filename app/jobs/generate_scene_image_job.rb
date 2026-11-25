@@ -2,6 +2,8 @@
 # they are refunded here if generation fails.
 class GenerateSceneImageJob < ApplicationJob
   queue_as :default
+  # Each scene's picture adds its time to the project's "ai_images" (Admin > Projects).
+  around_perform { |job, run| job.arguments.first.project.time_step!("ai_images", add: true, &run) }
 
   # look: the look picked for this one scene, or nil for the video's.
   def perform(scene, prompt, credits_charged, look = nil)

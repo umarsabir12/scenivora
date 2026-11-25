@@ -5,6 +5,7 @@
 # Credits were charged when it was queued and are refunded if it fails.
 class GenerateHookJob < ApplicationJob
   queue_as :default
+  around_perform { |job, run| job.arguments.first.time_step!("opening_clip", &run) }
 
   def perform(project, engine_key, seconds, quality, credits)
     scene = project.scenes.first

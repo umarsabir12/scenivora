@@ -11,17 +11,20 @@ class ProduceVideoJob < ApplicationJob
   OUT_OF_CREDITS = "The AI service is out of credit, so the video couldn't be made. Try again later.".freeze
 
   def perform(project)
-    advance(project, "writing")
-    ScriptWriter.new.write(project)
-    build_storyboard(project)
+    project.merge_settings!(remove: [ "timings" ])
+    project.time_step!("to_storyboard") do
+      advance(project, "writing")
+      ScriptWriter.new.write(project)
+      build_storyboard(project)
 
-    advance(project, "pictures")
-    FindSceneImagesJob.perform_now(project)
+      advance(project, "pictures")
+      FindSceneImagesJob.perform_now(project)
 
-    advance(project, "ai_images")
-    note = [ story_note(project), start_ai_images(project), project.start_ai_hook!, project.start_ai_thumbnail! ].compact.join(" ").presence
+      advance(project, "ai_images")
+      note = [ story_note(project), start_ai_images(project), project.start_ai_hook!, project.start_ai_thumbnail! ].compact.join(" ").presence
 
-    project.merge_settings!({ "production" => { "step" => "done", "note" => note }.compact }, status: :script_ready)
+      project.merge_settings!({ "production" => { "step" => "done", "note" => note }.compact }, status: :script_ready)
+    end
   rescue StandardError => e
     Rails.logger.error("Creating the video failed for project #{project.id}: #{e.class}: #{e.message}")
     error = e.is_a?(Ai::OutOfCredits) ? OUT_OF_CREDITS : FAILED

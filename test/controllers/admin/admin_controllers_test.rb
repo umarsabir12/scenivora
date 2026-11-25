@@ -115,7 +115,7 @@ class Admin::AdminControllersTest < ActionDispatch::IntegrationTest
   test "users and projects are listed for every user, and projects filter by status" do
     mine = users(:one).projects.create!(title: "Someone else's", prompt: "x", tone: "documentary", target_length_minutes: 3)
     theirs = @user.projects.create!(title: "Someone's draft", prompt: "y", tone: "documentary", target_length_minutes: 3)
-    theirs.update!(status: :rendered)
+    theirs.update!(status: :rendered, settings: theirs.settings.merge("timings" => { "to_storyboard" => 95.4, "research" => 12.2, "scene_plan" => 61 }))
     sign_in @admin
 
     get admin_users_path
@@ -123,7 +123,7 @@ class Admin::AdminControllersTest < ActionDispatch::IntegrationTest
     assert_select "##{dom_id(@user, :admin)}"
 
     get admin_projects_path(status: "rendered")
-    assert_select "##{dom_id(theirs, :admin)}"
+    assert_select "##{dom_id(theirs, :admin)} td[title=?]", "Research 12 s · Scene plan 1 min 1 s", text: "1 min 35 s"
     assert_select "##{dom_id(mine, :admin)}", 0
   end
 end

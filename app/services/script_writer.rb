@@ -79,8 +79,8 @@ class ScriptWriter
   PROMPT
 
   def write(project)
-    research = research_for(project)
-    result = (research && write_from_research(project, research)) || write_from_brief(project)
+    research = project.time_step!("research") { research_for(project) }
+    result = project.time_step!("script") { (research && write_from_research(project, research)) || write_from_brief(project) }
 
     project.transaction do
       project.api_usages.create!(provider: result.provider, operation: "script", units: result.total_tokens,

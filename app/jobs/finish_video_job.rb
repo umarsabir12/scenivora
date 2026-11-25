@@ -13,13 +13,13 @@ class FinishVideoJob < ApplicationJob
 
   def perform(project)
     advance(project, "voice")
-    narrate(project)
+    project.time_step!("voice") { narrate(project) }
     advance(project, "music")
-    note = add_music(project)
+    note = project.time_step!("music") { add_music(project) }
     advance(project, "render")
-    render(project)
+    project.time_step!("render") { render(project) }
     # The details are a nicety: if writing them fails, Publish shows why and offers Write details.
-    GenerateMetadataJob.perform_now(project) if project.yt_title.blank?
+    project.time_step!("details") { GenerateMetadataJob.perform_now(project) } if project.yt_title.blank?
     project.merge_settings!({ "finish" => { "step" => "done", "note" => note }.compact })
   rescue StandardError => e
     Rails.logger.error("Finishing the video failed for project #{project.id}: #{e.class}: #{e.message}")

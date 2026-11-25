@@ -1,4 +1,5 @@
-<%# Projects as a table: title, owner, kind, status, AI cost and whether it went to YouTube. %>
+<%# Projects as a table: title, owner, kind, status, AI cost, time to the storyboard (every step's
+    time on hover) and whether it went to YouTube. %>
 <% if projects.empty? %>
   <p class="mt-4 text-sm text-zinc-500">No projects.</p>
 <% else %>
@@ -6,7 +7,7 @@
     <table class="w-full min-w-[44rem] text-left text-sm">
       <thead class="studio-mono text-[10px] uppercase tracking-[.14em] text-zinc-500">
         <tr><th class="py-2 pr-3 font-normal">Project</th><th class="py-2 pr-3 font-normal">User</th><th class="py-2 pr-3 font-normal">Kind</th>
-            <th class="py-2 pr-3 font-normal">Status</th><th class="py-2 pr-3 text-right font-normal">AI cost</th><th class="py-2 pr-3 font-normal">YouTube</th><th class="py-2 font-normal">Made</th></tr>
+            <th class="py-2 pr-3 font-normal">Status</th><th class="py-2 pr-3 text-right font-normal">AI cost</th><th class="py-2 pr-3 text-right font-normal">Time</th><th class="py-2 pr-3 font-normal">YouTube</th><th class="py-2 font-normal">Made</th></tr>
       </thead>
       <tbody class="divide-y divide-zinc-100">
         <% projects.each do |project| %>
@@ -16,6 +17,8 @@
             <td class="py-2 pr-3 text-zinc-600"><%= project_kind(project) %></td>
             <td class="py-2 pr-3 text-zinc-700"><%= project.status.humanize %></td>
             <td class="studio-mono py-2 pr-3 text-right text-zinc-800"><%= usd(costs.fetch(project.id, 0)) %></td>
+            <% total, steps = step_times(project) %>
+            <td class="studio-mono py-2 pr-3 text-right text-zinc-700" title="<%= steps %>"><%= total || (steps ? "…" : "—") %></td>
             <td class="py-2 pr-3"><%= youtube_uploaded?(project) ? tag.span("Uploaded", class: "text-emerald-600") : tag.span("—", class: "text-zinc-400") %></td>
             <td class="py-2 text-xs text-zinc-500"><%= time_ago_in_words(project.created_at) %> ago</td>
           </tr>

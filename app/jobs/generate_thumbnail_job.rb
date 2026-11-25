@@ -3,6 +3,7 @@
 # refunded if it fails.
 class GenerateThumbnailJob < ApplicationJob
   queue_as :default
+  around_perform { |job, run| job.arguments.first.time_step!("thumbnail", &run) }
 
   def perform(project, credits)
     first = project.scenes.first

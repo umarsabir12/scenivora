@@ -72,17 +72,19 @@ class FindSceneImagesJob < ApplicationJob
     end
 
     @article_images = CachedArticleImages.new
-    prepare_scenes(project, track)
+    project.time_step!("scene_plan") { prepare_scenes(project, track) }
     # Reload: the association still holds the scenes built before planning added their queries.
     scenes = project.scenes.reload
     if project.image_mode == "ai_all"
       scenes.each { |scene| suggest_ai(scene, "AI images were chosen for every scene.") }
     else
-      @library = build_library(project, scenes)
-      scenes.each { |scene| find_images(scene) }
-      check_pictures(project)
-      second_chance(project)
-      fill_waiting_scenes(project)
+      @library = project.time_step!("picture_library") { build_library(project, scenes) }
+      project.time_step!("picture_search") { scenes.each { |scene| find_images(scene) } }
+      project.time_step!("picture_check") { check_pictures(project) }
+      project.time_step!("picture_retry") do
+        second_chance(project)
+        fill_waiting_scenes(project)
+      end
       record_sources(project)
     end
   ensure

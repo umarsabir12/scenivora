@@ -9,6 +9,17 @@ class ProjectTest < ActiveSupport::TestCase
     )
   end
 
+  test "time_step! records how long a step took, adds up repeated steps, and returns the block's value" do
+    assert_equal :done, @project.time_step!("script") { :done }
+    @project.time_step!("ai_images", add: true) { nil }
+    @project.time_step!("ai_images", add: true) { nil }
+    assert_raises(RuntimeError) { @project.time_step!("render") { raise "boom" } }
+
+    timings = @project.reload.settings["timings"]
+    assert_equal %w[ai_images render script], timings.keys.sort
+    assert timings.values.all? { |seconds| seconds.is_a?(Numeric) && seconds >= 0 }
+  end
+
   test "defaults the title from the prompt when none is given" do
     assert_equal "How the Roman aqueducts still shape modern cities", @project.title
   end
