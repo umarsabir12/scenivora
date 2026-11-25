@@ -130,7 +130,7 @@ class SceneImagesControllerTest < ActionDispatch::IntegrationTest
     assert_not @scene.reload.ai_generating?
   end
 
-  test "a scene the planner marked as a real person can still generate, as an illustration" do
+  test "a scene the planner marked as a real person can still generate, in the video's look" do
     @user.grant_credits!(10, reason: "manual_grant")
     @scene.update!(plan: { "ai_fallback_allowed" => false })
 
@@ -138,7 +138,7 @@ class SceneImagesControllerTest < ActionDispatch::IntegrationTest
       post scene_ai_image_url(@scene), params: { prompt: "Jinnah addressing a crowd" }
     end
 
-    assert_equal "illustration", @scene.reload.ai_style
+    assert_equal @scene.project.ai_look, @scene.reload.ai_style
   end
 
   test "a second request while one is generating does not charge again" do

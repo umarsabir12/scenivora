@@ -62,15 +62,14 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
     assert_nil @project.api_usages.find_by(operation: "ai_image")
   end
 
-  test "a real-person scene is generated as an illustration and labelled so" do
+  test "a real-person scene keeps the video's look and isn't told the people are made up" do
     @scene.update!(plan: { "ai_fallback_allowed" => false })
     generator = FakeGenerator.new
 
     run_job(generator)
 
-    assert_equal "illustration", generator.style
-    assert generator.real_person, "a real person's face stays turned away"
-    assert_equal "AI illustration", @scene.images.find_by(provider: "ai").credit
+    assert_equal "photo", generator.style
+    assert generator.real_person
   end
 
   test "a Short's AI image is made in portrait" do

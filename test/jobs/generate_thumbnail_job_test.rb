@@ -41,13 +41,16 @@ class GenerateThumbnailJobTest < ActiveJob::TestCase
     assert @project.api_usages.exists?(operation: "ai_thumbnail")
   end
 
-  test "a video about a real person gets a painted thumbnail with faces turned away" do
+  test "a video about a real person keeps its look for the thumbnail; an Islamic topic keeps its depiction" do
     @project.scenes.first.update!(plan: { "ai_fallback_allowed" => false })
     images = FakeImages.new
 
     with_stubbed_new(Ai::ImageGenerator, images) { GenerateThumbnailJob.perform_now(@project, 5) }
+    assert_equal [ @project.ai_look, true ], images.options.values_at(:style, :real_person)
 
-    assert_equal [ "illustration", true ], images.options.values_at(:style, :real_person)
+    @project.scenes.first.update!(plan: { "depiction" => "no_face" })
+    with_stubbed_new(Ai::ImageGenerator, images) { GenerateThumbnailJob.perform_now(@project, 5) }
+    assert_equal "no_face", images.options[:style]
   end
 
   test "a failed thumbnail refunds its credits" do

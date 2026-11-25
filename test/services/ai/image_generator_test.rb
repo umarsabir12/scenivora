@@ -67,16 +67,18 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
     assert_no_match(/faces away|recognizable face/, images.parameters[:prompt])
   end
 
-  test "a real person's scene keeps every face turned away" do
+  test "a real person's scene may show faces and isn't told the people are made up" do
     images = FakeImages.new(response: response)
 
     generator_with(images).call(prompt: "A boxer tapes his hands in a dressing room", real_person: true)
-    assert_includes images.parameters[:prompt], "Do not show a recognizable face"
-    assert_includes images.parameters[:prompt], "never in profile"
+    assert_no_match(/faces away|recognizable face|looks like no real/, images.parameters[:prompt])
 
     generator_with(images).call(prompt: "The rescued crew on the deck of a tug", style: "illustration", real_person: true)
-    assert_includes images.parameters[:prompt], "Do not show a recognizable face"
+    assert_no_match(/recognizable face/, images.parameters[:prompt])
     assert_includes images.parameters[:prompt], "oil-painting style"
+
+    generator_with(images).call(prompt: "Riders cross the desert", style: "no_face", real_person: true)
+    assert_includes images.parameters[:prompt], "no face is ever visible", "Islamic topics still hide every face"
   end
 
   test "an empty response raises a clear error" do
@@ -175,7 +177,7 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
     assert images.parameters[:prompt].start_with?("A man thinking at his desk")
   end
 
-  test "the user's own style is used in words, still under the safety and face rules" do
+  test "the user's own style is used in words, still under the safety rules" do
     images = FakeImages.new(response: response)
 
     generator_with(images).call(prompt: "A woman reading", style: "custom", custom_style: "Paper   cut-out collage" + "x" * 300,
@@ -184,7 +186,6 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
     assert_includes prompt, "In this style: Paper cut-out collage"
     assert_operator prompt.length, :<, 900, "the style text is capped"
     assert_includes prompt, "No text, captions"
-    assert_includes prompt, "faces away from the camera"
 
     assert_raises(ArgumentError) { generator_with(images).call(prompt: "A woman reading", style: "custom") }
   end

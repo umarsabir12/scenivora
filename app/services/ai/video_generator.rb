@@ -60,7 +60,7 @@ module Ai
     def call(prompt:, style:, shape:, duration:, resolution:, sound: true, image: nil, image_type: "image/jpeg", real_person: false)
       rules = STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown video style: #{style}" }
       if prompt.match?(ImageGenerator::PEOPLE_WORDS)
-        rules = "#{rules} #{real_person ? ImageGenerator::FACE_RULE : ImageGenerator::ANONYMOUS_RULE}"
+        rules = "#{rules} #{ImageGenerator::ANONYMOUS_RULE}" unless real_person
       end
       width, height = spec.sizes.to_h.fetch(resolution) { raise ArgumentError, "Unknown quality: #{resolution}" }
                           .fetch(shape) { raise ArgumentError, "Unknown shape: #{shape}" }

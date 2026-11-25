@@ -95,13 +95,11 @@ module Ai
                      "region described. No text, letters, calligraphy, logos, watermarks or painter's signature."
     }.freeze
 
-    # Added to a photo or illustration prompt that mentions people (no_face and no_figure carry their
-    # own). Only then: FLUX reads any talk of people as an order to add some, and filled an "empty
-    # boxing gym" with boxers. Made-up people may show their faces, so shots look natural; a scene
-    # about a real, named person keeps every face turned away, so no image can pass as them.
-    # Said as what to show first: FLUX follows "faces away from the camera" better than "no faces".
-    FACE_RULE = "Everyone in the picture faces away from the camera: we see their backs, or small figures far " \
-                "away, never in profile. Do not show a recognizable face of any person.".freeze
+    # Added to a photo or illustration prompt that mentions people, when the scene is not about a real,
+    # named person (no_face and no_figure carry their own rules). Only then: FLUX reads any talk of
+    # people as an order to add some, and filled an "empty boxing gym" with boxers. People show their
+    # faces, so shots look natural; a scene about a real person may show them too (the channel's rule
+    # since 2026-11-26). Only Islamic topics hide faces: the no_face and no_figure depictions.
     ANONYMOUS_RULE = "Everyone in the picture is an ordinary, made-up person who looks like no real or famous " \
                      "individual.".freeze
     PEOPLE_WORDS = /\b(people|persons?|man|men|woman|women|boys?|girls?|child(ren)?|kids?|crowds?|audience|
@@ -120,7 +118,7 @@ module Ai
     end
 
     # real_person: the image stands in for a real, named person (a storyboard scene the planner
-    # marked so), whose face is never shown. custom_style: the words for the "custom" look; the
+    # marked so), so it isn't told the people are made up. custom_style: the words for the "custom" look; the
     # safety rules are still added after them.
     def call(prompt:, style: "photo", size: SIZE, real_person: false, custom_style: nil)
       rules =
@@ -129,9 +127,7 @@ module Ai
         else
           STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown image style: #{style}" }
         end
-      if FACE_RULE_STYLES.include?(style) && prompt.match?(PEOPLE_WORDS)
-        rules = "#{real_person ? FACE_RULE : ANONYMOUS_RULE} #{rules}"
-      end
+      rules = "#{ANONYMOUS_RULE} #{rules}" if FACE_RULE_STYLES.include?(style) && prompt.match?(PEOPLE_WORDS) && !real_person
       shape = SIZES.fetch(size) { raise ArgumentError, "Unknown image size: #{size}" }
 
       lead = STYLE_LEADS[style] || ("Illustration in the style described below:" if style == CUSTOM_LOOK)

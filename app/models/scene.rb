@@ -29,17 +29,16 @@ class Scene < ApplicationRecord
   end
 
   # The style of this scene's AI image: the look asked for (this scene's own pick, else the video's,
-  # else a documentary photo). Revered figures follow their depiction rule; other real people are
-  # always painted, never in a photo look, so they can't pass as real photographs.
+  # else a documentary photo). Revered figures follow their depiction rule (Islamic topics: no face,
+  # or no figure at all); everyone else, real people included, is shown in the video's own look.
   def ai_style(look = nil)
     return depiction unless depiction == "normal"
 
-    look = look.presence_in(project.look_options.keys) || project.ai_look
-    real_person? && Ai::ImageGenerator::PHOTO_LOOKS.include?(look) ? "illustration" : look
+    look.presence_in(project.look_options.keys) || project.ai_look
   end
 
-  # The planner marks a close-up of a real person by allowing no AI fallback. Their AI image keeps
-  # every face turned away; made-up people in other scenes may show theirs.
+  # The planner marks a close-up of a real person by allowing no AI fallback (a real picture of them
+  # is better). Their AI image may show their face; only Islamic topics hide faces (depiction).
   def real_person?
     plan.fetch("ai_fallback_allowed", true) == false
   end

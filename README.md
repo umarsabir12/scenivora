@@ -184,12 +184,12 @@ the page shows "Generating..." or "Starting..." until it starts.
    - **AI video hook:** off, or a Video studio engine (`ai_hook`) for a moving opening shot that
      replaces scene 1's picture, in a painted look by default (`ai_hook_look`). `GenerateHookJob`
      turns the scene's plan into a shot with AI Enhance and makes a clip long enough for the scene
-     (up to 10 s, at 720p or the engine's nearest), never by animating a real photo; a real-person
-     scene keeps faces turned away and a revered figure's scene gets no hook. The storyboard shows
+     (up to 10 s, at 720p or the engine's nearest), never by animating a real photo; a revered
+     figure's scene (Islamic topics) gets no hook. The storyboard shows
      it while it's made; the render plays the stored clip. A realistic look shows a reminder about
      YouTube's synthetic-content label.
-   - **AI thumbnail:** one 16:9 image (1280 × 720, no text) in the video's look, painted when the
-     video is about a real person (`GenerateThumbnailJob`, `ai_thumbnail_image`), downloadable on
+   - **AI thumbnail:** one 16:9 image (1280 × 720, no text) in the video's look (or the Islamic
+     depiction rule) (`GenerateThumbnailJob`, `ai_thumbnail_image`), downloadable on
      Publish.
    The panel beside the form shows a live estimate: free steps, then the most the run can cost (an
    AI image for every scene of the chosen length, about 6 a minute, if no real picture fits any;
@@ -459,13 +459,14 @@ filler footage until the AI image is made, so it doesn't hold approval up.
 credits (`CreditPricing.ai_image`, a placeholder of 5 until pricing is decided). Credits are charged
 when you click **Generate**, and refunded automatically if generation fails. The prompt starts from
 the planner's description of the scene, and safety rules are always added (made-up people may show
-their faces but must not look like anyone real; in a scene about a real person every face is turned
-away; no text or logos). Each video has an **AI image look** (one of the looks under "Single
+their faces but must not look like anyone real; a scene about a real person may show them, faces
+included; no text or logos). Only Islamic topics hide faces: the Sahaba never with a face
+(`no_face`), the Prophet ﷺ never shown at all (`no_figure`). Each video has an **AI image look** (one of the looks under "Single
 tools", or its own style; `Project#look_options`), picked on the new-video form and changeable with **Generate all suggested**
 (`settings["ai_look"]`); a scene's AI generate tab can pick a different look for that scene only.
-Scenes the planner marked as showing a real person are never in a photo look (documentary,
-cinematic or vintage): those become an oil painting, so they can't pass as real photos; the two
-painted looks are kept. Revered religious figures always follow their depiction rule. AI images are stored in Active Storage, labelled **AI**, and the project's
+Scenes about a real person use the video's look like any other (before 2026-11-26 they were
+painted and kept every face turned away). Revered religious figures always follow their depiction
+rule. AI images are stored in Active Storage, labelled **AI**, and the project's
 `settings["ai_images"]` is set so the description can say so.
 
 **Credits.** `users.credits_balance` is the balance; `credit_transactions` records every change
@@ -726,7 +727,7 @@ step headings are in `StudioHelper`.
       older text; the start-picture and take buttons unlock as soon as there's a description.
       **AI Enhance** (the same `Ai::PromptEnhancer` as Video studio, with Undo) writes the scene from
       the narration when the scene is empty, or improves the user's own, keeping on from the shot
-      before (a named person only from behind; the Prophet ﷺ and the Companions never shown);
+      before (the Prophet ﷺ and the Companions never shown);
     - a **Result** column beside the description: its **takes** T1, T2... with a small player (★ is the one in the film: the starred take, else the newest final
       take, else a test clip), **+** for another of the last kind, and two buttons: **Test clip**
       (MiniMax H3 Lite at 480p, a cheap preview to check the motion; `draft` in the code) and

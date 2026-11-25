@@ -14,8 +14,8 @@ class SceneDepictionTest < ActiveSupport::TestCase
     assert_equal "no_figure", scene("depiction" => "no_figure").ai_style
   end
 
-  test "other real people are painted illustrations and everything else is a photo" do
-    assert_equal "illustration", scene("depiction" => "normal", "ai_fallback_allowed" => false).ai_style
+  test "real people are in the video's look like everyone else; only Islamic depictions differ" do
+    assert_equal "photo", scene("depiction" => "normal", "ai_fallback_allowed" => false).ai_style
     assert_equal "photo", scene({}).ai_style
   end
 
@@ -43,11 +43,11 @@ class SceneDepictionTest < ActiveSupport::TestCase
     assert_equal "custom", scene({}).ai_style
   end
 
-  test "a real person is never in a photo look, but keeps a painted one" do
+  test "a real person keeps the look asked for, but a depiction rule always wins" do
     real = scene("ai_fallback_allowed" => false)
 
-    assert_equal "illustration", real.ai_style("cinematic")
-    assert_equal "illustration", real.ai_style("vintage")
+    assert_equal "cinematic", real.ai_style("cinematic")
+    assert_equal "vintage", real.ai_style("vintage")
     assert_equal "watercolor", real.ai_style("watercolor")
     assert_equal "no_face", scene("depiction" => "no_face").ai_style("watercolor"), "the depiction rule always wins"
   end

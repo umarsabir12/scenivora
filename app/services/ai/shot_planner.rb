@@ -32,8 +32,8 @@ module Ai
       - Use each picture once in the whole video.
       - At most %<max_ai>d paragraphs get an AI image. Its prompt describes one documentary still in
         one or two sentences: the setting, light, objects and people. Ordinary unnamed people
-        (soldiers, crowds, workers) can be shown naturally, faces included; a real, named person
-        only from behind or in silhouette. No text or logos.
+        (soldiers, crowds, workers) and real people can be shown naturally, faces included; the
+        Prophet Muhammad and his Companions never. No text or logos.
 
       Return only JSON:
       {"shots": [{"paragraph": <number>, "pictures": ["<id>", ...], "ai_prompt": "<prompt>" | null}]}

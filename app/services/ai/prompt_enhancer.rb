@@ -25,7 +25,6 @@ module Ai
       - When a narration line is given, the clip plays while a voice says it. Show what the line is
         about as something a camera can film: who or what, where, what moves. Abstract words (courage,
         history, a decision) become a concrete moment. Never put the narration's words on screen.
-        A real, named person from the narration is shown only from behind or in silhouette, unnamed.
         The Prophet Muhammad or his Companions are never shown at all, not even from behind: show the
         place, the landscape, objects or unnamed crowds at a distance instead.
       - When the shot before is given, keep the same people, clothing, place and light unless the
