@@ -48,12 +48,15 @@ class FindSceneImagesJob < ApplicationJob
       @categories = categories
       @cache = {}
       @failed = {}
+      @lock = Mutex.new
     end
 
+    # Safe to call from several threads (the picture scouts); two asking for the same new article
+    # may both fetch it.
     def images(article)
       raise @failed[article] if @failed.key?(article)
 
-      @cache.fetch(article) { @cache[article] = fetch(article) }
+      @lock.synchronize { @cache[article] } || fetch(article).tap { |found| @lock.synchronize { @cache[article] = found } }
     end
 
     # Fetches the articles not fetched yet, THREADS at a time, so images then answers from the cache.
@@ -62,7 +65,7 @@ class FindSceneImagesJob < ApplicationJob
       missing = articles.compact_blank.map(&:squish).uniq - @cache.keys - @failed.keys
       missing.zip(ConcurrentWork.map(missing, threads: THREADS) { |article| fetch(article) }).each do |article, outcome|
         case outcome.error
-        when nil then @cache[article] = outcome.value
+        when nil then @lock.synchronize { @cache[article] = outcome.value }
         when Media::Error then @failed[article] = outcome.error
         else raise outcome.error
         end
@@ -364,25 +367,36 @@ class FindSceneImagesJob < ApplicationJob
     # first and at most MAX_SCOUTED per run. Its choice is checked like any other candidate; scenes it
     # finds nothing for keep their AI suggestion.
     def second_chance(project)
-      waiting = project.scenes.reload.select { |scene| scene.ai_suggested? && scene.images.none?(&:stored_file?) }
+      waiting = project.scenes.reload.select { |scene| scene.ai_suggested? && scene.images.none?(&:stored_file?) }.first(MAX_SCOUTED)
       return if waiting.empty?
 
-      scout = Ai::PictureScout.new(articles: @article_images)
-      verifier = Ai::ImageVerifier.new
       used = project.scenes.filter_map { |scene| scene.selected_image&.image_url }
-      waiting.first(MAX_SCOUTED).each do |scene|
-        chosen = scout_scene(project, scene, scout, verifier, used)
+      # Each scout searches on its own for about 25 seconds, so CHECK_THREADS search at once, each with
+      # its own scout; their finds are then checked in scene order, skipping a picture an earlier scene
+      # took. The threads only read: each scene's project is loaded first.
+      waiting.each(&:project)
+      outcomes = ConcurrentWork.map(waiting, threads: CHECK_THREADS, stop_on: Ai::OutOfCredits) do |scene|
+        Ai::PictureScout.new(articles: @article_images).call(scene: scene, used_urls: used)
+      end
+      out_of_credits = outcomes.find { |outcome| outcome&.error.is_a?(Ai::OutOfCredits) }
+      raise out_of_credits.error if out_of_credits
+
+      verifier = Ai::ImageVerifier.new
+      waiting.zip(outcomes).each do |scene, outcome|
+        chosen = use_scout_find(project, scene, outcome, verifier, used)
         used << chosen.image_url if chosen
       end
     end
 
-    def scout_scene(project, scene, scout, verifier, used)
-      result = scout.call(scene: scene, used_urls: used)
+    def use_scout_find(project, scene, outcome, verifier, used)
+      raise outcome.error if outcome.error
+
+      result = outcome.value
       project.api_usages.create!(provider: Ai::PictureScout::PROVIDER, operation: "picture_scout",
                                  units: result.total_tokens, cost_usd: result.cost_usd)
-      return unless result.choice
-
       found = result.choice
+      return if found.nil? || used.include?(found.image_url)
+
       media = scene.images.create!(provider: found.provider, image_url: found.image_url, page_url: found.page_url,
                                    credit: found.credit, license: found.license, description: found.description,
                                    taken_on: found.taken_on, categories: found.categories, source_article: found.source_article)

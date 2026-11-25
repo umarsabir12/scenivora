@@ -777,16 +777,19 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
     assert @project.reload.scenes.all?(&:ai_suggested?)
   end
 
-  test "the scout is told which pictures other scenes already show, including its own earlier finds" do
-    scout = FakeScout.new(choose: ->(scene) { scout_find("Find_#{scene.position}") })
+  test "the scouts are told which pictures other scenes already show, and two finding the same picture can't both use it" do
+    scout = FakeScout.new(choose: ->(scene) { scout_find(scene.position == 2 ? "Find_2" : "Same") })
 
     run_job(commons: PickySearch.new(found: [ "Tesla 1" ]), scout: scout)
 
-    picked = @project.reload.scenes.first.selected_image.image_url
-    first, second = scout.calls
-    assert_equal 2, first[:position]
-    assert_includes first[:used_urls], picked
-    assert_includes second[:used_urls], "https://upload.wikimedia.org/Find_2.jpg"
+    scenes = @project.reload.scenes.order(:position).to_a
+    picked = scenes.first.selected_image.image_url
+    calls = scout.calls.sort_by { |call| call[:position] }
+    assert_equal 2, calls.first[:position]
+    assert calls.all? { |call| call[:used_urls].include?(picked) }
+    assert_equal "https://upload.wikimedia.org/Find_2.jpg", scenes[1].selected_image.image_url
+    shown = scenes.filter_map { |scene| scene.selected_image&.image_url }
+    assert_equal 1, shown.count("https://upload.wikimedia.org/Same.jpg"), "the first scene that found it keeps it"
   end
 
   test "the scout isn't used when every scene already has a picture" do
