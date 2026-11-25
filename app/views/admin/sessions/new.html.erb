@@ -1,0 +1,28 @@
+<% content_for :title, "Admin sign in · Scenivora" %>
+<%# The admin sign-in page: email and password only (no sign-up or reset; an admin is made with
+    bin/rails "admin:create[email]"). %>
+<div class="studio mx-auto mt-[8vh] max-w-sm">
+  <div class="rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-6 sm:p-7">
+    <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+      <span class="size-1.5 rounded-full bg-red-500"></span> Admin
+    </p>
+    <h1 class="studio-display mt-1 text-4xl font-extrabold uppercase leading-none tracking-tight">Sign in</h1>
+    <p class="mt-2 text-sm text-zinc-400">For the people who run Scenivora. Users sign in <%= link_to "here", new_user_session_path, class: "text-[#f0b95a] hover:text-amber-300" %>.</p>
+
+    <%= form_for resource, as: resource_name, url: session_path(resource_name), html: { class: "mt-6 space-y-4" } do |form| %>
+      <% field = "mt-1 block w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-zinc-100 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10" %>
+      <div>
+        <%= form.label :email, class: "text-xs font-medium text-zinc-400" %>
+        <%= form.email_field :email, autofocus: true, autocomplete: "username", required: true, class: field %>
+      </div>
+      <div>
+        <%= form.label :password, class: "text-xs font-medium text-zinc-400" %>
+        <%= form.password_field :password, autocomplete: "current-password", required: true, class: field %>
+      </div>
+      <label class="flex items-center gap-2 text-sm text-zinc-400">
+        <%= form.check_box :remember_me, class: "size-4 accent-[#f4b545]" %> Keep me signed in
+      </label>
+      <%= form.submit "Sign in", class: "studio-generate w-full rounded-lg px-4 py-2.5 text-sm font-bold uppercase tracking-[.14em] text-zinc-950" %>
+    <% end %>
+  </div>
+</div>

@@ -14,14 +14,13 @@ Rails.application.routes.draw do
   # Everything made in the studios, in one place (sidebar: Create > My media).
   get "media", to: "media#index", as: :media
 
-  # The Admin dashboard, for users with admin set (sidebar: Admin).
+  # The Admin dashboard: its own accounts and login (/admin/sign_in), apart from the user app.
+  devise_for :admins, path: "admin", skip: %i[registrations passwords], controllers: { sessions: "admin/sessions" }
   namespace :admin do
     root "dashboard#show"
+    get "analytics", to: "analytics#show", as: :analytics
     resources :users, only: %i[index show] do
-      member do
-        post :credits
-        patch :admin
-      end
+      post :credits, on: :member
     end
     resources :projects, only: :index
     resources :jobs, only: :index do

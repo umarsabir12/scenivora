@@ -1,13 +1,11 @@
-# The Admin dashboard (/admin): for users with admin set. Everyone else gets a plain 404, so the
-# section doesn't show it exists.
+# The Admin dashboard (/admin): its own accounts (Admin) and login, apart from the user app, with
+# its own layout. Signed-in users who aren't admins are sent to the admin sign-in like anyone else.
 class Admin::BaseController < ApplicationController
-  before_action :require_admin
+  skip_before_action :authenticate_user!
+  before_action :authenticate_admin!
+  layout "admin"
 
   private
-    def require_admin
-      render file: Rails.public_path.join("404.html"), status: :not_found, layout: false unless current_user.admin?
-    end
-
     # The background job queue (Solid Queue's own database), or nil where there's none (tests).
     def job_counts
       return unless SolidQueue::Record.connection.data_source_exists?(SolidQueue::FailedExecution.table_name)

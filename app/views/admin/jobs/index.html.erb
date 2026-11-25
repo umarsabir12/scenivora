@@ -1,7 +1,7 @@
 <% content_for :title, "Jobs · Admin · Scenivora" %>
 <%# Admin > Jobs: the background queue's counts and the failed jobs, each with its error and Retry. %>
-<div class="studio mx-auto max-w-6xl space-y-6">
-  <%= render "admin/nav", title: "Jobs", heading: "Background jobs" %>
+<div class="studio space-y-6">
+  <%= render "admin/heading", title: "Jobs", heading: "Background jobs" %>
 
   <% if @jobs.nil? %>
     <p class="rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 text-sm text-zinc-400">The job queue isn't available here.</p>

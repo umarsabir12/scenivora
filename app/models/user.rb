@@ -12,9 +12,6 @@ class User < ApplicationRecord
 
   normalizes :email, with: ->(email) { email.strip.downcase }
 
-  # admin: true for whoever runs the app; they also get the Admin dashboard (/admin).
-  scope :admins, -> { where(admin: true) }
-
   validates :credits_balance, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
 
   # Takes credits for a paid action. Locks the user row so two requests can't spend the same credits.

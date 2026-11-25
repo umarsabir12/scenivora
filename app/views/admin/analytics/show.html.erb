@@ -1,0 +1,75 @@
+<% content_for :title, "Analytics · Admin · Scenivora" %>
+<%# Admin > Analytics: the last 30 days day by day, how far projects get, what a finished video costs,
+    the video types picked, spend per provider and the users who cost the most. %>
+<% card = "rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5" %>
+<% label = ->(text) { tag.h2(text, class: "studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500") } %>
+<% count = ->(value) { number_with_delimiter(value) } %>
+<div class="studio space-y-6">
+  <%= render "admin/heading", title: "Analytics", heading: "Last #{Admin::AnalyticsController::DAYS} days" %>
+
+  <section class="grid gap-4 lg:grid-cols-2" aria-label="Day by day">
+    <%= render "admin/analytics/daily", title: "AI spend", series: @daily[:spend], format: ->(value) { usd(value) },
+          reference: [ Admin::DashboardController::DAILY_BUDGET_USD, "budget #{usd(Admin::DashboardController::DAILY_BUDGET_USD)}" ] %>
+    <%= render "admin/analytics/daily", title: "Credits used by users", series: @daily[:credits_used], format: count %>
+    <%= render "admin/analytics/daily", title: "Projects made", series: @daily[:projects], format: count %>
+    <%= render "admin/analytics/daily", title: "Studio results made", series: @daily[:studio], format: count %>
+    <%= render "admin/analytics/daily", title: "Sign-ups", series: @daily[:signups], format: count %>
+
+    <%# How far projects get %>
+    <div class="<%= card %>">
+      <%= label.call("How far projects get · all time") %>
+      <% first = [ @funnel.first.last, 1 ].max %>
+      <ul class="mt-4 space-y-3" role="list">
+        <% @funnel.each do |name, value| %>
+          <li>
+            <div class="flex justify-between gap-3 text-sm"><span class="text-zinc-300"><%= name %></span>
+              <span class="studio-mono text-zinc-100"><%= value %> <span class="text-[10px] text-zinc-500"><%= (value * 100.0 / first).round %>%</span></span></div>
+            <div class="mt-1 h-2 rounded-full bg-white/[.04]"><div class="h-full rounded-full bg-[#f4b545]" style="width: <%= (value * 100.0 / first).round(1) %>%"></div></div>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+  </section>
+
+  <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div class="<%= card %>">
+      <%= label.call("AI cost per finished video") %>
+      <dl class="mt-3 space-y-2">
+        <% @cost_per_video.each do |name, cost| %>
+          <div class="flex items-baseline justify-between gap-3"><dt class="text-sm text-zinc-400"><%= name %></dt>
+            <dd class="studio-display text-2xl font-extrabold text-white"><%= cost ? usd(cost) : "—" %></dd></div>
+        <% end %>
+      </dl>
+      <p class="mt-2 text-[11px] text-zinc-500">Average over rendered projects; the budget is $0.50 a run.</p>
+    </div>
+    <div class="<%= card %>">
+      <%= label.call("Video types picked") %>
+      <ul class="mt-3 space-y-1.5 text-sm" role="list">
+        <% @types.each do |name, value| %>
+          <li class="flex justify-between gap-3"><span class="text-zinc-400"><%= name %></span><span class="studio-mono text-zinc-200"><%= value %></span></li>
+        <% end %>
+      </ul>
+    </div>
+    <div class="<%= card %>">
+      <%= label.call("AI spend per provider · 30 days") %>
+      <ul class="mt-3 space-y-1.5 text-sm" role="list">
+        <% @providers.each do |name, cost| %>
+          <li class="flex justify-between gap-3"><span class="text-zinc-400"><%= name.titleize %></span><span class="studio-mono text-zinc-200"><%= usd(cost) %></span></li>
+        <% end %>
+        <% if @providers.empty? %><li class="text-zinc-500">No AI calls.</li><% end %>
+      </ul>
+    </div>
+    <div class="<%= card %>">
+      <%= label.call("Users who cost the most · 30 days") %>
+      <ul class="mt-3 space-y-1.5 text-sm" role="list">
+        <% @top_users.each do |user, cost| %>
+          <li class="flex justify-between gap-3">
+            <%= link_to user.email, admin_user_path(user), class: "truncate text-zinc-400 hover:text-white" %>
+            <span class="studio-mono shrink-0 text-zinc-200"><%= usd(cost) %></span>
+          </li>
+        <% end %>
+        <% if @top_users.empty? %><li class="text-zinc-500">No AI calls.</li><% end %>
+      </ul>
+    </div>
+  </section>
+</div>

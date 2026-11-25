@@ -1,5 +1,5 @@
 # Admin > Users: everyone who signed up, with their credits and what they've made and cost; one
-# user's page adds or removes credits and makes them an admin (or not).
+# user's page adds or removes credits.
 class Admin::UsersController < Admin::BaseController
   before_action :set_user, except: :index
 
@@ -25,14 +25,6 @@ class Admin::UsersController < Admin::BaseController
     changed = @user.adjust_credits_by_admin!(amount)
     redirect_to admin_user_path(@user),
                 notice: "#{changed.negative? ? "Removed" : "Added"} #{helpers.pluralize(changed.abs, "credit")}. Balance: #{@user.reload.credits_balance}."
-  end
-
-  # Makes the user an admin, or not. An admin can't remove their own admin.
-  def admin
-    return redirect_to(admin_user_path(@user), alert: "You can't remove your own admin.") if @user == current_user
-
-    @user.update!(admin: params[:admin] == "1")
-    redirect_to admin_user_path(@user), notice: @user.admin? ? "#{@user.email} is now an admin." : "#{@user.email} is no longer an admin."
   end
 
   private

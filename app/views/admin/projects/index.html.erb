@@ -1,7 +1,7 @@
 <% content_for :title, "Projects · Admin · Scenivora" %>
 <%# Admin > Projects: every user's projects, newest first, filtered by status. %>
-<div class="studio mx-auto max-w-6xl space-y-6">
-  <%= render "admin/nav", title: "Projects", heading: "Projects" %>
+<div class="studio space-y-6">
+  <%= render "admin/heading", title: "Projects", heading: "Projects" %>
 
   <nav class="flex flex-wrap gap-1.5" aria-label="Filter by status">
     <% [ [ "All", nil, @counts.values.sum ] ].concat(Project.statuses.keys.map { |status| [ status.humanize, status, @counts.fetch(status, 0) ] }).each do |name, status, count| %>

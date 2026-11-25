@@ -571,21 +571,27 @@ read from `Media::Ffmpeg::LOUDNESS`, the filler cut-off from `Media::Fillers::MO
 narrators (`Ai::SpeechGenerator::VOICES`), **Studios** and the house rules. The page shows no prices
 or costs until pricing is decided; the Pricing page has them.
 
-### Admin dashboard (sidebar: Admin, `/admin`)
+### Admin dashboard (`/admin`, its own login)
 
-For users with `admin` set (`bin/rails "admin:create[email]"` makes one, creating the user with a
-random password if new; an admin can make others admins on a user's page). Everyone else gets a 404.
-`Admin::BaseController` guards it; the tabs are:
+Separate from the user app: admins are their own accounts (`Admin`, Devise, no sign-up or password
+reset) and sign in at `/admin/sign_in`; `bin/rails "admin:create[email]"` makes one with a random
+password. The dashboard has its own layout (`layouts/admin`: a top bar with the tabs, the admin and
+Sign out; no user sidebar or credits). A signed-in user is sent to the admin sign-in like anyone
+else, and an admin isn't signed in to the user app. `Admin::BaseController` guards it; the tabs are:
 
 - **Dashboard** (`Admin::DashboardController`): AI spend today, 7 and 30 days, and per day for 14
   days against the $1-a-day budget; what the spend went on (top 10 operations); users, new this week,
   and credits they hold; projects by status, Shorts and YouTube uploads; studio results; the job
   queue; the newest projects with their AI cost.
+- **Analytics** (`Admin::AnalyticsController`): the last 30 days day by day (AI spend against the
+  budget, credits used by users, projects made, studio results, sign-ups; each bar has a tooltip and
+  the numbers are in a table for screen readers), how far projects get (made, script written,
+  rendered, on YouTube), the average AI cost of a finished Short and long video, the video types
+  picked, spend per provider and the users who cost the most.
 - **Users**: everyone, with credits, projects, studio results and AI cost over 30 days (a cost counts
   for a user through its project or creation too, `ApiUsage.sum_by_user`). A user's page adds or
   removes credits (`User#adjust_credits_by_admin!`, shown in their history as added or removed by
-  Scenivora, never below zero), makes them an admin or not (never your own), and lists their
-  projects and credit history.
+  Scenivora, never below zero) and lists their projects and credit history.
 - **Projects**: every user's projects, filtered by status, with AI cost and whether they went to YouTube.
 - **Jobs**: Solid Queue's counts and failed jobs with their error and **Retry** (asks first, as a
   paid job may cost again). Shows "not available" where there's no queue database (tests).

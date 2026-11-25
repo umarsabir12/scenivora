@@ -5,8 +5,8 @@
 <% label = ->(text) { tag.p(text, class: "studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500") } %>
 <% budget = Admin::DashboardController::DAILY_BUDGET_USD %>
 
-<div class="studio mx-auto max-w-6xl space-y-6">
-  <%= render "admin/nav", title: "Dashboard", heading: safe_join([ "Running ", tag.span("Scenivora", class: "bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent") ]) %>
+<div class="studio space-y-6">
+  <%= render "admin/heading", title: "Dashboard", heading: safe_join([ "Running ", tag.span("Scenivora", class: "bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent") ]) %>
 
   <%# The headline numbers %>
   <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Totals">

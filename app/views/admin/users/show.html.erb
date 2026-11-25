@@ -1,10 +1,10 @@
 <% content_for :title, "#{@user.email} · Admin · Scenivora" %>
-<%# Admin > one user: their balance with add or remove credits, admin on or off, their projects and
-    their credit history. %>
+<%# Admin > one user: their balance with add or remove credits, what they cost and made, their
+    projects and their credit history. %>
 <% card = "rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5" %>
 <% label = ->(text) { tag.p(text, class: "studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500") } %>
-<div class="studio mx-auto max-w-6xl space-y-6">
-  <%= render "admin/nav", title: "Users", heading: tag.span(@user.email, class: "break-all text-3xl sm:text-4xl") %>
+<div class="studio space-y-6">
+  <%= render "admin/heading", title: "Users", heading: tag.span(@user.email, class: "break-all text-3xl sm:text-4xl") %>
 
   <section class="grid gap-4 md:grid-cols-3">
     <div class="<%= card %>">
@@ -24,15 +24,9 @@
       <p class="mt-1.5 text-xs text-zinc-500">Joined <%= @user.created_at.to_date.to_fs(:long) %></p>
     </div>
     <div class="<%= card %>">
-      <%= label.call("Admin") %>
-      <p class="mt-2 text-sm text-zinc-300"><%= @user.admin? ? "Can open this dashboard and manage every user." : "A normal user." %></p>
-      <% if @user == current_user %>
-        <p class="mt-3 text-xs text-zinc-500">That's you. Another admin can remove your admin.</p>
-      <% else %>
-        <%= button_to (@user.admin? ? "Remove admin" : "Make admin"), admin_admin_user_path(@user), method: :patch, params: { admin: @user.admin? ? "0" : "1" },
-              form: { class: "mt-3", data: { turbo_confirm: @user.admin? ? "Remove #{@user.email}'s admin?" : "Make #{@user.email} an admin? They can then manage every user." } },
-              class: "rounded-lg border border-white/15 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-zinc-200 hover:border-white/40 hover:text-white" %>
-      <% end %>
+      <%= label.call("Made") %>
+      <p class="studio-display mt-2 text-4xl font-extrabold text-white"><%= @user.projects.count %></p>
+      <p class="mt-1.5 text-xs text-zinc-500"><%= pluralize(@user.projects.rendered.count, "video") %> rendered · <%= pluralize(@user.creations.count, "studio result") %></p>
     </div>
   </section>
 
