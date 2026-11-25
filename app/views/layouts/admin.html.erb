@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en" class="dark h-full">
-  <%# The Admin dashboard's own layout, apart from the user app: a top bar with the admin tabs, the
+<html lang="en" class="h-full">
+  <%# The Admin dashboard's own light layout, apart from the (dark) user app: a top bar with the admin tabs, the
       signed-in admin and Sign out. Signed out (the sign-in page), only the brand shows. %>
   <head>
     <title><%= content_for(:title) || "Admin · Scenivora" %></title>
@@ -20,12 +20,12 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="min-h-full bg-[#090a0e] text-zinc-100 antialiased">
-    <header class="sticky top-0 z-20 border-b border-white/[.06] bg-[#090a0e]/90 backdrop-blur">
+  <body class="min-h-full bg-[#f5f6f8] text-zinc-900 antialiased">
+    <header class="sticky top-0 z-20 border-b border-zinc-200 bg-white/90 backdrop-blur">
       <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6 lg:px-8">
         <%= link_to (admin_signed_in? ? admin_root_path : new_admin_session_path), class: "flex items-center gap-3", aria: { label: "Scenivora Admin" } do %>
-          <%= render "layouts/logo", size: "1.2rem" %>
-          <span class="studio-mono rounded-md border border-red-400/30 bg-red-500/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[.2em] text-red-300">Admin</span>
+          <%= render "layouts/logo", size: "1.2rem", ink: "#18181b" %>
+          <span class="studio-mono rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[.2em] text-red-600">Admin</span>
         <% end %>
 
         <% if admin_signed_in? %>
@@ -34,20 +34,22 @@
           <nav class="order-last flex w-full gap-1 overflow-x-auto md:order-none md:w-auto" aria-label="Admin">
             <% tabs.each do |label, (path, name)| %>
               <%= link_to label, path, aria: { current: ("page" if controller_name == name) },
-                    class: "shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium transition #{controller_name == name ? "bg-white/10 text-white" : "text-zinc-400 hover:text-white"}" %>
+                    class: "shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium transition #{controller_name == name ? "bg-zinc-900 text-zinc-50" : "text-zinc-600 hover:text-zinc-900"}" %>
             <% end %>
           </nav>
           <div class="ml-auto flex items-center gap-3">
             <span class="hidden truncate text-xs text-zinc-500 sm:inline"><%= current_admin.email %></span>
             <%= button_to "Sign out", destroy_admin_session_path, method: :delete,
-                  class: "rounded-lg border border-white/10 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/30 hover:text-white" %>
+                  class: "rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-400 hover:text-zinc-900" %>
           </div>
         <% end %>
       </div>
     </header>
 
     <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <%= render "layouts/flash" %>
+      <% flash.each do |type, message| %>
+        <p class="mb-5 rounded-lg border px-4 py-3 text-sm font-medium <%= type.to_s == "alert" ? "border-red-200 bg-red-50 text-red-700" : "border-emerald-200 bg-emerald-50 text-emerald-700" %>" role="status"><%= message %></p>
+      <% end %>
       <%= yield %>
     </main>
   </body>

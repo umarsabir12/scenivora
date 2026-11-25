@@ -575,7 +575,7 @@ or costs until pricing is decided; the Pricing page has them.
 
 Separate from the user app: admins are their own accounts (`Admin`, Devise, no sign-up or password
 reset) and sign in at `/admin/sign_in`; `bin/rails "admin:create[email]"` makes one with a random
-password. The dashboard has its own layout (`layouts/admin`: a top bar with the tabs, the admin and
+password. The dashboard has its own light layout (`layouts/admin`: a top bar with the tabs, the admin and
 Sign out; no user sidebar or credits). A signed-in user is sent to the admin sign-in like anyone
 else, and an admin isn't signed in to the user app. `Admin::BaseController` guards it; the tabs are:
 

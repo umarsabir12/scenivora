@@ -1,12 +1,12 @@
 <% content_for :title, "Admin · Scenivora" %>
 <%# The Admin dashboard's front page: provider spend against the daily budget, users and credits,
     projects, studio results, the job queue, and the newest projects. %>
-<% card = "rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5" %>
+<% card = "rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm" %>
 <% label = ->(text) { tag.p(text, class: "studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500") } %>
 <% budget = Admin::DashboardController::DAILY_BUDGET_USD %>
 
 <div class="studio space-y-6">
-  <%= render "admin/heading", title: "Dashboard", heading: safe_join([ "Running ", tag.span("Scenivora", class: "bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent") ]) %>
+  <%= render "admin/heading", title: "Dashboard", heading: safe_join([ "Running ", tag.span("Scenivora", class: "bg-gradient-to-r from-amber-600 to-violet-600 bg-clip-text text-transparent") ]) %>
 
   <%# The headline numbers %>
   <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Totals">
@@ -16,8 +16,8 @@
          [ "Credits held by users", number_with_delimiter(@users[:credits]), "about #{usd(@users[:credits] / 100.0)} at 1 credit = 1¢", false ] ].each do |name, value, note, over| %>
       <div class="<%= card %>">
         <%= label.call(name) %>
-        <p class="studio-display mt-2 text-4xl font-extrabold leading-none <%= over ? "text-red-300" : "text-white" %>"><%= value %></p>
-        <p class="mt-1.5 text-xs <%= over ? "text-red-300" : "text-zinc-500" %>"><%= note %></p>
+        <p class="studio-display mt-2 text-4xl font-extrabold leading-none <%= over ? "text-red-600" : "text-zinc-900" %>"><%= value %></p>
+        <p class="mt-1.5 text-xs <%= over ? "text-red-600" : "text-zinc-500" %>"><%= note %></p>
       </div>
     <% end %>
   </section>
@@ -34,11 +34,11 @@
         <% @daily.each do |day, cost| %>
           <li class="grid grid-cols-[4.5rem_minmax(0,1fr)_4rem] items-center gap-3 text-xs">
             <span class="studio-mono text-zinc-500"><%= day == Date.current ? "Today" : day.strftime("%a %-d") %></span>
-            <span class="relative h-2.5 rounded-full bg-white/[.04]">
-              <span class="absolute inset-y-0 left-0 rounded-full <%= cost > budget ? "bg-red-400" : "bg-[#f4b545]" %>" style="width: <%= (cost / top * 100).round(1) %>%"></span>
-              <span class="absolute inset-y-[-3px] w-px bg-white/30" style="left: <%= (budget / top * 100).round(1) %>%" aria-hidden="true"></span>
+            <span class="relative h-2.5 rounded-full bg-zinc-100">
+              <span class="absolute inset-y-0 left-0 rounded-full <%= cost > budget ? "bg-red-500" : "bg-[#d97706]" %>" style="width: <%= (cost / top * 100).round(1) %>%"></span>
+              <span class="absolute inset-y-[-3px] w-px bg-zinc-400" style="left: <%= (budget / top * 100).round(1) %>%" aria-hidden="true"></span>
             </span>
-            <span class="studio-mono text-right <%= cost > budget ? "text-red-300" : "text-zinc-300" %>"><%= usd(cost) %></span>
+            <span class="studio-mono text-right <%= cost > budget ? "text-red-600" : "text-zinc-700" %>"><%= usd(cost) %></span>
           </li>
         <% end %>
       </ul>
@@ -51,11 +51,11 @@
         <p class="mt-4 text-sm text-zinc-500">No AI calls yet.</p>
       <% else %>
         <table class="mt-3 w-full text-sm">
-          <tbody class="divide-y divide-white/5">
+          <tbody class="divide-y divide-zinc-100">
             <% @by_operation.each do |operation, cost| %>
               <tr>
-                <td class="py-1.5 text-zinc-300"><%= operation %></td>
-                <td class="studio-mono py-1.5 text-right text-zinc-100"><%= usd(cost) %></td>
+                <td class="py-1.5 text-zinc-700"><%= operation %></td>
+                <td class="studio-mono py-1.5 text-right text-zinc-900"><%= usd(cost) %></td>
               </tr>
             <% end %>
           </tbody>
@@ -67,13 +67,13 @@
   <section class="grid gap-4 md:grid-cols-3">
     <div class="<%= card %>">
       <%= label.call("Projects") %>
-      <p class="studio-display mt-2 text-3xl font-extrabold text-white"><%= @projects.values.sum %></p>
+      <p class="studio-display mt-2 text-3xl font-extrabold text-zinc-900"><%= @projects.values.sum %></p>
       <p class="mt-1 text-xs text-zinc-500"><%= pluralize(@shorts, "Short") %> · <%= @uploads %> sent to YouTube</p>
       <ul class="mt-3 space-y-1 text-xs" role="list">
         <% Project.statuses.each_key do |status| %>
           <li class="flex justify-between gap-3">
-            <%= link_to status.humanize, admin_projects_path(status: status), class: "text-zinc-400 hover:text-white" %>
-            <span class="studio-mono text-zinc-200"><%= @projects.fetch(status, 0) %></span>
+            <%= link_to status.humanize, admin_projects_path(status: status), class: "text-zinc-600 hover:text-zinc-900" %>
+            <span class="studio-mono text-zinc-800"><%= @projects.fetch(status, 0) %></span>
           </li>
         <% end %>
       </ul>
@@ -82,21 +82,21 @@
       <%= label.call("Studio results") %>
       <ul class="mt-3 space-y-1 text-sm" role="list">
         <% { "video" => "Video clips", "image" => "Images", "speech" => "Voice-overs", "film" => "Joined films" }.each do |kind, name| %>
-          <li class="flex justify-between gap-3"><span class="text-zinc-400"><%= name %></span><span class="studio-mono text-zinc-200"><%= @studio.fetch(kind, 0) %></span></li>
+          <li class="flex justify-between gap-3"><span class="text-zinc-600"><%= name %></span><span class="studio-mono text-zinc-800"><%= @studio.fetch(kind, 0) %></span></li>
         <% end %>
       </ul>
     </div>
     <div class="<%= card %>">
       <div class="flex items-baseline justify-between gap-3">
         <%= label.call("Background jobs") %>
-        <%= link_to "Open →", admin_jobs_path, class: "text-xs font-medium text-[#f0b95a] hover:text-amber-300" %>
+        <%= link_to "Open →", admin_jobs_path, class: "text-xs font-medium text-amber-700 hover:text-amber-800" %>
       </div>
       <% if @jobs %>
         <ul class="mt-3 space-y-1 text-sm" role="list">
           <% @jobs.each do |state, count| %>
             <li class="flex justify-between gap-3">
-              <span class="<%= state == :failed && count.positive? ? "text-red-300" : "text-zinc-400" %>"><%= state.to_s.humanize %></span>
-              <span class="studio-mono <%= state == :failed && count.positive? ? "text-red-300" : "text-zinc-200" %>"><%= count %></span>
+              <span class="<%= state == :failed && count.positive? ? "text-red-600" : "text-zinc-600" %>"><%= state.to_s.humanize %></span>
+              <span class="studio-mono <%= state == :failed && count.positive? ? "text-red-600" : "text-zinc-800" %>"><%= count %></span>
             </li>
           <% end %>
         </ul>
@@ -109,7 +109,7 @@
   <section class="<%= card %>">
     <div class="flex items-baseline justify-between gap-3">
       <%= label.call("Newest projects") %>
-      <%= link_to "All projects →", admin_projects_path, class: "text-xs font-medium text-[#f0b95a] hover:text-amber-300" %>
+      <%= link_to "All projects →", admin_projects_path, class: "text-xs font-medium text-amber-700 hover:text-amber-800" %>
     </div>
     <%= render "admin/projects/table", projects: @recent, costs: @costs %>
   </section>

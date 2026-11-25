@@ -3,23 +3,23 @@
 <div class="studio space-y-6">
   <%= render "admin/heading", title: "Users", heading: "Users" %>
 
-  <section class="rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5">
+  <section class="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
     <div class="overflow-x-auto">
       <table class="w-full min-w-[40rem] text-left text-sm">
         <thead class="studio-mono text-[10px] uppercase tracking-[.14em] text-zinc-500">
           <tr><th class="py-2 pr-3 font-normal">Email</th><th class="py-2 pr-3 text-right font-normal">Credits</th><th class="py-2 pr-3 text-right font-normal">Projects</th>
               <th class="py-2 pr-3 text-right font-normal">Studio results</th><th class="py-2 pr-3 text-right font-normal">AI cost · 30 days</th><th class="py-2 font-normal">Joined</th></tr>
         </thead>
-        <tbody class="divide-y divide-white/5">
+        <tbody class="divide-y divide-zinc-100">
           <% @users.each do |user| %>
             <tr id="<%= dom_id(user, :admin) %>">
               <td class="py-2 pr-3">
-                <%= link_to user.email, admin_user_path(user), class: "font-medium text-zinc-100 hover:text-[#f4b545]" %>
+                <%= link_to user.email, admin_user_path(user), class: "font-medium text-zinc-900 hover:text-[#f4b545]" %>
               </td>
-              <td class="studio-mono py-2 pr-3 text-right text-zinc-200"><%= number_with_delimiter(user.credits_balance) %></td>
-              <td class="studio-mono py-2 pr-3 text-right text-zinc-300"><%= @projects.fetch(user.id, 0) %></td>
-              <td class="studio-mono py-2 pr-3 text-right text-zinc-300"><%= @creations.fetch(user.id, 0) %></td>
-              <td class="studio-mono py-2 pr-3 text-right text-zinc-200"><%= usd(@spend.fetch(user.id, 0)) %></td>
+              <td class="studio-mono py-2 pr-3 text-right text-zinc-800"><%= number_with_delimiter(user.credits_balance) %></td>
+              <td class="studio-mono py-2 pr-3 text-right text-zinc-700"><%= @projects.fetch(user.id, 0) %></td>
+              <td class="studio-mono py-2 pr-3 text-right text-zinc-700"><%= @creations.fetch(user.id, 0) %></td>
+              <td class="studio-mono py-2 pr-3 text-right text-zinc-800"><%= usd(@spend.fetch(user.id, 0)) %></td>
               <td class="py-2 text-xs text-zinc-500"><%= user.created_at.to_date.to_fs(:long) %></td>
             </tr>
           <% end %>

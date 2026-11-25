@@ -6,25 +6,25 @@
 <% top = [ series.values.max.to_d, reference&.first.to_d ].compact.max %>
 <% top = 1 if top.zero? %>
 <% days = series.keys %>
-<div class="rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5">
+<div class="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
   <div class="flex flex-wrap items-baseline justify-between gap-2">
     <h2 class="studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500">
       <%= title %>
-      <% if reference %><span class="ml-2 normal-case tracking-normal text-zinc-600"><span class="inline-block w-4 border-t border-dashed border-white/40 align-middle"></span> <%= reference.last %></span><% end %>
+      <% if reference %><span class="ml-2 normal-case tracking-normal text-zinc-400"><span class="inline-block w-4 border-t border-dashed border-zinc-400 align-middle"></span> <%= reference.last %></span><% end %>
     </h2>
-    <p class="studio-mono text-sm text-zinc-100"><%= format.call(series.values.sum) %> <span class="text-[10px] text-zinc-500">in <%= days.size %> days</span></p>
+    <p class="studio-mono text-sm text-zinc-900"><%= format.call(series.values.sum) %> <span class="text-[10px] text-zinc-500">in <%= days.size %> days</span></p>
   </div>
   <div class="relative mt-4 h-32" aria-hidden="true">
     <% if reference %>
-      <div class="pointer-events-none absolute inset-x-0 z-[1] border-t border-dashed border-white/40" style="bottom: <%= (reference.first / top * 100).round(1) %>%"></div>
+      <div class="pointer-events-none absolute inset-x-0 z-[1] border-t border-dashed border-zinc-400" style="bottom: <%= (reference.first / top * 100).round(1) %>%"></div>
     <% end %>
-    <div class="flex h-full items-end gap-[2px] border-b border-white/10">
+    <div class="flex h-full items-end gap-[2px] border-b border-zinc-200">
       <% series.each do |day, value| %>
         <div class="group relative flex h-full flex-1 items-end outline-none" tabindex="0">
-          <div class="w-full rounded-t-[4px] bg-[#f4b545] transition group-hover:bg-[#ffd27a] group-focus:bg-[#ffd27a]"
+          <div class="w-full rounded-t-[4px] bg-[#d97706] transition group-hover:bg-[#b45309] group-focus:bg-[#b45309]"
                style="height: <%= value.zero? ? 0 : [ (value / top * 100).round(1), 1.5 ].max %>%"></div>
-          <div class="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-white/10 bg-[#090a0e] px-2 py-1 text-[11px] text-zinc-100 shadow-lg group-hover:block group-focus:block">
-            <span class="text-zinc-400"><%= day.strftime("%a %-d %b") %></span> · <%= format.call(value) %>
+          <div class="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] text-zinc-900 shadow-lg group-hover:block group-focus:block">
+            <span class="text-zinc-600"><%= day.strftime("%a %-d %b") %></span> · <%= format.call(value) %>
           </div>
         </div>
       <% end %>
