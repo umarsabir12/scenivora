@@ -571,6 +571,27 @@ read from `Media::Ffmpeg::LOUDNESS`, the filler cut-off from `Media::Fillers::MO
 narrators (`Ai::SpeechGenerator::VOICES`), **Studios** and the house rules. The page shows no prices
 or costs until pricing is decided; the Pricing page has them.
 
+### Admin dashboard (sidebar: Admin, `/admin`)
+
+For users with `admin` set (`bin/rails "admin:create[email]"` makes one, creating the user with a
+random password if new; an admin can make others admins on a user's page). Everyone else gets a 404.
+`Admin::BaseController` guards it; the tabs are:
+
+- **Dashboard** (`Admin::DashboardController`): AI spend today, 7 and 30 days, and per day for 14
+  days against the $1-a-day budget; what the spend went on (top 10 operations); users, new this week,
+  and credits they hold; projects by status, Shorts and YouTube uploads; studio results; the job
+  queue; the newest projects with their AI cost.
+- **Users**: everyone, with credits, projects, studio results and AI cost over 30 days (a cost counts
+  for a user through its project or creation too, `ApiUsage.sum_by_user`). A user's page adds or
+  removes credits (`User#adjust_credits_by_admin!`, shown in their history as added or removed by
+  Scenivora, never below zero), makes them an admin or not (never your own), and lists their
+  projects and credit history.
+- **Projects**: every user's projects, filtered by status, with AI cost and whether they went to YouTube.
+- **Jobs**: Solid Queue's counts and failed jobs with their error and **Retry** (asks first, as a
+  paid job may cost again). Shows "not available" where there's no queue database (tests).
+
+Nothing in the dashboard deletes anything.
+
 ### Single tools (sidebar: Create)
 
 **My media** (Create > My media, `/media`, `MediaController`) shows everything finished in the

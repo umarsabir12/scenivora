@@ -1,0 +1,31 @@
+<% content_for :title, "Users · Admin · Scenivora" %>
+<%# Admin > Users: everyone who signed up, with their credits, what they've made and what they cost. %>
+<div class="studio mx-auto max-w-6xl space-y-6">
+  <%= render "admin/nav", title: "Users", heading: "Users" %>
+
+  <section class="rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[40rem] text-left text-sm">
+        <thead class="studio-mono text-[10px] uppercase tracking-[.14em] text-zinc-500">
+          <tr><th class="py-2 pr-3 font-normal">Email</th><th class="py-2 pr-3 text-right font-normal">Credits</th><th class="py-2 pr-3 text-right font-normal">Projects</th>
+              <th class="py-2 pr-3 text-right font-normal">Studio results</th><th class="py-2 pr-3 text-right font-normal">AI cost · 30 days</th><th class="py-2 font-normal">Joined</th></tr>
+        </thead>
+        <tbody class="divide-y divide-white/5">
+          <% @users.each do |user| %>
+            <tr id="<%= dom_id(user, :admin) %>">
+              <td class="py-2 pr-3">
+                <%= link_to user.email, admin_user_path(user), class: "font-medium text-zinc-100 hover:text-[#f4b545]" %>
+                <% if user.admin? %><span class="studio-mono ml-2 rounded bg-[#f4b545]/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-[#f4b545]">Admin</span><% end %>
+              </td>
+              <td class="studio-mono py-2 pr-3 text-right text-zinc-200"><%= number_with_delimiter(user.credits_balance) %></td>
+              <td class="studio-mono py-2 pr-3 text-right text-zinc-300"><%= @projects.fetch(user.id, 0) %></td>
+              <td class="studio-mono py-2 pr-3 text-right text-zinc-300"><%= @creations.fetch(user.id, 0) %></td>
+              <td class="studio-mono py-2 pr-3 text-right text-zinc-200"><%= usd(@spend.fetch(user.id, 0)) %></td>
+              <td class="py-2 text-xs text-zinc-500"><%= user.created_at.to_date.to_fs(:long) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

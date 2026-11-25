@@ -1,0 +1,19 @@
+<%# The Admin dashboard's heading and tabs. %>
+<% tabs = { "Dashboard" => [ admin_root_path, "dashboard" ], "Users" => [ admin_users_path, "users" ],
+            "Projects" => [ admin_projects_path, "projects" ], "Jobs" => [ admin_jobs_path, "jobs" ] } %>
+<header class="space-y-4">
+  <div>
+    <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Admin · <%= title %>
+    </p>
+    <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
+      <%= heading %>
+    </h1>
+  </div>
+  <nav class="inline-flex flex-wrap gap-1 rounded-xl border border-white/10 bg-black/20 p-1" aria-label="Admin">
+    <% tabs.each do |label, (path, name)| %>
+      <%= link_to label, path, aria: { current: ("page" if controller_name == name) },
+            class: "rounded-lg px-3 py-1.5 text-sm font-medium transition #{controller_name == name ? "bg-[#f4b545] text-zinc-950" : "text-zinc-300 hover:text-white"}" %>
+    <% end %>
+  </nav>
+</header>

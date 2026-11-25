@@ -19,6 +19,8 @@ module CreditsHelper
     "create_speech" => "Text to speech",
     "create_speech_refund" => "Refund: speech failed",
     "manual_grant" => "Credits added",
+    "admin_grant" => "Credits added by Scenivora",
+    "admin_removal" => "Credits removed by Scenivora",
     "dev_test_grant" => "Credits added"
   }.freeze
 

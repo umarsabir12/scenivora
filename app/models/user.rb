@@ -12,6 +12,9 @@ class User < ApplicationRecord
 
   normalizes :email, with: ->(email) { email.strip.downcase }
 
+  # admin: true for whoever runs the app; they also get the Admin dashboard (/admin).
+  scope :admins, -> { where(admin: true) }
+
   validates :credits_balance, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
 
   # Takes credits for a paid action. Locks the user row so two requests can't spend the same credits.
@@ -21,6 +24,15 @@ class User < ApplicationRecord
 
       change_credits!(-amount, reason: reason, project: project)
     end
+  end
+
+  # An admin's change from the Admin dashboard: adds credits, or takes them away (never below zero).
+  def adjust_credits_by_admin!(amount)
+    with_lock do
+      amount = -credits_balance if amount.negative? && -amount > credits_balance
+      change_credits!(amount, reason: amount.negative? ? "admin_removal" : "admin_grant", project: nil) unless amount.zero?
+    end
+    amount
   end
 
   # Adds credits: a grant, or a refund after a failed paid action.

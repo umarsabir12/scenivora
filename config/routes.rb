@@ -14,6 +14,21 @@ Rails.application.routes.draw do
   # Everything made in the studios, in one place (sidebar: Create > My media).
   get "media", to: "media#index", as: :media
 
+  # The Admin dashboard, for users with admin set (sidebar: Admin).
+  namespace :admin do
+    root "dashboard#show"
+    resources :users, only: %i[index show] do
+      member do
+        post :credits
+        patch :admin
+      end
+    end
+    resources :projects, only: :index
+    resources :jobs, only: :index do
+      post :retry, on: :member
+    end
+  end
+
   # Single tools (sidebar's Create group): /create/speech, /create/image, ...
   scope "create/:kind", constraints: { kind: Regexp.union(CreationModels::KINDS) } do
     get "/", to: "creations#index", as: :creations
