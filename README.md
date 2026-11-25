@@ -400,7 +400,10 @@ skipped). Each step's time is recorded
    errors are retried. The first 2 scenes (the hook) and scenes marked `prefer: video` also look for
    video (360p or better): first in the Commons categories of the scene's articles, then with the
    planner's own queries, where the title must share a real word with the query.
-5. **Scoring** (`Media::CandidateScore`, free, no AI): scores every candidate from what Wikimedia says
+5. **Scoring** (`Media::CandidateScore`, free, no AI): first drops joke edits, parodies and fan art
+   (`CandidateScore.not_real?`, from the name, description and categories: an emu-headed general
+   "humorously edited ... to parody the Great Emu War" once passed the picture check; the scout's
+   finds are dropped the same way), then scores every candidate from what Wikimedia says
    about it and keeps only the best 4 that score at least 6 (`MAX_CHECKED`, `MIN_SCORE`), so the paid
    picture check sees fewer, better pictures. Points for words the scene's search terms, names and
    visual intent share with the file name (worth most), categories and description; for coming from
@@ -717,7 +720,10 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
   prompt leaves out quoted text. The scene planner is told to avoid visuals that need writing, but
   still asked for them in 4 of 17 scenes, so a drawn look's prompt also drops such phrases in code
   (`Scene#without_writing`: "with the formula written on it" goes, "handwritten" becomes "blank", a
-  diagram becomes "a simple drawing"). Image studio and Video
+  diagram becomes "a simple drawing"). In any look, a picture idea that is itself writing (a newspaper
+  or headline, a telegram, petition, letter, document or poster: `Scene::TEXT_SUBJECT`) becomes "the
+  people and place of this moment, with no writing in view" plus the narration, as a newspaper
+  headline came out as a fake front page of garbled text. Image studio and Video
   studio share them; each adds its own style text to the prompt (`STYLE_RULES`, and the video
   versions in `Ai::VideoGenerator`). "Your own style" is for projects only.
 - A `Creation` row holds the tool, model, prompt, options (voice, speed; style, size; style, shape,

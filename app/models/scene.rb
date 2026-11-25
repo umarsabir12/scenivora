@@ -61,6 +61,7 @@ class Scene < ApplicationRecord
   def suggested_ai_prompt
     return plan["ai_prompt"] if plan["ai_prompt"].present?
     return without_quotes(text) if plan["visual_intent"].blank?
+    return "#{TEXT_FREE_MOMENT} #{without_quotes(text)}" if plan["visual_intent"].match?(TEXT_SUBJECT)
     return without_writing(plan["visual_intent"]) if drawn_look?
 
     "#{plan["visual_intent"].strip} Period and place, from the narration: #{without_quotes(text)}"
@@ -99,6 +100,14 @@ class Scene < ApplicationRecord
     def drawn_look?
       [ *Ai::ImageGenerator::DRAWN_LOOKS, Ai::ImageGenerator::CUSTOM_LOOK ].include?(ai_style)
     end
+
+    # A picture idea whose subject is itself writing. An AI image of it comes out as scribbled
+    # pseudo-words, in any look: the Emu War Short's "a contemporary newspaper headline referencing the
+    # 'emu war'" became a fake front page of garbled text. Such a scene shows its moment instead.
+    TEXT_SUBJECT = /\b(?:newspapers?|headlines?|front\s+pages?|telegrams?|petitions?|letters?\s+(?:to|from)|
+                    documents?|manuscripts?|posters?|leaflets?|pamphlets?|placards?|banners?\s+reading|book\s+pages?|
+                    road\s+signs?|shop\s+signs?|signposts?)\b/ix
+    TEXT_FREE_MOMENT = "The people and place of this moment, with no newspapers, letters, signs or any writing in view:".freeze
 
     # Phrases that ask a drawn picture for writing: clauses like "with the formula written on it" go,
     # "handwritten" becomes "blank" and a diagram or formula becomes a simple drawing. The planner is

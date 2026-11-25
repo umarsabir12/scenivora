@@ -30,6 +30,11 @@ module Media
     OFF_KINDS = %w[map diagram chart graph logo stamp coin banknote signature seal flag grave tomb plaque
                    marker poster cover album screenshot].freeze
     OFF_KIND_PENALTY = 3.0
+    # Joke edits, parodies and fan art: never what happened, whatever the scene. The Emu War Short's
+    # last scene got "Emu_Commander.jpg" (a general's photo with an emu's head, "humorously edited ...
+    # to parody the Great Emu War"), and the picture check let it through.
+    NOT_REAL = /\b(?:humou?r(?:ous(?:ly)?)?|parod(?:y|ies|ying)|satir(?:e|ical)|photoshopp?(?:ed)?|photo\s*manipulat\w*|
+                 (?:digitally\s+)?edited\s+photo\w*|fan\s*art|meme|joke|spoof|caricatur\w*|bird\s+heads?|worth1000)\b/ix
     # The plan names this very file ("the BostonMolassesDisaster image from Great Molasses Flood").
     NAMED_FILE_POINTS = 4.0
     MIN_NAMED_TITLE = 8
@@ -55,9 +60,17 @@ module Media
     # The candidates worth checking, best first: scored at least MIN_SCORE, no two near-copies of the
     # same picture (a series of aerial shots counts once).
     def best(candidates, limit:)
-      scored = candidates.map { |candidate| [ candidate, call(candidate) ] }.select { |_, score| score >= MIN_SCORE }
+      scored = candidates.reject { |candidate| self.class.not_real?(candidate) }
+                         .map { |candidate| [ candidate, call(candidate) ] }.select { |_, score| score >= MIN_SCORE }
       ranked = scored.each_with_index.sort_by { |(_, score), index| [ -score, index ] }.map { |(candidate, _), _| candidate }
       ranked.uniq { |candidate| self.class.series_key(candidate) }.first(limit)
+    end
+
+    # A joke edit, parody or fan art, by its name, description or categories (NOT_REAL).
+    def self.not_real?(candidate)
+      [ title_of(candidate), candidate.description, Array(candidate.categories).join(" ") ].any? do |text|
+        CGI.unescape(text.to_s).tr("_", " ").match?(NOT_REAL)
+      end
     end
 
     # A file name without its numbers, so "Old_Corfu_town_aerial_01" and "_02" are one picture.

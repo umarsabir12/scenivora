@@ -26,6 +26,17 @@ class Media::CandidateScoreTest < ActiveSupport::TestCase
     assert_operator score.call(wax), :<, Media::CandidateScore::MIN_SCORE
   end
 
+  test "joke edits, parodies and fan art are never candidates, however well they score" do
+    score = Media::CandidateScore.new(scene)
+    real = picture("Molasses Flood wreckage 1919", taken_on: "1919-01-16")
+    parody = picture("Molasses Flood wreckage 1919 commander", taken_on: "1919-01-16",
+                     description: "Humourously edited photograph to parody the Molasses Flood")
+    birdhead = picture("Molasses Flood wreckage 1919 b", categories: [ "Humans depicted with bird heads" ])
+
+    assert_equal [ real ], score.best([ parody, real, birdhead ], limit: 4)
+    assert_not Media::CandidateScore.not_real?(picture("Humane Society shelter, Boston 1919"))
+  end
+
   test "a picture from the scene's own article gains, the first article most" do
     score = Media::CandidateScore.new(scene(articles: [ "Great Molasses Flood", "North End, Boston" ]))
     plain = picture("Commercial Street 1919")

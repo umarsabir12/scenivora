@@ -395,7 +395,7 @@ class FindSceneImagesJob < ApplicationJob
       project.api_usages.create!(provider: Ai::PictureScout::PROVIDER, operation: "picture_scout",
                                  units: result.total_tokens, cost_usd: result.cost_usd)
       found = result.choice
-      return if found.nil? || used.include?(found.image_url)
+      return if found.nil? || used.include?(found.image_url) || Media::CandidateScore.not_real?(found)
 
       media = scene.images.create!(provider: found.provider, image_url: found.image_url, page_url: found.page_url,
                                    credit: found.credit, license: found.license, description: found.description,
