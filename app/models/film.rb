@@ -49,6 +49,23 @@ class Film < ApplicationRecord
     shots.select { |shot| shot.chosen_take&.draft? }
   end
 
+  # Puts the shots in the order of these ids (the filmstrip's drag and drop); ids not in the film
+  # are ignored, and shots left out keep their place after the others.
+  def reorder!(ids)
+    ordered = ids.map(&:to_i).filter_map { |id| shots.find { |shot| shot.id == id } }
+    (ordered + (shots.to_a - ordered)).each_with_index { |shot, index| shot.update_columns(position: index + 1) }
+    shots.reset
+  end
+
+  # "Finals for all": the shots without a final take that can have one made now, and those that
+  # must wait (they carry on from a shot before that has no final take yet, so their start frame
+  # would come from a test clip). Shots with no scene, or with a take being made, are left out.
+  def finals_plan
+    missing = shots.reject { |shot| shot.final? || shot.prompt.blank? || shot.making_take? }
+    waiting = missing.select { |shot| shot.starts_from_previous? && !shot.previous.final? }
+    [ missing - waiting, waiting ]
+  end
+
   # Credits for a final take of every shot, for the settings' estimate.
   def credits_for_all_final
     shots.sum(&:credits)

@@ -38,8 +38,12 @@ Rails.application.routes.draw do
   # Video studio's "Direct multiple clips": /create/video/films/1
   scope "create/video" do
     resources :films, only: %i[create show update] do
-      post :join, on: :member
+      member do
+        post :join
+        post :finals
+      end
       resources :shots, controller: "film_shots", only: %i[create update destroy] do
+        post :reorder, on: :collection
         member do
           post :take
           post :move

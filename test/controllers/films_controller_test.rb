@@ -175,9 +175,65 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
       assert_select "form[action=?] button", take_film_shot_path(film, shot, draft: "1"), text: /Test clip · 25 cr/
       assert_select "form[action=?] button", take_film_shot_path(film, shot), text: /Final take · 100 cr/
     end
-    assert_select "##{ActionView::RecordIdentifier.dom_id(film.shots.last)} button", text: "End of shot 1"
+    assert_select "##{ActionView::RecordIdentifier.dom_id(film.shots.last)}", 0, "only the open shot's editor is on the page"
     assert_select "select[name='film[model_key]']", 0
     assert_select "input[type=radio][name='film[options][shape]']", Creation::VIDEO_SHAPES.size
+
+    get film_url(film, shot: film.shots.last.id)
+    assert_select "##{ActionView::RecordIdentifier.dom_id(film.shots.last)} button", text: "End of shot 1"
+  end
+
+  test "the filmstrip shows every shot with its state and name, and opens one in the editor" do
+    film = new_film
+    first = film.shots.first
+    first.update!(prompt: "Spartans lock their shields across the narrow pass at dawn")
+    ready_take(first)
+    second = film.shots.create!(title: "Arrows darken the sky")
+
+    get film_url(film, shot: second.id)
+
+    assert_select "section[aria-label=Shots] li[data-id]", 2
+    assert_select "a[href=?][aria-current=true]", film_path(film, shot: second.id), text: /Arrows darken the sky/
+    assert_select "a[href=?]", film_path(film, shot: first.id), text: /Spartans lock their shields across/
+    assert_select "a[href=?] span", film_path(film, shot: first.id), text: "Final"
+    assert_select "#{"#" + ActionView::RecordIdentifier.dom_id(second)} input[name='film_shot[title]'][value=?]", "Arrows darken the sky"
+    assert_select "form[action=?] button", film_shots_path(film), text: /\+ Shot/
+    assert_select "summary", text: /My films \(1\)/
+    assert_select "button[data-action='film-preview#open']", text: /Preview film/
+  end
+
+  test "the shots can be put in a new order, and a shot's name saves itself" do
+    film = new_film
+    first = film.shots.first
+    second = film.shots.create!
+    third = film.shots.create!
+
+    post reorder_film_shots_url(film, format: :json), params: { ids: [ third.id, first.id, second.id ] }, as: :json
+    assert_response :no_content
+    assert_equal [ third, first, second ], film.reload.shots.to_a
+
+    patch film_shot_url(film, first, format: :json), params: { film_shot: { title: "The shield wall" } }, as: :json
+    assert_equal "The shield wall", first.reload.title
+  end
+
+  test "Finals for all makes a final take of every shot that can have one, and the rest wait" do
+    film = new_film
+    first = film.shots.first
+    first.update!(prompt: "Shields lock")
+    take = ready_take(first)
+    take.update!(options: take.options.merge("draft" => true))
+    second = film.shots.create!(prompt: "Arrows fall", start_source: "previous")
+    @user.update!(credits_balance: 1_000)
+
+    get film_url(film)
+    assert_select "form[action=?][data-turbo-confirm*='shot 1 for 100 credits'] button", finals_film_path(film), text: /Finals for all · 100 cr/
+
+    assert_difference -> { first.takes.count } => 1, -> { second.takes.count } => 0 do
+      post finals_film_url(film)
+    end
+    assert_equal 900, @user.reload.credits_balance
+    assert_match "Shot 2 carries on from a shot without a final take yet", flash[:notice]
+    assert_not first.takes.last.draft?
   end
 
   test "a shot starts from a picture picked from My media, only the user's own" do
@@ -246,7 +302,7 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
       assert_select "textarea[name='film_shot[narration]'][data-autosave-attribute=narration]", text: /three hundred men/
       assert_select "textarea[name='film_shot[prompt]'][data-autosave-attribute=prompt]"
       assert_select "[data-film-shot-target=spoken]", text: /~4 s spoken/
-      assert_select "label", text: "Scene"
+      assert_select "label", text: "What we see"
     end
   end
 

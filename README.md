@@ -680,11 +680,26 @@ credits by that model. The tabs are **Video studio**, **Image studio** and **Tex
     The **Film** tab ("Your films", `creations/_films`, three steps spelled out; untouched empty films
     aren't listed) is for several clips joined into one: **New film** opens a
     film page (`/create/video/films/:id`, `FilmsController`, `films/show`; an untouched empty film is
-    reused rather than making another, `Film.open_for`). The top holds only the film's **title** and
-    **shape** (Landscape, Portrait or Square, the same for every shot) and about what a final take of
-    every shot costs; then a shot list of up to 20 shots (`Film`, `FilmShot`). Each shot card
-    (`films/_shot`, `film_shot_controller.js`) has:
-    - **↑ ↓** and **Remove** (a removed shot's takes stay in My media);
+    reused rather than making another, `Film.open_for`). Its layout, top to bottom:
+    - **My films** (a list to switch film) and **+ New film**; the **shape** (Landscape, Portrait or
+      Square, the same for every shot, under "Film · Portrait 9:16 ▾") and the **title**, both saved
+      as soon as they change; the shot count and length.
+    - **The filmstrip** (up to 20 shots, `Film`, `FilmShot`): each shot's chosen take (or start
+      picture) with its number, a TEST / FINAL / MAKING badge and its name (`FilmShot#label`: its
+      title, else the scene's first words). Click one to open it below (`?shot=id`); drag to reorder
+      (`filmstrip_controller.js`, `FilmShotsController#reorder`, `Film#reorder!`); **+ Shot** adds one.
+    - **The open shot's editor** (`films/_shot`, `film_shot_controller.js`), with its **takes** on the
+      right; its settings are chips that open small panels (`popover_controller.js`, one at a time).
+    - **The film bar**: how many shots have a take, finals and tests, what a final of every shot
+      costs; **Preview film** (`film_preview_controller.js`: the chosen takes played in order in the
+      browser, nothing joined or charged), **Finals for all** (`FilmsController#finals`,
+      `Film#finals_plan`: a final take of every shot that can have one now, charged together after a
+      confirmation naming the shots and the total; a shot that carries on from one without a final
+      take waits), **Join film**, the joined film to watch and download, and the AI footage note.
+
+    The editor has:
+    - the shot's **name** (saves itself) and where it starts, and a **⋯** menu: Move earlier, Move
+      later, Remove (a removed shot's takes stay in My media);
     - its own **engine** (Wan 3.0 for a new film), **look**, **quality**, **length** and **sound**
       (`FilmShot#options`), each saved as soon as it changes. A new shot copies the shot before, so
       the cuts match unless the user changes one; a new engine moves the length and quality to the

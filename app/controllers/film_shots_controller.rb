@@ -5,7 +5,7 @@
 # Removing a shot keeps its takes: they stay in My media.
 class FilmShotsController < ApplicationController
   before_action :set_film
-  before_action :set_shot, except: :create
+  before_action :set_shot, except: %i[create reorder]
 
   def create
     if @film.shots.size >= Film::MAX_SHOTS
@@ -13,11 +13,11 @@ class FilmShotsController < ApplicationController
     end
 
     shot = @film.shots.create!(start_source: ("previous" if @film.shots.any?))
-    redirect_to film_path(@film, anchor: helpers.dom_id(shot))
+    redirect_to film_path(@film, shot: shot.id)
   end
 
   def update
-    attributes = params.expect(film_shot: [ :prompt, :narration, :duration, :model_key, :start_source, :start_image, :start_creation_id, :take_id,
+    attributes = params.expect(film_shot: [ :prompt, :narration, :title, :duration, :model_key, :start_source, :start_image, :start_creation_id, :take_id,
                                             { options: FilmShot::SETTINGS } ])
     attributes[:options] = @shot.options.merge(attributes[:options].to_h) if attributes.key?(:options)
     attributes[:start_source] = attributes[:start_source].presence if attributes.key?(:start_source)
@@ -36,9 +36,9 @@ class FilmShotsController < ApplicationController
       format.json { saved ? head(:no_content) : render(json: { errors: @shot.errors.full_messages }, status: :unprocessable_entity) }
       format.html do
         if saved
-          redirect_to film_path(@film, anchor: helpers.dom_id(@shot))
+          redirect_to film_path(@film, shot: @shot.id)
         else
-          redirect_to film_path(@film, anchor: helpers.dom_id(@shot)), alert: @shot.errors.full_messages.to_sentence
+          redirect_to film_path(@film, shot: @shot.id), alert: @shot.errors.full_messages.to_sentence
         end
       end
     end
@@ -51,44 +51,51 @@ class FilmShotsController < ApplicationController
     redirect_to film_path(@film)
   end
 
+  # The filmstrip's drag and drop: the shots' ids in their new order.
+  def reorder
+    @film.reorder!(Array(params[:ids]))
+    respond_to do |format|
+      format.json { head :no_content }
+      format.html { redirect_to film_path(@film, shot: params[:shot]) }
+    end
+  end
+
   def move
     @shot.move!(params[:step].to_i.clamp(-1, 1))
-    redirect_to film_path(@film, anchor: helpers.dom_id(@shot))
+    redirect_to film_path(@film, shot: @shot.id)
   end
 
   # Generate on the start frame: an AI picture of the description (credits per AI image).
   def keyframe
-    anchor = helpers.dom_id(@shot)
-    return redirect_to(film_path(@film, anchor: anchor), alert: "Describe shot #{@shot.number} first.") if @shot.prompt.blank?
+    return redirect_to(film_path(@film, shot: @shot.id), alert: "Describe shot #{@shot.number} first.") if @shot.prompt.blank?
 
     @shot.generate_keyframe!
-    redirect_to film_path(@film, anchor: anchor), notice: "Making the start picture. #{helpers.pluralize(CreditPricing.ai_image, "credit")} charged."
+    redirect_to film_path(@film, shot: @shot.id), notice: "Making the start picture. #{helpers.pluralize(CreditPricing.ai_image, "credit")} charged."
   rescue User::InsufficientCredits
-    redirect_to film_path(@film, anchor: anchor), alert: "You don't have enough credits for this. You have #{current_user.reload.credits_balance}."
+    redirect_to film_path(@film, shot: @shot.id), alert: "You don't have enough credits for this. You have #{current_user.reload.credits_balance}."
   end
 
   # Test clip (draft=1: the cheapest engine at 480p) or final take (the shot's engine at its quality).
   def take
-    anchor = helpers.dom_id(@shot)
     draft = params[:draft] == "1"
-    return redirect_to(film_path(@film, anchor: anchor), alert: "Describe shot #{@shot.number} first.") if @shot.prompt.blank?
+    return redirect_to(film_path(@film, shot: @shot.id), alert: "Describe shot #{@shot.number} first.") if @shot.prompt.blank?
     if @shot.waiting_on_previous?
-      return redirect_to(film_path(@film, anchor: anchor),
+      return redirect_to(film_path(@film, shot: @shot.id),
                          alert: "Shot #{@shot.number} starts where shot #{@shot.number - 1} ends: make a take of shot #{@shot.number - 1} first.")
     end
 
     attributes = @shot.take_attributes(draft: draft)
     creation = Creation.start!(current_user, attributes)
     if creation.persisted?
-      redirect_to film_path(@film, anchor: anchor),
+      redirect_to film_path(@film, shot: @shot.id),
                   notice: "Making a #{draft ? "test clip" : "final take"} of shot #{@shot.number}. #{helpers.pluralize(creation.credits_charged, "credit")} charged."
     else
       discard_last_frame(attributes)
-      redirect_to film_path(@film, anchor: anchor), alert: creation.errors.full_messages.to_sentence
+      redirect_to film_path(@film, shot: @shot.id), alert: creation.errors.full_messages.to_sentence
     end
   rescue User::InsufficientCredits
     discard_last_frame(attributes)
-    redirect_to film_path(@film, anchor: anchor), alert: "You don't have enough credits for this. You have #{current_user.reload.credits_balance}."
+    redirect_to film_path(@film, shot: @shot.id), alert: "You don't have enough credits for this. You have #{current_user.reload.credits_balance}."
   end
 
   private

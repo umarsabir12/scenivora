@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_110004) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_25_210537) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -135,6 +135,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_110004) do
     t.string "keyframe_error"
     t.jsonb "options", default: {}, null: false
     t.text "narration", default: "", null: false
+    t.string "title"
     t.index ["film_id"], name: "index_film_shots_on_film_id"
     t.index ["take_id"], name: "index_film_shots_on_take_id"
   end

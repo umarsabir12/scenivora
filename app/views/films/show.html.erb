@@ -1,108 +1,193 @@
-<%# A Video studio film: its settings (shared by every take), the shot list with each shot's takes,
-    and the joined film. Takes arrive over the user's creations stream, like Video studio clips. %>
-<% content_for :title, "#{@film.title} · Video studio · Scenivora" %>
+<%# A Video studio film: the title and shape, a filmstrip of its shots (drag to reorder, click to open
+    one), the open shot's editor with its takes (films/shot), and a bar with where the film stands:
+    Preview film (the chosen takes played in order, free), Finals for all, and Join. Takes arrive
+    over the user's creations stream, like Video studio clips. %>
+<% content_for :title, "#{@film.title} · Film · Scenivora" %>
 <% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
 <%= turbo_stream_from current_user, :creations %>
 
-<% shots = @film.shots.includes(takes: [ :file_attachment ]).to_a %>
+<% shots = @film.shots.includes(takes: [ :file_attachment ], start_image_attachment: :blob).to_a %>
+<% shot = shots.find { |entry| entry.id == @shot.id } %>
 <% aspect = { "portrait" => "aspect-[9/16]", "square" => "aspect-square" }.fetch(@film.shape, "aspect-video") %>
-
-<%# film-autosave: the shots' descriptions save as they're typed, and any button on the page waits
-    for an unsaved one first, so a take is never made from older text. media-picker: a shot's
-    "My media" opens the picture list below for that shot. %>
+<% tile_width = { "portrait" => "w-24", "square" => "w-28" }.fetch(@film.shape, "w-40") %>
+<% shape_names = { "landscape" => "Landscape 16:9", "portrait" => "Portrait 9:16", "square" => "Square 1:1" } %>
 <% pictures = current_user.creations.ready.where(kind: "image").joins(:file_attachment).recent.limit(48).with_attached_file %>
-<div class="studio mx-auto max-w-6xl space-y-6" data-controller="film-autosave media-picker">
-  <header class="space-y-3">
-    <%= link_to "← Your films", creations_path("video", anchor: "films"), class: "studio-mono text-[11px] uppercase tracking-wider text-zinc-500 hover:text-zinc-200" %>
-    <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
-      <span class="size-1.5 rounded-full bg-[#c9a7ff]"></span> Direct multiple clips
-    </p>
-  </header>
+<% chosen = shots.map(&:chosen_take) %>
+<% finals = shots.count(&:final?) %>
+<% tests = chosen.compact.count(&:draft?) %>
+<% drafts = @film.draft_shots.map(&:number) %>
+<% ready_finals, waiting_finals = @film.finals_plan %>
+<% finals_credits = ready_finals.sum(&:credits) %>
+<% bar_button = "rounded-xl border border-white/15 bg-white/[.04] px-4 py-2.5 text-sm font-medium text-zinc-100 transition hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-40" %>
+<% popover = "absolute right-0 z-30 mt-2 w-72 rounded-xl border border-white/10 bg-[#14161e] p-2 shadow-2xl shadow-black/60" %>
 
-  <%# The two things every shot shares: the title and the shape. They save as soon as one changes. %>
-  <%= form_with model: @film, url: film_path(@film), method: :patch,
-        class: "studio-grid flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-6",
+<%# film-autosave: names, narration and scenes save as they're typed, and any button on the page waits
+    for an unsaved one first. media-picker: the start frame's "My media". popover: one settings panel
+    open at a time, closed by a click outside. %>
+<div class="studio mx-auto max-w-6xl space-y-5" data-controller="film-autosave media-picker popover">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <%= link_to "← Video studio", creations_path("video"), class: "studio-mono text-[11px] uppercase tracking-wider text-zinc-500 hover:text-zinc-200" %>
+    <div class="flex items-center gap-2">
+      <details class="group relative" data-popover>
+        <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-xl border border-white/10 bg-black/30 px-3.5 py-2 text-sm text-zinc-200 hover:border-white/30 [&::-webkit-details-marker]:hidden">
+          My films (<%= @films.size %>) <span class="text-[10px] text-zinc-500" aria-hidden="true">▾</span>
+        </summary>
+        <ul class="<%= popover %> max-h-80 overflow-y-auto" role="list">
+          <% @films.each do |film| %>
+            <li>
+              <%= link_to film_path(film), class: "flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm hover:bg-white/5 #{film == @film ? "text-[#f4b545]" : "text-zinc-200"}",
+                    aria: { current: ("page" if film == @film) } do %>
+                <span class="truncate"><%= film.title %></span>
+                <span class="studio-mono shrink-0 text-[10px] text-zinc-500"><%= film.shots.size %> · <%= film.shots.sum(&:duration) %> s</span>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      </details>
+      <%= button_to films_path, class: "rounded-xl border border-[#f4b545]/60 px-3.5 py-2 text-sm font-semibold text-[#f4b545] transition hover:bg-[#f4b545]/10" do %>
+        + New film
+      <% end %>
+    </div>
+  </div>
+
+  <%# The title and the shape, the two things every shot shares; they save as soon as one changes. %>
+  <%= form_with model: @film, url: film_path(@film), method: :patch, class: "flex flex-wrap items-end justify-between gap-4",
         data: { controller: "auto-submit", action: "change->auto-submit#submit" } do |form| %>
-    <div class="min-w-0 flex-1 basis-72">
+    <div class="min-w-0 flex-1 basis-80">
+      <details class="group relative inline-block" data-popover>
+        <summary class="studio-mono cursor-pointer list-none text-[11px] uppercase tracking-[.22em] text-zinc-500 hover:text-zinc-300 [&::-webkit-details-marker]:hidden">
+          Film · <%= shape_names[@film.shape] %> <span aria-hidden="true">▾</span>
+        </summary>
+        <%= form.fields_for :options do |options| %>
+          <fieldset class="<%= popover %> left-0 right-auto w-56 space-y-1">
+            <legend class="sr-only">Shape of every shot</legend>
+            <% Creation::VIDEO_SHAPES.each_key do |value| %>
+              <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-zinc-300 hover:bg-white/5 has-[:checked]:text-[#f4b545]">
+                <%= options.radio_button :shape, value, checked: @film.shape == value, class: "accent-[#f4b545]" %> <%= shape_names[value] %>
+              </label>
+            <% end %>
+            <p class="px-3 pt-1 text-[11px] text-zinc-500">Every shot has the same shape. Takes already made keep theirs.</p>
+          </fieldset>
+        <% end %>
+      </details>
       <%= form.label :title, "Film title", class: "sr-only" %>
       <%= form.text_field :title, maxlength: Film::MAX_TITLE, required: true,
-            class: "studio-display w-full bg-transparent text-4xl font-extrabold uppercase leading-none tracking-tight text-white focus:outline-none" %>
-      <p class="studio-mono mt-2 text-[11px] text-zinc-500">A final take of every shot: about <span class="text-[#f4b545]"><%= @film.credits_for_all_final %></span> credits</p>
+            class: "studio-display mt-1 block w-full bg-transparent text-4xl font-extrabold uppercase leading-none tracking-tight text-white focus:outline-none sm:text-5xl" %>
     </div>
-    <%= form.fields_for :options do |options| %>
-      <fieldset>
-        <legend class="studio-mono mb-1.5 text-[10px] uppercase tracking-[.18em] text-zinc-500">Shape · every shot</legend>
-        <div class="flex gap-1.5">
-          <% Creation::VIDEO_SHAPES.each do |shape, label| %>
-            <label class="studio-mono flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-[11px] uppercase tracking-wider transition has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10 has-[:checked]:text-white border-white/10 text-zinc-400 hover:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40">
-              <%= options.radio_button :shape, shape, checked: @film.shape == shape, class: "sr-only" %>
-              <span class="inline-block border border-current <%= { "landscape" => "h-2.5 w-4", "portrait" => "h-4 w-2.5", "square" => "size-3" }[shape] %>" aria-hidden="true"></span>
-              <%= label %>
-            </label>
+    <p class="studio-mono shrink-0 text-sm text-zinc-400"><%= pluralize(shots.size, "shot") %> · <%= shots.sum(&:duration) %> s</p>
+  <% end %>
+
+  <%# The filmstrip: every shot with its picture and state; drag to reorder (filmstrip), click to open. %>
+  <section class="rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-4" aria-label="Shots"
+           data-controller="filmstrip" data-filmstrip-url-value="<%= reorder_film_shots_path(@film, format: :json) %>">
+    <ol class="flex items-start gap-3 overflow-x-auto pb-2" role="list" data-filmstrip-target="list">
+      <% shots.each_with_index do |entry, index| %>
+        <% take = entry.chosen_take %>
+        <% open = entry == shot %>
+        <li class="<%= tile_width %> shrink-0" draggable="true" data-id="<%= entry.id %>"
+            data-action="dragstart->filmstrip#start dragover->filmstrip#over drop->filmstrip#drop dragend->filmstrip#finish">
+          <%= link_to film_path(@film, shot: entry.id), class: "group block", draggable: false, aria: { current: ("true" if open), label: "Shot #{index + 1}: #{entry.label}" } do %>
+            <span class="relative block <%= aspect %> overflow-hidden rounded-xl border-2 bg-gradient-to-br from-[#2a2140] to-[#3a2a12] transition <%= open ? "border-[#f4b545]" : "border-white/10 group-hover:border-white/30" %>">
+              <% if take&.file&.attached? %>
+                <video src="<%= rails_blob_path(take.file, disposition: "inline") %>#t=0.5" preload="metadata" muted playsinline class="pointer-events-none size-full object-cover"></video>
+              <% elsif entry.starts_from_image? %>
+                <%= image_tag rails_blob_path(entry.start_image, disposition: "inline"), alt: "", class: "size-full object-cover", draggable: false %>
+              <% end %>
+              <span class="studio-mono absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white"><%= index + 1 %></span>
+              <% badge = if entry.making_take? then [ "Making", "bg-amber-400/90 text-zinc-950" ]
+                         elsif entry.final? then [ "Final", "bg-emerald-400/90 text-zinc-950" ]
+                         elsif take then [ "Test", "bg-zinc-200/90 text-zinc-950" ] end %>
+              <% if badge %>
+                <span class="studio-mono absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase <%= badge.last %>"><%= badge.first %></span>
+              <% end %>
+            </span>
+            <span class="mt-1.5 block truncate text-xs <%= open ? "text-white" : "text-zinc-400" %>"><%= entry.label %></span>
           <% end %>
-        </div>
-      </fieldset>
-    <% end %>
-  <% end %>
+        </li>
+      <% end %>
+      <% if shots.size < Film::MAX_SHOTS %>
+        <li class="<%= tile_width %> shrink-0">
+          <%= button_to film_shots_path(@film), form: { class: "block" },
+                class: "flex #{aspect} w-full items-center justify-center rounded-xl border-2 border-dashed border-white/15 text-sm text-zinc-400 transition hover:border-[#f4b545]/50 hover:text-white" do %>
+            + Shot
+          <% end %>
+        </li>
+      <% end %>
+    </ol>
+    <p class="mt-1 text-[11px] text-zinc-500">Drag to reorder · click a shot to edit it below · a new shot copies the one before</p>
+  </section>
 
-  <%# The shot list %>
-  <ol class="space-y-4" role="list">
-    <%= render partial: "films/shot", collection: shots, locals: { film: @film, models: @models } %>
-  </ol>
+  <%= render "films/shot", film: @film, shot: shot, shots: shots, models: @models %>
 
-  <% if shots.size < Film::MAX_SHOTS %>
-    <%= button_to film_shots_path(@film), class: "flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-white/15 bg-black/20 px-4 py-4 text-sm text-zinc-300 transition hover:border-[#f4b545]/50 hover:text-white" do %>
-      <span aria-hidden="true">+</span> Add shot <%= shots.size + 1 %>
-    <% end %>
-  <% end %>
-
-  <%# The joined film %>
-  <section class="studio-glow rounded-2xl bg-[#0d0f15] p-5 sm:p-6" aria-labelledby="film-heading">
-    <div class="flex flex-wrap items-start justify-between gap-4">
+  <%# Where the film stands, and what to do next. %>
+  <section class="space-y-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5" aria-labelledby="film-heading"
+           data-controller="film-preview" data-film-preview-clips-value="<%= shots.filter_map { |entry| (take = entry.chosen_take) && { url: rails_blob_path(take.file, disposition: "inline"), label: "Shot #{entry.number} · #{entry.label}" } }.to_json %>">
+    <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h2 id="film-heading" class="studio-mono text-[11px] uppercase tracking-[.2em] text-zinc-400">The film</h2>
-        <p class="studio-display mt-1 text-3xl font-extrabold leading-none text-white"><%= shots.sum(&:duration) %> s</p>
-        <p class="studio-mono mt-1 text-[11px] text-zinc-500">
-          <%= shots.count(&:chosen_take) %> of <%= pluralize(shots.size, "shot") %> have a take
-          <% unless @film.credits_to_finish.zero? %> · about <%= @film.credits_to_finish %> credits to make the rest<% end %>
+        <h2 id="film-heading" class="font-semibold text-white">
+          <%= chosen.compact.size %> of <%= pluralize(shots.size, "shot") %> <%= shots.size == 1 ? "has" : "have" %> a take<% if chosen.compact.any? %> · <%= finals %> final, <%= pluralize(tests, "test") %><% end %>
+        </h2>
+        <p class="mt-0.5 text-xs text-zinc-500">
+          A final take of every shot: about <%= @film.credits_for_all_final %> credits.
         </p>
       </div>
-      <% drafts = @film.draft_shots.map(&:number) %>
-      <%= button_to join_film_path(@film), disabled: !@film.joinable?,
-            form: { data: { turbo_confirm: (drafts.any? ? "#{drafts.size == 1 ? "Shot" : "Shots"} #{drafts.to_sentence} #{drafts.size == 1 ? "has" : "have"} only a test clip (#{FilmShot::DRAFT_QUALITY}), so the film will look rough there. Join anyway?" : nil) } },
-            class: "studio-generate inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold uppercase tracking-[.14em] text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50" do %>
-        <%= @film.ready? ? "Join again" : "Join the film" %> · free
-      <% end %>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="<%= bar_button %>" data-action="film-preview#open" <%= "disabled" if chosen.compact.empty? %>>▶ Preview film</button>
+        <%= button_to finals_film_path(@film), class: bar_button, disabled: ready_finals.empty? || finals_credits > current_user.credits_balance,
+              title: (finals_credits > current_user.credits_balance ? "You have #{current_user.credits_balance} credits" : nil),
+              form: { data: { turbo_confirm: "Make a final take of #{ready_finals.size == 1 ? "shot" : "shots"} #{ready_finals.map(&:number).to_sentence} for #{finals_credits} credits?" \
+                                             "#{" Shots #{waiting_finals.map(&:number).to_sentence} carry on from a shot without a final take yet, so they wait." if waiting_finals.any?}" } } do %>
+          Finals for all<%= " · #{finals_credits} cr" if ready_finals.any? %>
+        <% end %>
+        <%= button_to join_film_path(@film), disabled: !@film.joinable?,
+              form: { data: { turbo_confirm: (drafts.any? ? "#{drafts.size == 1 ? "Shot" : "Shots"} #{drafts.to_sentence} #{drafts.size == 1 ? "has" : "have"} only a test clip (#{FilmShot::DRAFT_QUALITY}), so the film will look rough there. Join anyway?" : nil) } },
+              class: "studio-generate rounded-xl px-4 py-2.5 text-sm font-bold text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50" do %>
+          <%= @film.ready? ? "Join again" : "Join film" %> · free
+        <% end %>
+      </div>
     </div>
 
     <% if drafts.any? && !@film.joining? %>
-      <p class="mt-4 rounded-lg border border-[#c9a7ff]/30 bg-[#8b7cf6]/10 px-3 py-2 text-xs text-[#d9c9ff]" role="status">
+      <p class="rounded-lg border border-[#c9a7ff]/30 bg-[#8b7cf6]/10 px-3 py-2 text-xs text-[#d9c9ff]" role="status">
         <%= drafts.size == 1 ? "Shot" : "Shots" %> <%= drafts.to_sentence %> <%= drafts.size == 1 ? "only has a test clip" : "only have test clips" %>
         (<%= FilmShot::DRAFT_QUALITY %>, to check the motion). Make a final take to have it at full quality in the film.
       </p>
     <% end %>
     <% if @film.joining? %>
-      <p class="mt-4 flex items-center gap-3 text-sm font-medium text-amber-300" role="status"><%= render "scenes/spinner" %> Joining the takes...</p>
+      <p class="flex items-center gap-3 text-sm font-medium text-amber-300" role="status"><%= render "scenes/spinner" %> Joining the takes...</p>
     <% elsif @film.failed? %>
-      <p class="mt-4 text-sm text-red-300" role="alert"><%= @film.error %></p>
+      <p class="text-sm text-red-300" role="alert"><%= @film.error %></p>
     <% elsif @film.ready? && @film.file.attached? %>
-      <div class="mt-4 space-y-2">
-        <div class="mx-auto <%= aspect %> <%= @film.shape == "portrait" ? "max-w-xs" : "max-w-3xl" %> overflow-hidden rounded-xl border border-white/10 bg-black">
-          <video src="<%= rails_blob_path(@film.file, disposition: "inline") %>#t=0.1" controls playsinline preload="metadata" class="size-full object-contain"
-                 aria-label="<%= @film.title %>"></video>
+      <details class="group rounded-xl border border-white/10 bg-black/20" <%= "open" if params[:joined] %>>
+        <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm text-zinc-200 [&::-webkit-details-marker]:hidden">
+          <span>The joined film · <%= (@film.duration_ms.to_i / 1000.0).round %> s</span>
+          <span class="flex items-center gap-4">
+            <%= link_to "Download", rails_blob_path(@film.file, disposition: "attachment"), class: "text-xs font-medium text-[#f0b95a] hover:text-amber-300" %>
+            <span class="studio-mono text-[10px] uppercase tracking-wider text-zinc-500 group-open:hidden">Watch</span>
+          </span>
+        </summary>
+        <div class="px-4 pb-4">
+          <div class="mx-auto <%= aspect %> <%= @film.shape == "portrait" ? "max-w-xs" : "max-w-3xl" %> overflow-hidden rounded-xl border border-white/10 bg-black">
+            <video src="<%= rails_blob_path(@film.file, disposition: "inline") %>#t=0.1" controls playsinline preload="metadata" class="size-full object-contain"
+                   aria-label="<%= @film.title %>"></video>
+          </div>
+          <p class="mt-2 text-center text-xs text-zinc-500">Changed a take? Join again to update it.</p>
         </div>
-        <p class="text-center text-xs text-zinc-500">
-          <%= link_to "Download", rails_blob_path(@film.file, disposition: "attachment"), class: "font-medium text-[#f0b95a] hover:text-amber-300" %>
-          · Changed a take? Join again to update it.
-        </p>
-      </div>
-    <% elsif !@film.joinable? %>
-      <p class="mt-4 text-sm text-zinc-500">When every shot has a take, join them here. Pick a different take any time and join again.</p>
+      </details>
     <% end %>
+    <p class="text-[11px] leading-relaxed text-amber-200/80">Realistic AI footage: when you upload it, set YouTube's "altered or synthetic content" to Yes.</p>
 
-    <p class="mt-4 rounded-lg border border-amber-400/20 bg-amber-400/[.06] px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
-      Realistic AI footage: when you upload it, set YouTube's "altered or synthetic content" to Yes.
-    </p>
+    <%# Preview film: the chosen takes one after another, in the browser (nothing is joined or charged). %>
+    <dialog class="m-auto w-[min(48rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-[#11131a] p-0 text-zinc-100 backdrop:bg-black/80"
+            data-film-preview-target="dialog" data-action="click->film-preview#outside close->film-preview#stop" aria-label="Preview of the film">
+      <div class="flex items-center justify-between gap-3 border-b border-white/5 px-5 py-3">
+        <p class="text-sm text-zinc-200" data-film-preview-target="label" aria-live="polite"></p>
+        <button type="button" class="studio-mono text-[11px] uppercase tracking-wider text-zinc-400 hover:text-white" data-action="film-preview#close">Close</button>
+      </div>
+      <div class="bg-black p-3">
+        <video class="mx-auto max-h-[70vh] w-full object-contain" controls playsinline data-film-preview-target="player" data-action="ended->film-preview#next"></video>
+      </div>
+    </dialog>
   </section>
 
   <%# My media's pictures (Image studio), to start a shot from. media-picker points the form at the

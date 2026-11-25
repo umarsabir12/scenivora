@@ -21,6 +21,8 @@ class FilmShot < ApplicationRecord
   # What each shot picks for itself (in options); the shape is the film's.
   SETTINGS = %w[style resolution sound].freeze
   MAX_NARRATION = 600
+  MAX_TITLE = 60
+  LABEL_WORDS = 5
 
   belongs_to :film, inverse_of: :shots
   belongs_to :take, class_name: "Creation", optional: true
@@ -30,6 +32,7 @@ class FilmShot < ApplicationRecord
 
   validates :prompt, length: { maximum: Creation::MAX_VIDEO_PROMPT }
   validates :narration, length: { maximum: MAX_NARRATION }
+  validates :title, length: { maximum: MAX_TITLE }
   validates :start_source, inclusion: { in: START_SOURCES }, allow_nil: true
   validate :known_engine
   validate :offered_duration
@@ -44,6 +47,17 @@ class FilmShot < ApplicationRecord
   def number
     film.shots.index(self).to_i + 1
   end
+
+  # The shot's name in the filmstrip: its title, else the scene's (or narration's) first words.
+  def label
+    return title if title.present?
+
+    words = (prompt.presence || narration).to_s.squish.split.first(LABEL_WORDS).join(" ").sub(/[,.;:!?]+\z/, "")
+    words.presence || "Shot #{number}"
+  end
+
+  # The take in the film is a final take, not a test clip.
+  def final? = chosen_take.present? && !chosen_take.draft?
 
   def previous
     film.shots.take_while { |shot| shot != self }.last

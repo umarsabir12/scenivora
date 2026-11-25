@@ -7,8 +7,11 @@ class FilmsController < ApplicationController
     redirect_to film_path(Film.open_for(current_user))
   end
 
+  # The film's filmstrip and one shot open in the editor (?shot=id, else the first).
   def show
     @models = CreationModels.for("video")
+    @shot = @film.shots.find { |shot| shot.id == params[:shot].to_i } || @film.shots.first
+    @films = current_user.films.recent.includes(shots: [ :takes, :start_image_attachment ]).limit(20).reject(&:untouched?)
   end
 
   # The title and the shape (each shot has its own engine, look, quality and sound).
@@ -27,6 +30,24 @@ class FilmsController < ApplicationController
     @film.update!(status: :joining, error: nil)
     JoinFilmJob.perform_later(@film)
     redirect_to film_path(@film), notice: "Joining the takes. It's free and takes a few seconds."
+  end
+
+  # "Finals for all": a final take of every shot that can have one now (Film#finals_plan), charged
+  # together up front. Shots that carry on from a shot still without a final take wait.
+  def finals
+    ready, waiting = @film.finals_plan
+    return redirect_to(film_path(@film), alert: "Every shot already has a final take, or is being made.") if ready.empty?
+
+    credits = ready.sum(&:credits)
+    if credits > current_user.credits_balance
+      return redirect_to(film_path(@film), alert: "Final takes of #{helpers.pluralize(ready.size, "shot")} need #{credits} credits, and you have #{current_user.credits_balance}.")
+    end
+
+    started = ready.count { |shot| Creation.start!(current_user, shot.take_attributes).persisted? }
+    note = waiting.any? ? " #{waiting.size == 1 ? "Shot" : "Shots"} #{waiting.map(&:number).to_sentence} #{waiting.size == 1 ? "carries" : "carry"} on from a shot without a final take yet: make #{waiting.size == 1 ? "it" : "them"} after." : ""
+    redirect_to film_path(@film), notice: "Making #{helpers.pluralize(started, "final take")}.#{note}"
+  rescue User::InsufficientCredits
+    redirect_to film_path(@film), alert: "You don't have enough credits for this. You have #{current_user.reload.credits_balance}."
   end
 
   private

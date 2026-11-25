@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// A Video studio film page: each shot's narration and scene save themselves shortly after typing
+// A Video studio film page: each shot's name, narration and scene save themselves shortly after typing
 // stops (a JSON PATCH of the field's data-autosave-attribute to its data-autosave-url). Any form on the page (a take, an engine, Add shot, Join...) waits
 // for unsaved descriptions to save first, then goes ahead, so a paid take is never made from older
 // text and nothing typed is lost when the page reloads. Each save reports to its field with a
@@ -44,7 +44,7 @@ export default class extends Controller {
 
   // Holds a form until the unsaved descriptions are saved, then sends it again.
   beforeSubmit(event) {
-    const dirty = [ ...this.element.querySelectorAll("textarea[data-autosave-url]") ].filter((field) => field.dataset.dirty === "true")
+    const dirty = [ ...this.element.querySelectorAll("[data-autosave-url]") ].filter((field) => field.dataset.dirty === "true")
     if (dirty.length === 0) return
 
     event.preventDefault()
