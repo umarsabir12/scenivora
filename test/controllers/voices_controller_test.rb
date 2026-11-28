@@ -87,6 +87,27 @@ class VoicesControllerTest < ActionDispatch::IntegrationTest
     assert_nil track.error
   end
 
+  test "a ready voice of this script isn't made again with the same settings unless asked" do
+    track = @project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0, duration_ms: 65_000,
+      script_digest: @project.latest_script.digest)
+    track.file.attach(io: StringIO.new("mp3"), filename: "n.mp3", content_type: "audio/mpeg")
+    track.update!(status: "ready")
+
+    get project_voice_url(@project)
+    assert_select "input[type=hidden][name=again][value='1']"
+    assert_select "input[type=submit][value='Regenerate voice'][data-turbo-confirm]"
+
+    assert_no_enqueued_jobs(only: GenerateVoiceJob) do
+      post project_voice_url(@project), params: { audio_track: { voice_name: "alloy", speed: "1.0" } }
+    end
+    assert_match "already made", flash[:notice]
+    assert track.reload.ready?
+
+    assert_enqueued_with(job: GenerateVoiceJob) { post project_voice_url(@project), params: { audio_track: { voice_name: "onyx" } } }
+    track.update!(status: "ready", voice_name: "alloy")
+    assert_enqueued_with(job: GenerateVoiceJob) { post project_voice_url(@project), params: { again: "1" } }
+  end
+
   test "an unknown voice is rejected with a message instead of an error page" do
     assert_no_enqueued_jobs do
       post project_voice_url(@project), params: { audio_track: { voice_name: "nobody", speed: "1.0" } }

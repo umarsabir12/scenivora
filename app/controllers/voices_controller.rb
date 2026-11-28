@@ -11,11 +11,18 @@ class VoicesController < ApplicationController
   end
 
   # Generates the narration. Also used for "Regenerate" and "Retry" (which send no params and reuse the stored settings).
+  # Makes the voice. A ready voice of this script with the same voice and speed is kept (it would
+  # cost the same again for the same narration) unless the user asks for a new take (again=1):
+  # project 37's voice was made twice this way.
   def create
     track = @project.voice_track || @project.build_voice_track
+    same = track.ready? && !track.stale_for?(@project.latest_script)
     track.assign_attributes(voice_settings)
     track.voice_name ||= default_voice
     track.speed ||= 1.0
+    if same && !track.changed? && params[:again] != "1"
+      return redirect_to(project_voice_path(@project), notice: "This voice is already made from this script, with this voice and speed.")
+    end
     track.status = :pending
     track.error = nil
     track.confirmed_at = nil

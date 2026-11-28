@@ -4,6 +4,9 @@
 <% upload = @project.settings["youtube_upload"].to_h %>
 <% field_label = "studio-mono block text-[10px] uppercase tracking-[.18em] text-zinc-500" %>
 <% realistic_clip = @project.settings.dig("hook", "status") == "done" && Ai::ImageGenerator::PHOTO_LOOKS.include?(@project.ai_hook_look) %>
+<%# A video with AI pictures or an AI clip starts with "altered or synthetic content" ticked: project 37,
+    realistic AI pictures of real people and events, went up as No. %>
+<% made_with_ai = @project.settings["ai_images"] == true || @project.settings.dig("hook", "status") == "done" %>
 
 <section class="space-y-3 rounded-xl border border-white/10 bg-black/20 p-4" aria-labelledby="youtube-upload-heading">
   <h3 id="youtube-upload-heading" class="flex items-center gap-2 text-sm font-semibold text-zinc-100">
@@ -60,10 +63,10 @@
       </div>
 
       <label class="flex cursor-pointer items-start gap-2 text-xs text-zinc-400">
-        <%= form.check_box :synthetic, { class: "mt-0.5 accent-[#f4b545]" }, "1", "0" %>
+        <%= form.check_box :synthetic, { class: "mt-0.5 accent-[#f4b545]", checked: made_with_ai }, "1", "0" %>
         <span>Altered or synthetic content ("Made with AI"): Yes.
-          <% if realistic_clip %>
-            <span class="text-amber-300">This video opens with a realistic AI clip, which YouTube may expect marked Yes.</span>
+          <% if made_with_ai %>
+            <span class="text-amber-300">Ticked because this video uses <%= realistic_clip ? "a realistic AI clip" : "AI pictures or an AI clip" %>: YouTube expects Yes for realistic AI images of real people or events. Untick only if every AI picture is clearly a drawing.</span>
           <% else %>
             Left off, it's answered No.
           <% end %>

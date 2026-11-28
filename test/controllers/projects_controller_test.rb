@@ -86,6 +86,10 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "select[name='project[voice_name]'] option[value='']", text: "Match the type (Onyx)"
     assert_select "[data-video-type-target=runFinish]", text: /Narrated by Onyx/
     assert_select "label", text: /LTX-2\.3|Best value/, count: 0
+    openings = css_select("input[name='project[ai_hook]'][value!='']").map { |input| input["value"] }
+    assert_equal "runware-ltx-2-3-fast", openings.first, "the cheapest opening comes first"
+    assert_equal "runware-flux-3-video", openings.last
+    assert_select "label", text: /up to 340 credits · pricey/
   end
 
   test "New project has Video and Short tabs; a Short is vertical, under a minute, with no Length row" do

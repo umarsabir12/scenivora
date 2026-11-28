@@ -32,6 +32,8 @@ class ScriptWriter
     - Never describe pictures or footage ("images showed ..."): narrate what happened.
     - Use only the facts in the research below. When the brief disagrees with the research (a date,
       a detail), follow the research. Attribute uncertain items ("according to ...") or leave them out.
+    - Never name Wikipedia, a website or "the research" in the narration. Attribute to people or
+      records ("historians doubt it", "his service record shows", "the London Gazette published").
     - Every paragraph names at least one concrete visual subject from the research (a person, place,
       ship, building, object, document or event, with the year when it matters), so every shot can
       be shown.

@@ -37,6 +37,16 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     assert scene({ "visual_intent" => "A telegram from the front" }).suggested_ai_prompt.start_with?(Scene::TEXT_FREE_MOMENT)
   end
 
+  test "graphics, timelines, montages and comparisons show the moment instead (project 37's garbled pictures)" do
+    [ "A timeline graphic showing Hitler's rise to power in 1933.", "A visual representation of the skepticism, perhaps with a question mark graphic.",
+      "A montage of Tandey's military achievements and decorations post-war.", "A visual comparison between the legend of Tandey and his actual military record.",
+      "Images of the Matania painting alongside historical accounts of Hitler." ].each do |intent|
+      assert scene({ "visual_intent" => intent }).suggested_ai_prompt.start_with?(Scene::TEXT_FREE_MOMENT), intent
+    end
+    photo = "A historical photograph of Henry Tandey in his military uniform."
+    assert scene({ "visual_intent" => photo }).suggested_ai_prompt.start_with?(photo)
+  end
+
   test "ordinary picture ideas that only mention signs or letters keep their description" do
     [ "Farmers sign a land lease at a table, seen from behind", "Signs of drought across the wheat fields",
       "Emus scatter as the soldiers approach" ].each do |intent|

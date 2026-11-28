@@ -19,6 +19,17 @@ class YoutubeUploadsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=checkbox][name=synthetic]:not([checked])"
   end
 
+  test "a video with AI pictures or an AI clip starts with altered or synthetic content ticked" do
+    @project.merge_settings!({ "ai_images" => true })
+    get project_publish_url(@project)
+    assert_select "input[type=checkbox][name=synthetic][checked]"
+    assert_select "span", text: /Ticked because this video uses AI pictures or an AI clip/
+
+    @project.merge_settings!({ "hook" => { "status" => "done" } }, remove: [ "ai_images" ])
+    get project_publish_url(@project)
+    assert_select "input[type=checkbox][name=synthetic][checked]"
+  end
+
   test "with no channel connected, Publish links to connecting one" do
     @channel.destroy!
     get project_publish_url(@project)

@@ -159,7 +159,8 @@ the page shows "Generating..." or "Starting..." until it starts.
    (Video only) and Look, each showing the current choice (the look with its sample picture and where the
    pictures come from) and opening its cards when clicked (one at a time). **Extras** are rows
    the same way: the narrator ("Match the type" or any voice, `settings["voice_name"]`, `Project#narrator`, which
-   Voice and Finish my video use and the script is sized for), the animated opening (the AI video
+   Voice and Finish my video use and the script is sized for), the animated opening (engines listed
+   cheapest first, any over 100 credits marked "pricey"; the AI video
    hook, by engine name and tagline, as **Opening**) and the AI thumbnail (a switch in its row). The run panel follows the choices (the
    type, the number of scenes, the pictures, the narrator), then **Create video**. The **Look** row
    groups the looks into Photo & painting and Drawn & animated (Stickman,
@@ -247,7 +248,7 @@ the page shows "Generating..." or "Starting..." until it starts.
    `UploadToYoutubeJob`, `Youtube::Uploader`): pick a connected channel and **Private** or
    **Scheduled** (a time at least 15 minutes ahead, entered in your own time and sent as UTC by
    `youtube_upload_controller.js`), and whether it has altered or synthetic content (unticked means
-   No; a realistic AI opening clip shows a reminder). It's never public and not made for kids. The
+   No; it starts ticked, with the reason, when the video has AI pictures or an AI clip). It's never public and not made for kids. The
    video goes up as a resumable upload with the title, description, tags and category, then the
    AI thumbnail (else the frame); a Short's thumbnail is left to YouTube, which only takes one after
    processing. Captions aren't sent (that needs the wider `youtube.force-ssl` login). Progress
@@ -749,7 +750,8 @@ step headings are in `StudioHelper`.
   prompt leaves out quoted text. The scene planner is told to avoid visuals that need writing, but
   still asked for them in 4 of 17 scenes, so a drawn look's prompt also drops such phrases in code
   (`Scene#without_writing`: "with the formula written on it" goes, "handwritten" becomes "blank", a
-  diagram becomes "a simple drawing"). In any look, a picture idea that is itself writing (a newspaper
+  diagram becomes "a simple drawing"). In any look, a picture idea that is itself writing or an edited graphic (a timeline, graphic,
+  montage, comparison, question mark, title card, caption, map or "visual representation"; or a newspaper
   or headline, a telegram, petition, letter, document or poster: `Scene::TEXT_SUBJECT`) becomes "the
   people and place of this moment, with no writing in view" plus the narration, as a newspaper
   headline came out as a fake front page of garbled text. Image studio and Video
@@ -823,7 +825,7 @@ can be swapped in one place:
 | GET               | `/projects/:id/voice`          | Voice tab: generated voice and narration voice box |
 | GET               | `/projects/:id/scenes`         | Scenes: timed scenes and their free images |
 | POST              | `/projects/:id/scenes`         | Create scenes and find free images (background job) |
-| POST              | `/projects/:id/voice`          | Generate, regenerate, retry               |
+| POST              | `/projects/:id/voice`          | Generate, regenerate (an identical ready voice only with `again=1`, after a confirm), retry |
 | POST              | `/projects/:id/voice/confirm`  | Confirm the generated voice               |
 | POST              | `/projects/:id/scenes/approve` | Approve scenes (every scene needs an image) |
 | POST              | `/scenes/:id/images`, `/scenes/:id/search`, `/scenes/:id/ai_image` | Upload, search Commons, generate an AI image |

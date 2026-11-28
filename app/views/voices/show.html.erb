@@ -87,8 +87,13 @@
         </p>
 
         <div class="flex flex-wrap items-center gap-3">
+          <%# A ready, current voice is only remade on purpose (again=1, after a confirm): the same settings
+              would charge for the same narration again. %>
+          <% again = @track.ready? && !stale %>
+          <% if again %><%= hidden_field_tag :again, "1", form: "voice_form" %><% end %>
           <%= submit_tag (@track.persisted? ? "Regenerate voice" : "Generate voice"), form: "voice_form", name: nil,
                 disabled: @project.rendering?,
+                data: (again ? { turbo_confirm: "This voice is already made from the current script. Make a new take anyway? It costs the same again." } : {}),
                 class: "#{@track.ready? ? secondary_button_classes : button_classes} disabled:cursor-not-allowed disabled:opacity-50" %>
 
           <% if @track.persisted? && @track.ready? && !@track.confirmed? && !stale && !@project.rendering? %>

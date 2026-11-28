@@ -7,7 +7,10 @@
 <% samples = Ai::ImageGenerator::LOOKS.keys.select { |look| Rails.root.join("app/assets/images/looks/#{look}.jpg").exist? }
                                        .to_h { |look| [ look, asset_path("looks/#{look}.jpg") ] } %>
 <% step = ->(number, title) { tag.p(class: "studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), title ], " ") } } %>
-<% hook_engines = CreationModels.for("video").map { |engine| [ engine, *Project.hook_format(engine) ] } %>
+<%# The opening's engines, cheapest first: project 37's 10-second FLUX opening cost 340 credits ($1.71
+    to us), four times the rest of the video. %>
+<% hook_engines = CreationModels.for("video").map { |engine| [ engine, *Project.hook_format(engine) ] }.sort_by(&:last) %>
+<% pricey_hook = 100 %>
 <% image_credits = CreditPricing.ai_image %>
 <% hook_engine = @project.ai_hook %>
 <% hook_credits = hook_engine ? Project.hook_format(hook_engine).last : 0 %>
@@ -267,7 +270,7 @@
                         data: { name: "#{engine.name} · up to #{credits} credits" } %>
                   <span class="text-sm"><%= engine.name %></span>
                   <span class="text-[10px] leading-snug text-zinc-500"><%= engine.tagline %></span>
-                  <span class="studio-mono text-[10px] text-[#f0b95a]">up to <%= credits %> credits</span>
+                  <span class="studio-mono text-[10px] <%= credits > pricey_hook ? "text-red-300" : "text-[#f0b95a]" %>">up to <%= credits %> credits<%= " · pricey" if credits > pricey_hook %></span>
                 </label>
               <% end %>
             </div>

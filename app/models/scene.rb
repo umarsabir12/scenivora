@@ -100,12 +100,18 @@ class Scene < ApplicationRecord
       [ *Ai::ImageGenerator::DRAWN_LOOKS, Ai::ImageGenerator::CUSTOM_LOOK ].include?(ai_style)
     end
 
-    # A picture idea whose subject is itself writing. An AI image of it comes out as scribbled
-    # pseudo-words, in any look: the Emu War Short's "a contemporary newspaper headline referencing the
-    # 'emu war'" became a fake front page of garbled text. Such a scene shows its moment instead.
+    # A picture idea whose subject is itself writing, or an edited graphic rather than a moment. An AI
+    # image of it comes out as scribbled pseudo-words, in any look: the Emu War Short's "a contemporary
+    # newspaper headline referencing the 'emu war'" became a fake front page, and project 37's "a
+    # timeline graphic", "a question mark graphic", "a montage of his decorations" and "a visual
+    # comparison between the legend and his record" became title cards and paragraphs of garbled text.
+    # Such a scene shows its moment instead.
     TEXT_SUBJECT = /\b(?:newspapers?|headlines?|front\s+pages?|telegrams?|petitions?|letters?\s+(?:to|from)|
                     documents?|manuscripts?|posters?|leaflets?|pamphlets?|placards?|banners?\s+reading|book\s+pages?|
-                    road\s+signs?|shop\s+signs?|signposts?)\b/ix
+                    road\s+signs?|shop\s+signs?|signposts?|graphics?|timelines?|montages?|infographics?|
+                    question\s+marks?|comparisons?|side[-\s]by[-\s]side|split[-\s]screen|title\s+cards?|
+                    captions?|visual\s+(?:representation|metaphor)|alongside\s+(?:historical\s+)?accounts|
+                    (?:service|military|war)\s+records?|citations?|certificates?|maps?)\b/ix
     TEXT_FREE_MOMENT = "The people and place of this moment, with no newspapers, letters, signs or any writing in view:".freeze
 
     # Phrases that ask a drawn picture for writing: clauses like "with the formula written on it" go,

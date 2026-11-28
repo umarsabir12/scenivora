@@ -177,6 +177,7 @@ class ScriptWriterTest < ActiveSupport::TestCase
     assert_includes prompt, "- Legend says a worker is sealed in a tower."
     assert_includes prompt, "The creator's instructions: Focus on the cables."
     assert_includes writer.args[:instructions], "Every paragraph names at least one concrete visual subject"
+    assert_includes writer.args[:instructions], "Never name Wikipedia"
     assert_nil writer.args[:domains]
     assert_equal [ "Suspension cables are spun from thousands of steel wires." ], @project.settings["research"]["facts"]
     assert_equal({ "research" => BigDecimal("0.2"), "script" => BigDecimal("0.05") },
