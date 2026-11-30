@@ -106,6 +106,19 @@ class Project < ApplicationRecord
     self.settings = settings.merge("custom_look" => text.to_s.squish.first(Ai::ImageGenerator::MAX_CUSTOM_STYLE).presence)
   end
 
+  # How the pictures should look ("cold and wintry, pale light"), kept apart from the story notes
+  # (instructions) so it never reaches the research or the narration: project 40's "bright, warm
+  # daylight" for its opening became the script's first words. Goes into AI image prompts only.
+  def look_notes
+    settings["look_notes"].presence
+  end
+
+  def look_notes=(text)
+    self.settings = settings.merge("look_notes" => text.to_s.squish.first(MAX_LOOK_NOTES).presence)
+  end
+
+  MAX_LOOK_NOTES = 300
+
   # The looks this video's AI images can use, as { key => label }: every look, plus its own style.
   def look_options
     custom_look ? Ai::ImageGenerator::LOOKS.merge(Ai::ImageGenerator::CUSTOM_LOOK => "Your own style") : Ai::ImageGenerator::LOOKS
@@ -115,7 +128,7 @@ class Project < ApplicationRecord
   # option: every scene with no fitting real picture gets one while credits last):
   #   ai_hook:        a Video studio engine key for a short AI clip as scene 1, or nil for none
   #   ai_hook_look:   that clip's look; a painted one by default, so it doesn't pass as real footage
-  #   ai_thumbnail:   whether to make an AI thumbnail with the storyboard
+  #   ai_thumbnail:   whether to make an AI thumbnail; now asked for on Publish, once the title is written
   HOOK_LOOK = "illustration".freeze
   HOOK_MAX_SECONDS = 10
   # Scenes run about 10 seconds, so a video has about 6 a minute. The estimate's most AI images:

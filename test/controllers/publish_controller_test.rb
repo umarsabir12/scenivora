@@ -30,6 +30,24 @@ class PublishControllerTest < ActionDispatch::IntegrationTest
     assert_select "textarea[data-clipboard-target=source]", text: /Why the Sea Rises/
   end
 
+  test "the AI thumbnail is made from Publish, once at a time" do
+    @user.update!(credits_balance: 0)
+    assert_no_enqueued_jobs { patch project_publish_url(@project), params: { make: "ai_thumbnail" } }
+    assert_equal "No AI thumbnail: not enough credits.", flash[:alert]
+
+    @user.update!(credits_balance: 100)
+    get project_publish_url(@project)
+    assert_select "button", text: "Make AI thumbnail · #{CreditPricing.ai_image} credits"
+
+    assert_enqueued_with(job: GenerateThumbnailJob) { patch project_publish_url(@project), params: { make: "ai_thumbnail" } }
+    assert_equal "generating", @project.reload.settings.dig("thumbnail", "status")
+    assert_equal "Making the AI thumbnail...", flash[:notice]
+
+    assert_no_enqueued_jobs { patch project_publish_url(@project), params: { make: "ai_thumbnail" } }
+    get project_publish_url(@project)
+    assert_select "[role=status]", text: /Making it now/
+  end
+
   test "saving details splits the tags" do
     patch project_publish_url(@project), params: { project: { yt_title: "New title", yt_description: "Desc",
                                                               yt_tags: "tides, moon ,, sea", yt_category: "Education" } }

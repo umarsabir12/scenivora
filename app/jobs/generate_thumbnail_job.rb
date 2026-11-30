@@ -1,13 +1,14 @@
-# The optional AI thumbnail: one 16:9 image in the video's look, with no text (the user adds a title
-# in their own editor), shown on the Publish step. Credits were charged when it was queued and are
-# refunded if it fails.
+# The optional AI thumbnail, asked for on the Publish step: one 16:9 image in the video's look, made
+# from its YouTube title, with no text (the user adds the title in their own editor). Credits were
+# charged when it was queued and are refunded if it fails.
 class GenerateThumbnailJob < ApplicationJob
   queue_as :default
   around_perform { |job, run| job.arguments.first.time_step!("thumbnail", &run) }
 
   def perform(project, credits)
     first = project.scenes.first
-    prompt = "A striking YouTube thumbnail for a documentary titled \"#{project.title}\": one bold, dramatic focal point, " \
+    title = project.yt_title.presence || project.title
+    prompt = "A striking YouTube thumbnail for a documentary titled \"#{title}\": one bold, dramatic focal point, " \
              "strong contrast and light, uncluttered, with open space on one side. #{first&.suggested_ai_prompt}"
     real_person = project.scenes.any?(&:real_person?)
     style = project.scenes.map(&:depiction).find { |rule| rule != "normal" } || project.ai_look
@@ -28,5 +29,6 @@ class GenerateThumbnailJob < ApplicationJob
     project.merge_settings!({ "thumbnail" => { "status" => "failed" } })
   ensure
     Turbo::StreamsChannel.broadcast_refresh_to([ project, :scenes ])
+    Turbo::StreamsChannel.broadcast_refresh_to([ project, :publish ])
   end
 end

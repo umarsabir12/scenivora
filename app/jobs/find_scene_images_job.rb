@@ -28,6 +28,12 @@ class FindSceneImagesJob < ApplicationJob
   # Picture checks asked at once (each is one AI call of about 10 seconds), and scenes searched at once.
   CHECK_THREADS = 4
   SEARCH_THREADS = 4
+  # A picture is used once per video, except that a scene about a real person may show one of their
+  # photos again this many scenes after (or before) another: their real photo twice beats an AI
+  # image of a stranger with their name (project 42).
+  PERSON_REUSE_GAP = 5
+  # Captions at least this long tell a picture apart; shorter ones ("Portrait") are too common.
+  MIN_CAPTION_KEY = 20
   # Opening on footage holds viewers better than a still, so the first scenes look for video first.
   HOOK_SCENES = 2
   MAX_VIDEOS = 2
@@ -280,14 +286,15 @@ class FindSceneImagesJob < ApplicationJob
     def check_pictures(project, only: nil)
       verifier = Ai::ImageVerifier.new
       all_scenes = project.scenes.includes(:images).to_a
-      # A picture is used once per video: pictures other scenes already show can't be picked again.
-      used = all_scenes.filter_map { |scene| scene.selected_image&.image_url if scene.media_check.in?(%w[verified chosen]) }
+      # Pictures other scenes already show can't be picked again (see PERSON_REUSE_GAP): { picture => positions }.
+      used = Hash.new { |hash, key| hash[key] = [] }
+      all_scenes.each do |scene|
+        image = scene.selected_image
+        used[picture_key(image)] << scene.position if image && scene.media_check.in?(%w[verified chosen])
+      end
       scenes = (only ? all_scenes.select { |scene| only.map(&:id).include?(scene.id) } : all_scenes)
                .reject { |scene| scene.selected_image&.stored_file? }
-      own = ->(scene) { scene.selected_image&.image_url if scene.media_check.in?(%w[verified chosen]) }
-      candidates = scenes.to_h do |scene|
-        [ scene, check_candidates(scene, used - [ own.call(scene) ]) ]
-      end
+      candidates = scenes.to_h { |scene| [ scene, check_candidates(scene, used) ] }
       checking = scenes.select { |scene| candidates[scene].any? }
       outcomes = ConcurrentWork.map(checking, threads: CHECK_THREADS, stop_on: Ai::OutOfCredits) do |scene|
         verifier.call(scene: scene, candidates: candidates[scene])
@@ -298,7 +305,7 @@ class FindSceneImagesJob < ApplicationJob
       answers = checking.zip(outcomes).to_h
 
       scenes.each do |scene|
-        used.delete(own.call(scene))
+        used.each_value { |positions| positions.delete(scene.position) }
         if candidates[scene].empty?
           next use_filler(project, scene, FILLER_NOTE) if mood_scene?(scene)
 
@@ -306,13 +313,30 @@ class FindSceneImagesJob < ApplicationJob
         end
 
         chosen = apply_check(project, scene, candidates[scene], answers[scene], used)
-        used << chosen.image_url if chosen
+        used[picture_key(chosen)] << scene.position if chosen
       end
     end
 
+    # used: { picture_key => positions of the scenes showing it }.
     def check_candidates(scene, used)
-      scene.images.reject { |media| media.stored_file? || used.include?(media.image_url) }
+      scene.images.reject { |media| media.stored_file? || taken?(media, scene, used) }
            .sort_by { |media| media.selected? ? 0 : 1 }
+    end
+
+    def taken?(media, scene, used)
+      others = Array(used[picture_key(media)]) - [ scene.position ]
+      return false if others.empty?
+      return true unless scene.plan["subject_type"] == "real_person"
+
+      others.any? { |position| (position - scene.position).abs < PERSON_REUSE_GAP }
+    end
+
+    # One photograph can be on Commons twice under different names (project 43 showed Simo Häyhä's
+    # 1 February 1940 portrait in two scenes in a row, as "Finnish sniper Simo Häyhä in Loimola" and
+    # "SAKuva-9479"); the copies keep the same caption, so a long caption counts as the picture.
+    def picture_key(media)
+      caption = media.description.to_s.squish.downcase
+      caption.length >= MIN_CAPTION_KEY ? caption : media.image_url
     end
 
     def check_scene(project, scene, candidates, verifier)
@@ -326,7 +350,7 @@ class FindSceneImagesJob < ApplicationJob
 
     # Records a check's cost and acts on its answer. A picture an earlier scene took in the meantime
     # (used) sends the scene back for one more check without it.
-    def apply_check(project, scene, candidates, outcome, used = [])
+    def apply_check(project, scene, candidates, outcome, used = {})
       raise outcome.error if outcome.error
 
       result = outcome.value
@@ -334,7 +358,7 @@ class FindSceneImagesJob < ApplicationJob
                                  units: result.total_tokens, cost_usd: result.cost_usd)
 
       chosen = candidates.find { |media| media.id == result.choice_id }
-      if chosen && used.include?(chosen.image_url)
+      if chosen && taken?(chosen, scene, used)
         rest = check_candidates(scene, used)
         return rest.any? ? check_scene(project, scene, rest, Ai::ImageVerifier.new) : suggest_ai(scene, "No free picture fits this scene.") && nil
       end

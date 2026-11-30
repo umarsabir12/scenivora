@@ -20,6 +20,39 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     assert_includes prompt, "5 December 1914"
   end
 
+  test "violence, wounds and the dead show the calm around the moment instead (project 42)" do
+    [ "A dramatic scene of a soldier being hit in the face during battle.", "A pile of corpses on a snowy battlefield." ].each do |idea|
+      prompt = scene({ "visual_intent" => idea }, text: "On 6 March 1940, a round struck Häyhä at Kollaa.").suggested_ai_prompt
+
+      assert prompt.start_with?(Scene::CALM_MOMENT)
+      assert_not_includes prompt, idea
+      assert_includes prompt, "6 March 1940"
+    end
+  end
+
+  test "a book or notes about the war show the moment instead of pages of writing" do
+    prompt = scene({ "visual_intent" => "An open book with pages showing handwritten notes about the Winter War." }).suggested_ai_prompt
+
+    assert prompt.start_with?(Scene::TEXT_FREE_MOMENT)
+  end
+
+  test "a real person's picture is their moment, not an invented portrait" do
+    prompt = scene({ "visual_intent" => "Simo Häyhä in uniform.", "ai_fallback_allowed" => false }).suggested_ai_prompt
+
+    assert prompt.start_with?("Simo Häyhä in uniform. #{Scene::NOT_A_PORTRAIT}")
+    portrait = scene({ "visual_intent" => "A portrait of Simo Häyhä in uniform.", "ai_fallback_allowed" => false }).suggested_ai_prompt
+    assert portrait.start_with?("Simo Häyhä in uniform. #{Scene::NOT_A_PORTRAIT}")
+    assert_not_includes scene({ "visual_intent" => "Pack ice." }).suggested_ai_prompt, Scene::NOT_A_PORTRAIT
+  end
+
+  test "the project's look notes close every AI prompt, and never reach the narration" do
+    @project.update!(look_notes: "Cold and wintry, pale light.", instructions: "Focus on Kollaa.")
+    prompt = scene({ "visual_intent" => "Finnish soldiers in the snow." }).suggested_ai_prompt
+
+    assert prompt.end_with?("Look: Cold and wintry, pale light.")
+    assert_equal "Focus on Kollaa.", @project.instructions
+  end
+
   test "with no description the narration is the prompt" do
     assert_equal "Pack ice at dawn.", scene({}, text: "Pack ice at dawn.").suggested_ai_prompt
   end

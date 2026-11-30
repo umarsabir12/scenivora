@@ -226,21 +226,23 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "photo", Project.order(:created_at).last.ai_look
   end
 
-  test "create keeps the extras: video hook with its look, and thumbnail" do
+  test "create keeps the extras (video hook with its look) and the story and look notes apart" do
     sign_in @user
 
     post projects_url, params: { project: { prompt: "The Battle of Mohacs", tone: "dramatic", target_length_minutes: 5,
-                                            ai_hook: "runware-ltx-2-3-fast", ai_hook_look: "watercolor", ai_thumbnail: "1" } }
+                                            ai_hook: "runware-ltx-2-3-fast", ai_hook_look: "watercolor", ai_thumbnail: "1",
+                                            instructions: "Focus on the river crossing.", look_notes: "  Misty dawn, muted greens. " } }
     project = Project.order(:created_at).last
-    assert_equal [ "runware-ltx-2-3-fast", "watercolor", true ], [ project.ai_hook.key, project.ai_hook_look, project.ai_thumbnail? ]
+    assert_equal [ "runware-ltx-2-3-fast", "watercolor" ], [ project.ai_hook.key, project.ai_hook_look ]
+    assert_equal [ "Focus on the river crossing.", "Misty dawn, muted greens." ], [ project.instructions, project.look_notes ]
+    assert_not project.ai_thumbnail?, "the thumbnail is asked for on Publish now"
 
-    post projects_url, params: { project: { prompt: "The Battle of Mohacs", tone: "dramatic", target_length_minutes: 5,
-                                            ai_hook: "", ai_thumbnail: "0" } }
+    post projects_url, params: { project: { prompt: "The Battle of Mohacs", tone: "dramatic", target_length_minutes: 5, ai_hook: "" } }
     project = Project.order(:created_at).last
-    assert_equal [ nil, false ], [ project.ai_hook, project.ai_thumbnail? ]
+    assert_equal [ nil, nil ], [ project.ai_hook, project.look_notes ]
   end
 
-  test "the form shows the most the run can cost, with the thumbnail on and no hook by default" do
+  test "the form shows the most the run can cost, with no hook and no thumbnail" do
     sign_in @user
 
     get new_project_url
@@ -249,11 +251,25 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-brief-estimate-target=imagesLabel]", text: "AI images, only for gaps (≤ 36)"
     assert_select "[data-brief-estimate-target=images]", text: (36 * CreditPricing.ai_image).to_s
     assert_select "[data-brief-estimate-target=hook]", text: "—"
-    assert_select "[data-brief-estimate-target=thumbnail]", text: CreditPricing.ai_image.to_s
-    assert_select "[data-brief-estimate-target=total]", text: (37 * CreditPricing.ai_image).to_s
+    assert_select "[data-brief-estimate-target=thumbnail]", count: 0
+    assert_select "input[name='project[ai_thumbnail]']", count: 0
+    assert_select "[data-brief-estimate-target=total]", text: (36 * CreditPricing.ai_image).to_s
     assert_select "input[name='project[ai_image_limit]']", count: 0
     assert_select "input[type=radio][name='project[ai_hook]'][value=''][checked]"
     assert_select "input[type=radio][name='project[ai_hook]'][value=runware-ltx-2-3-fast]"
+  end
+
+  test "the narrator can be heard on the form, from the shipped samples" do
+    sign_in @user
+
+    get new_project_url
+
+    assert_select "[data-controller=voice-preview] select[name='project[voice_name]'][data-voice-preview-target=select]"
+    assert_select "button[data-action='voice-preview#toggle']"
+    samples = JSON.parse(css_select("[data-controller=voice-preview]").first["data-voice-preview-samples-value"])
+    assert_equal "/voice_samples/onyx.mp3", samples["onyx"]
+    assert_select "textarea[name='project[look_notes]']"
+    assert_select "label", text: "Story notes"
   end
 
   test "create saves the project for the current user and opens it" do

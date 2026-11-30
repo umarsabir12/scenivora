@@ -149,8 +149,11 @@ the page shows "Generating..." or "Starting..." until it starts.
 
    The form puts the idea first: **What's your video about?**, a prompt bar that glows while you type,
    with a character count (its placeholder is an example brief for the chosen type) and a
-   **+ Instructions** toggle inside it that opens optional instructions ("Focus on the
-   escape. Keep it light and playful": the place to steer the feel). The **Video | Short** tabs at the
+   **+ Notes** toggle inside it with two optional fields: **Story notes** (`instructions`: "Focus on
+   the escape", read by the research and the script) and **Look notes** (`settings["look_notes"]`:
+   "Cold and wintry, pale light", added to every AI image, opening clip and thumbnail prompt by
+   `Scene#suggested_ai_prompt`, never to the research or narration; project 40's look note for its
+   opening became the script's first words). The **Video | Short** tabs at the
    top of the form pick the format: Video is 16:9, 3 to 10 minutes; Short is 9:16, under a minute.
    Switching (`video_type_controller.js#format`) sets the hidden `video_format` field, shows only what
    that format has (`data-format-only`: the headline word, the intro, the Length row) and updates
@@ -159,9 +162,11 @@ the page shows "Generating..." or "Starting..." until it starts.
    (Video only) and Look, each showing the current choice (the look with its sample picture and where the
    pictures come from) and opening its cards when clicked (one at a time). **Extras** are rows
    the same way: the narrator ("Match the type" or any voice, `settings["voice_name"]`, `Project#narrator`, which
-   Voice and Finish my video use and the script is sized for), the animated opening (engines listed
+   Voice and Finish my video use and the script is sized for; its ▶ plays the voice's shipped sample,
+   `voice_preview_controller.js`, free), the animated opening (engines listed
    cheapest first, any over 100 credits marked "pricey"; the AI video
-   hook, by engine name and tagline, as **Opening**) and the AI thumbnail (a switch in its row). The run panel follows the choices (the
+   hook, by engine name and tagline, as **Opening**). The AI thumbnail is made on Publish, from the
+   video's title. The run panel follows the choices (the
    type, the number of scenes, the pictures, the narrator), then **Create video**. The **Look** row
    groups the looks into Photo & painting and Drawn & animated (Stickman,
    Whiteboard sketch, 2D cartoon, Anime style, Comic book, 3D animated, Clay animation, Pixel art;
@@ -190,11 +195,11 @@ the page shows "Generating..." or "Starting..." until it starts.
      it while it's made; the render plays the stored clip. A realistic look shows a reminder about
      YouTube's synthetic-content label.
    - **AI thumbnail:** one 16:9 image (1280 × 720, no text) in the video's look (or the Islamic
-     depiction rule) (`GenerateThumbnailJob`, `ai_thumbnail_image`), downloadable on
-     Publish.
+     depiction rule) (`GenerateThumbnailJob`, `ai_thumbnail_image`), made from Publish with
+     **Make AI thumbnail** once the YouTube title exists (it's in the prompt), and downloadable there.
    The panel beside the form shows a live estimate: free steps, then the most the run can cost (an
    AI image for every scene of the chosen length, about 6 a minute, if no real picture fits any;
-   the hook; the thumbnail), against the balance. The project opens on its storyboard straight away, which shows the
+   the hook), against the balance. The project opens on its storyboard straight away, which shows the
    progress (about 5 to 10 minutes; measured 8.5 minutes for a 3-minute video with 21 scenes):
    researching and writing the script, finding and checking a picture for each scene, and
    starting AI images where no real picture fits. **Recent projects** (Projects > Recent projects,
@@ -240,7 +245,8 @@ the page shows "Generating..." or "Starting..." until it starts.
    (`?music=1`) for a re-render, and **Done** hides it again. Below, **Result** shows the video
    with **Go to Publish →**; its downloads and YouTube details live only on Publish. While a
    re-render runs, the current video stays there. A failed re-render keeps the previous video.
-6. **Publish.** Watch the video; **Downloads** lists the MP4, the AI thumbnail (when made), the
+6. **Publish.** Watch the video; **Downloads** lists the MP4, the AI thumbnail (**Make AI thumbnail**,
+   one AI image's credits; **Make another** replaces it), the
    frame thumbnail and the captions (.srt, to upload in YouTube Studio under Subtitles). Click
    **Write details** for an AI title, description, tags and category (the title and description
    show their character counts). Edit them, **Save details**, then either **Copy all details** and
@@ -456,7 +462,15 @@ skipped). Each step's time is recorded
 If the AI provider's account runs out of credit, the run stops (`Ai::OutOfCredits`) instead of
 keeping unchecked pictures, and **Create video** says so.
 
-A picture is used once per video, whichever source it came from.
+A picture is used once per video, whichever source it came from, except that a scene about a real
+person may show one of their photos again 5 or more scenes away (`FindSceneImagesJob::PERSON_REUSE_GAP`):
+their real photo twice beats an AI stranger with their name. The picture check (`Ai::ImageVerifier`)
+judges a picture by the narration and treats the planner's description as a suggestion: a real period
+photo of the scene's own person, place, unit or event fits even when it shows another moment.
+In an ordinary video the planner may mark a scene `no_face`/`no_figure` only when the topic, narration
+or picture idea names a revered figure (`Ai::ScenePlanner::REVERED`); project 42's planner hid Simo
+Häyhä's face, and five real photos of him were thrown out. A video whose topic is about a revered figure
+is never relaxed.
 
 Scenes waiting for an AI image can be generated one by one (AI generate tab) or together with
 **Generate all suggested**, which shows the total credits first and only starts if the balance covers
@@ -767,7 +781,11 @@ step headings are in `StudioHelper`.
   montage, comparison, question mark, title card, caption, map or "visual representation"; or a newspaper
   or headline, a telegram, petition, letter, document or poster: `Scene::TEXT_SUBJECT`) becomes "the
   people and place of this moment, with no writing in view" plus the narration, as a newspaper
-  headline came out as a fake front page of garbled text. Image studio and Video
+  headline came out as a fake front page of garbled text. Books, diaries, notes and pages count as
+  writing too. A picture idea with violence, wounds or the dead (`Scene::VIOLENT_SUBJECT`) becomes "a
+  calm, wide view of the place and season of this moment" plus the narration, and a real person's AI
+  image is their moment, not a portrait (`Scene::NOT_A_PORTRAIT`): project 42 got "a soldier being hit
+  in the face" and an AI "Simo Häyhä" who looked nothing like him. Image studio and Video
   studio share them; each adds its own style text to the prompt (`STYLE_RULES`, and the video
   versions in `Ai::VideoGenerator`). "Your own style" is for projects only.
 - A `Creation` row holds the tool, model, prompt, options (voice, speed; style, size; style, shape,

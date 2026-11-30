@@ -18,7 +18,7 @@ class ProjectsController < ApplicationController
 
   # New video, or New Short (/projects/new/short), which sets the format.
   def new
-    @project = current_user.projects.build(video_type: "documentary", target_length_minutes: 6, ai_thumbnail: true)
+    @project = current_user.projects.build(video_type: "documentary", target_length_minutes: 6)
     @project.video_format = params[:video_format]
   end
 
@@ -46,7 +46,7 @@ class ProjectsController < ApplicationController
     end
 
     def project_params
-      params.expect(project: %i[video_type video_format image_mode custom_look voice_name prompt target_length_minutes instructions ai_look ai_hook ai_hook_look ai_thumbnail])
+      params.expect(project: %i[video_type video_format image_mode custom_look voice_name prompt target_length_minutes instructions look_notes ai_look ai_hook ai_hook_look])
     end
 
     def filtered(scope)

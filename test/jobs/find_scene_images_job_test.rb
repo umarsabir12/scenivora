@@ -800,19 +800,43 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
     assert_empty scout.calls
   end
 
-  test "a picture is used in only one scene" do
-    same = Class.new do
-      def search(_query, limit: 3)
-        [ Media::ImageResult.new(provider: "wikimedia_commons", image_url: "https://img.example/same.jpg",
-                                 page_url: FindSceneImagesJobTest.file_page("same"), credit: "Jane", license: "CC0") ]
-      end
-    end.new
+  SAME_PICTURE = Class.new do
+    def search(_query, limit: 3)
+      [ Media::ImageResult.new(provider: "wikimedia_commons", image_url: "https://img.example/same.jpg",
+                               page_url: FindSceneImagesJobTest.file_page("same"), credit: "Jane", license: "CC0") ]
+    end
+  end
 
-    run_job(commons: same)
+  test "a picture is used in only one scene" do
+    run_job(commons: SAME_PICTURE.new, planner: FakePlanner.new(subject_type: "historical_event"))
 
     selected = @project.reload.scenes.filter_map(&:selected_image).reject(&:filler?).map(&:image_url)
     assert_equal [ "https://img.example/same.jpg" ], selected
     assert @project.scenes.drop(1).all?(&:ai_suggested?)
+  end
+
+  test "the same photograph uploaded twice, with the same caption, counts as one picture" do
+    twins = Class.new do
+      def search(query, limit: 3)
+        number = query[/\d+/]
+        [ Media::ImageResult.new(provider: "wikimedia_commons", image_url: "https://img.example/copy-#{number}.jpg",
+                                 page_url: FindSceneImagesJobTest.file_page("copy-#{number}"), credit: "SA-kuva", license: "CC0",
+                                 description: "Kollaa, Mestariampuja Simo Häyhä komppaniasta") ]
+      end
+    end.new
+
+    run_job(commons: twins, planner: FakePlanner.new(subject_type: "historical_event"))
+
+    shown = @project.reload.scenes.filter_map(&:selected_image).reject(&:filler?)
+    assert_equal 1, shown.size
+  end
+
+  test "a real person's picture may show again, but only five or more scenes apart" do
+    run_job(commons: SAME_PICTURE.new)
+
+    positions = @project.reload.scenes.select { |scene| scene.selected_image&.image_url == "https://img.example/same.jpg" }.map(&:position)
+    assert_operator positions.size, :>, 1
+    assert positions.each_cons(2).all? { |first, second| second - first >= FindSceneImagesJob::PERSON_REUSE_GAP }
   end
 
   test "the planner's topic-wide depiction rule is saved and applies to every scene" do
@@ -942,7 +966,7 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
 
   test "a library picture is still used only once per video" do
     portrait = article_picture("Tesla_portrait", description: "Portrait of Nikola Tesla")
-    planner = FakePlanner.new(articles: [ "Nikola Tesla" ], queries: [ "Tesla portrait" ])
+    planner = FakePlanner.new(articles: [ "Nikola Tesla" ], queries: [ "Tesla portrait" ], subject_type: "historical_event")
 
     run_job(planner: planner, articles: FakeArticles.new({ "Nikola Tesla" => [ portrait ] }))
 

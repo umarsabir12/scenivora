@@ -135,7 +135,7 @@ module Ai
         cost += more_cost
       end
 
-      plan = result_from(data, scenes, total_tokens: tokens, cost_usd: cost)
+      plan = result_from(data, scenes, total_tokens: tokens, cost_usd: cost, topic: topic)
       research ? only_researched_articles(plan, research) : plan
     end
 
@@ -163,11 +163,19 @@ module Ai
     end
 
     # Shared with the Director, which answers in the same shape.
-    def result_from(data, scenes, total_tokens:, cost_usd:)
-      Result.new(plans: plans_from(data, scenes), total_tokens: total_tokens, cost_usd: cost_usd,
-                 topic_depiction: DEPICTIONS.include?(data["topic_depiction"]) ? data["topic_depiction"] : "normal",
+    def result_from(data, scenes, total_tokens:, cost_usd:, topic: "")
+      topic_depiction = DEPICTIONS.include?(data["topic_depiction"]) ? data["topic_depiction"] : "normal"
+      plans = plans_from(data, scenes)
+      plans = only_revered_hidden(plans, scenes, topic) if topic_depiction == "normal"
+      Result.new(plans: plans, total_tokens: total_tokens, cost_usd: cost_usd, topic_depiction: topic_depiction,
                  articles: titles(data["articles"], MAX_TOPIC_ARTICLES))
     end
+
+    # Words that name a prophet or a revered figure of Islam (or another faith). A scene that hides
+    # people must name one of them, in its topic, narration or picture idea.
+    REVERED = /\b(?:prophets?|muhammad|mohammed|messenger\s+of\s+(?:allah|god)|sahab[a-z]*|companions?|caliphs?|khalifa|
+                 ahl\s+al-bayt|imams?|abu\s+bakr|umar|omar|uthman|ali\s+ibn|khalid\s+ibn|hamza|bilal|khadija|aisha|fatima|
+                 hasan|husayn|hussain|saints?|jesus|moses|abraham|ibrahim|musa|isa|mary|maryam)\b|ﷺ/ix
 
     private
       def ask(topic, scenes, research, pictures)
@@ -236,6 +244,22 @@ module Ai
           depiction: DEPICTIONS.include?(beat["depiction"]) ? beat["depiction"] : "normal",
           articles: titles(beat["articles"], MAX_BEAT_ARTICLES)
         )
+      end
+
+      # In an ordinary video the cheap model sometimes hides an ordinary person's face too: project 42
+      # marked Simo Häyhä's scenes "no_face", and the picture check then threw out five real photos of
+      # him. A scene keeps a hiding rule only when it, or the topic, names a revered figure; a video
+      # about one is "no_face" or "no_figure" as a whole and is never relaxed here.
+      def only_revered_hidden(plans, scenes, topic)
+        plans.to_h do |position, plan|
+          scene = scenes.find { |candidate| candidate.position == position }
+          text = [ topic, scene&.text, plan.visual_intent ].join(" ")
+          if plan.depiction != "normal" && !text.match?(REVERED)
+            Rails.logger.info("Scene #{position} hides people but names no revered figure; showing them normally")
+            plan = plan.with(depiction: "normal")
+          end
+          [ position, plan ]
+        end
       end
 
       def titles(list, limit)

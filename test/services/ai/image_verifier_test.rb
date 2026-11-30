@@ -54,8 +54,9 @@ class Ai::ImageVerifierTest < ActiveSupport::TestCase
     assert_equal 1, generator.calls.size
     assert_equal 6, generator.args[:images].size
     assert_equal true, generator.args[:json]
-    assert_includes generator.args[:user_prompt], "Should show: The Wright Flyer taking off in 1903"
+    assert_includes generator.args[:user_prompt], "Suggested picture: The Wright Flyer taking off in 1903"
     assert_includes generator.args[:user_prompt], "B: [image] Memorial 2013 (taken 1903)"
+    assert_includes generator.args[:system_prompt], "Judge by the narration"
   end
 
   test "no choice means no candidate fits" do

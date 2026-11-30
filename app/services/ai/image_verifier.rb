@@ -27,8 +27,12 @@ module Ai
       viewer should see, and candidate pictures labelled with letters (A to F) with their file titles and, when known, the
       Wikipedia article they come from.
 
-      Pick the picture that shows what this scene is about. Be strict: a viewer should see the picture
-      and recognise the moment being narrated. Reject a picture when:
+      Pick the picture that shows what this scene is about. Judge by the narration; the suggested
+      picture is only an idea of what might fit. A real photograph or painting of the scene's own
+      person, place, unit or event from its time fits even when it shows a different moment than the
+      suggestion (the sniper standing in his snow camouflage for a scene about his methods; a front-line
+      photo of his battle for a scene about it). Prefer such a real picture: the alternative is an
+      AI-made image. Reject a picture when:
       - it shows a different subject, person, place or event than the scene describes;
       - it is from a different era than the scene: a modern photo (an anniversary, a memorial, a museum,
         a replica, a modern aircraft or car) does not show a historical moment, even if the subject is
@@ -109,7 +113,7 @@ module Ai
           article = candidate.source_article.present? ? " (from the Wikipedia article \"#{candidate.source_article}\")" : ""
           "#{LETTERS[index]}: [#{candidate.media_type}] #{candidate.source_title}#{dated}#{article}"
         end
-        "Narration: #{scene.text}\nShould show: #{scene.plan["visual_intent"].presence || scene.text}\n" \
+        "Narration: #{scene.text}\nSuggested picture: #{scene.plan["visual_intent"].presence || scene.text}\n" \
           "#{DEPICTION_RULES[scene.depiction]}\n\n#{lines.join("\n")}"
       end
   end

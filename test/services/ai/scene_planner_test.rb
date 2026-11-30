@@ -198,6 +198,20 @@ class Ai::ScenePlannerTest < ActiveSupport::TestCase
     assert_includes generator.calls.first[:system_prompt], "\"no_figure\" for any scene that involves a prophet"
   end
 
+  test "in an ordinary video, only a scene that names a revered figure may hide people (project 42)" do
+    sniper = [ Beat.new(1, "Simo Häyhä waited in the snow at Kollaa.", 10_000), Beat.new(2, "Abu Bakr was at his side.", 10_000) ]
+    text = { topic_depiction: "normal", beats: [ { beat: 1, depiction: "no_face" }, { beat: 2, depiction: "no_face" } ] }.to_json
+
+    planner, = planner_for(text)
+    plans = planner.call(topic: "Simo Häyhä: the White Death", scenes: sniper).plans
+
+    assert_equal "normal", plans[1].depiction
+    assert_equal "no_face", plans[2].depiction
+
+    planner, = planner_for({ topic_depiction: "no_face", beats: [ { beat: 1, depiction: "no_face" } ] }.to_json)
+    assert_equal "no_face", planner.call(topic: "The Battle of Yarmouk", scenes: sniper).plans[1].depiction, "a revered topic is never relaxed"
+  end
+
   test "returns the video-wide depiction rule, defaulting to normal" do
     planner, = planner_for({ topic_depiction: "no_face", beats: [] }.to_json)
     assert_equal "no_face", planner.call(topic: "Khalid ibn al-Walid", scenes: beats).topic_depiction

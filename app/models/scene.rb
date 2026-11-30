@@ -57,11 +57,21 @@ class Scene < ApplicationRecord
   # 1914 as a modern cargo ship. A drawn look gets no narration: its explainers need no era, and the
   # narration's words ended up drawn as gibberish on notes and diagrams (project 33). Quoted text is
   # always left out, so it isn't written on anything.
+  # The project's look notes close every prompt: the AI images, the opening clip and the thumbnail.
   def suggested_ai_prompt
+    look = project.look_notes
+    look ? "#{scene_ai_prompt} Look: #{look}" : scene_ai_prompt
+  end
+
+  def scene_ai_prompt
     return plan["ai_prompt"] if plan["ai_prompt"].present?
     return without_quotes(text) if plan["visual_intent"].blank?
+    return "#{CALM_MOMENT} #{without_quotes(text)}" if plan["visual_intent"].match?(VIOLENT_SUBJECT)
     return "#{TEXT_FREE_MOMENT} #{without_quotes(text)}" if plan["visual_intent"].match?(TEXT_SUBJECT)
     return without_writing(plan["visual_intent"]) if drawn_look?
+
+    return "#{plan["visual_intent"].gsub(PORTRAIT_OF, "").strip.upcase_first} #{NOT_A_PORTRAIT} Period and place, from the narration: " \
+           "#{without_quotes(text)}" if real_person?
 
     "#{plan["visual_intent"].strip} Period and place, from the narration: #{without_quotes(text)}"
   end
@@ -111,8 +121,23 @@ class Scene < ApplicationRecord
                     road\s+signs?|shop\s+signs?|signposts?|graphics?|timelines?|montages?|infographics?|
                     question\s+marks?|comparisons?|side[-\s]by[-\s]side|split[-\s]screen|title\s+cards?|
                     captions?|visual\s+(?:representation|metaphor)|alongside\s+(?:historical\s+)?accounts|
-                    (?:service|military|war)\s+records?|citations?|certificates?|maps?)\b/ix
+                    (?:service|military|war)\s+records?|citations?|certificates?|maps?|books?|notebooks?|
+                    diar(?:y|ies)|memoirs?|journals?|notes|pages?)\b/ix
     TEXT_FREE_MOMENT = "The people and place of this moment, with no newspapers, letters, signs or any writing in view:".freeze
+
+    # A picture idea showing violence, wounds or the dead. The planner is told never to plan them,
+    # but project 42 still asked for "a soldier being hit in the face" and "a pile of corpses". Such a
+    # scene shows the calm around its moment instead.
+    VIOLENT_SUBJECT = /\b(?:corpses?|dead\s+bodies|bodies|blood(?:y|ied)?|bleeding|gore|injur(?:y|ies|ed)|wound(?:s|ed)?|
+                       (?:being|getting)\s+(?:hit|shot|killed|stabbed)|shot\s+in\s+the|hit\s+in\s+the|executions?|massacres?|
+                       killing)\b/ix
+    CALM_MOMENT = "A calm, wide view of the place and season of this moment, people small in the frame, with no " \
+                  "fighting, weapons fired, injuries, blood or bodies in view:".freeze
+
+    # A real person's AI image shows their moment rather than an invented close-up of their face, which
+    # would pass for their portrait (project 42's AI "Simo Häyhä" looked nothing like him).
+    NOT_A_PORTRAIT = "Not a portrait: the person small in the frame or seen from behind, in their place and time.".freeze
+    PORTRAIT_OF = /\b(?:an?\s+)?(?:portrait|close-up|headshot)\s+of\s+/i
 
     # Phrases that ask a drawn picture for writing: clauses like "with the formula written on it" go,
     # "handwritten" becomes "blank" and a diagram or formula becomes a simple drawing. The planner is

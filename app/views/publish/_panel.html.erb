@@ -26,13 +26,35 @@
           <span class="min-w-0 flex-1"><span class="block text-sm font-medium text-zinc-100">The video</span><span class="block text-xs text-zinc-500">1080p, ready to upload</span></span>
           <%= link_to "Download MP4 · 1080p", rails_blob_path(@project.video, disposition: "attachment"), class: "#{button_classes} shrink-0" %>
         </li>
-        <% if @project.ai_thumbnail_image.attached? %>
-          <li class="<%= row %>">
+        <%# The AI thumbnail is made here, from the video's title (PublishController#make_ai_thumbnail). %>
+        <% thumbnail_status = @project.settings.dig("thumbnail", "status") %>
+        <% make_thumbnail = ->(text) { button_to text, project_publish_path(@project), method: :patch, params: { make: "ai_thumbnail" },
+                                        class: "#{small_button_classes} shrink-0", form: { class: "shrink-0" } } %>
+        <li class="<%= row %>">
+          <% if @project.ai_thumbnail_image.attached? && thumbnail_status != "generating" %>
             <%= image_tag rails_blob_path(@project.ai_thumbnail_image, disposition: "inline"), alt: "AI thumbnail", class: "aspect-video w-24 shrink-0 rounded-md object-cover" %>
             <span class="min-w-0 flex-1"><span class="block text-sm font-medium text-zinc-100">AI thumbnail</span><span class="block text-xs text-zinc-500">1280 × 720, no text: add your title in an editor, then upload it as the custom thumbnail.</span></span>
             <%= link_to "Download", rails_blob_path(@project.ai_thumbnail_image, disposition: "attachment"), class: "#{small_button_classes} shrink-0" %>
-          </li>
-        <% end %>
+            <%= make_thumbnail.call("Make another · #{CreditPricing.ai_image} credits") %>
+          <% else %>
+            <span class="studio-mono flex aspect-video w-24 shrink-0 items-center justify-center rounded-md bg-black/40 text-[10px] text-zinc-400">AI</span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-medium text-zinc-100">AI thumbnail</span>
+              <span class="block text-xs text-zinc-500" role="status">
+                <% if thumbnail_status == "generating" %>
+                  Making it now, from your title and the video's look…
+                <% elsif thumbnail_status == "failed" %>
+                  The last one failed and your credits were refunded. Try again.
+                <% else %>
+                  A 16:9 cover in the video's look, made from your title, without text.
+                <% end %>
+              </span>
+            </span>
+            <% unless thumbnail_status == "generating" %>
+              <%= make_thumbnail.call("Make AI thumbnail · #{CreditPricing.ai_image} credits") %>
+            <% end %>
+          <% end %>
+        </li>
         <% if @project.thumbnail.attached? %>
           <li class="<%= row %>">
             <%= image_tag rails_blob_path(@project.thumbnail, disposition: "inline"), alt: "", class: "aspect-video w-24 shrink-0 rounded-md object-cover" %>

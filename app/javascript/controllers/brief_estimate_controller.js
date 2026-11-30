@@ -1,11 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
 
 // The new-video form's estimate: the most the run can charge (an AI image for every scene of the
-// chosen length, if no real picture fits any; the AI video hook on its engine; the AI thumbnail),
+// chosen length, if no real picture fits any; the AI video hook on its engine),
 // against the user's balance. It also shows the hook's look only when a hook engine is picked, with
 // a sample of that look, and warns when it's realistic enough to need YouTube's synthetic-content label.
 export default class extends Controller {
-  static targets = ["images", "imagesLabel", "hook", "thumbnail", "total", "balance", "note", "hookLook", "hookWarning", "hookOptions", "hookSample", "submit"]
+  static targets = ["images", "imagesLabel", "hook", "total", "balance", "note", "hookLook", "hookWarning", "hookOptions", "hookSample", "submit"]
   static values = { image: Number, balance: Number, hooks: Object, scenesPerMinute: Number }
 
   static PHOTO_LOOKS = ["photo", "cinematic", "vintage"]
@@ -19,18 +19,15 @@ export default class extends Controller {
     const isShort = this.element.querySelector("input[name='project[video_format]']")?.value === "short"
     const limit = (isShort ? 1 : Number(this.checked("target_length_minutes") || 0)) * this.scenesPerMinuteValue
     const hookKey = this.checked("ai_hook") || ""
-    const thumbnail = this.element.querySelector("input[type=checkbox][name='project[ai_thumbnail]']")?.checked
 
     const images = limit * this.imageValue
     const hook = this.hooksValue[hookKey] || 0
-    const cover = thumbnail ? this.imageValue : 0
-    const total = images + hook + cover
+    const total = images + hook
 
     const everyScene = this.checked("image_mode") === "ai_all"
     this.imagesLabelTarget.textContent = everyScene ? `AI images, every scene (~${limit})` : `AI images, only for gaps (≤ ${limit})`
     this.imagesTarget.textContent = images || "—"
     this.hookTarget.textContent = hook || "—"
-    this.thumbnailTarget.textContent = cover || "—"
     this.totalTarget.textContent = total
 
     const short = total > this.balanceValue

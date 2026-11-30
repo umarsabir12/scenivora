@@ -8,6 +8,8 @@ class PublishController < ApplicationController
   end
 
   def update
+    return make_ai_thumbnail if params[:make] == "ai_thumbnail"
+
     details = params.expect(project: %i[yt_title yt_description yt_tags yt_category])
     details[:yt_tags] = details[:yt_tags].to_s.split(",").map(&:squish).reject(&:empty?)
 
@@ -36,6 +38,19 @@ class PublishController < ApplicationController
   end
 
   private
+    # The AI thumbnail is made here, once the video has its title, rather than on the new-video form.
+    # Making another replaces the last one.
+    def make_ai_thumbnail
+      if @project.settings.dig("thumbnail", "status") == "generating"
+        return redirect_back_or_to(project_publish_path(@project), notice: "The AI thumbnail is already being made.")
+      end
+
+      @project.update!(ai_thumbnail: true)
+      note = @project.start_ai_thumbnail!
+      flash_type = note ? :alert : :notice
+      redirect_back_or_to project_publish_path(@project), flash_type => note || "Making the AI thumbnail..."
+    end
+
     def set_project
       @project = current_user.projects.find(params[:project_id])
     end
