@@ -276,6 +276,16 @@ class Project < ApplicationRecord
     settings["storyboard"] == true
   end
 
+  # The narration's numbers (years, ages, counts) that no research fact or uncertain item holds:
+  # ones the script writer, or an edit, added without a source. Empty without research.
+  def numbers_not_in_research
+    research = settings["research"]
+    return [] unless research.is_a?(Hash)
+
+    known = Ai::FactChecker.numbers_in((Array(research["facts"]) + Array(research["uncertain"])).join(" "))
+    Ai::FactChecker.numbers_in(scenes.map(&:text).join(" ")) - known
+  end
+
   PRODUCTION_STEPS = %w[writing pictures ai_images].freeze
 
   def production_step

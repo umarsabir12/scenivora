@@ -44,9 +44,10 @@ class ScriptWriterTest < ActiveSupport::TestCase
   class FakeResearcher
     attr_reader :calls
 
-    def initialize(error: nil, story_check: { "status" => "verified", "note" => "" })
+    def initialize(error: nil, story_check: { "status" => "verified", "note" => "" }, check_cost_usd: 0)
       @error = error
       @story_check = story_check
+      @check_cost_usd = check_cost_usd
       @calls = 0
     end
 
@@ -58,7 +59,7 @@ class ScriptWriterTest < ActiveSupport::TestCase
         facts: [ "Suspension cables are spun from thousands of steel wires." ], articles: [ "Suspension bridge" ],
         visual_subjects: [ { "name" => "Golden Gate Bridge", "kind" => "building", "article" => "Golden Gate Bridge", "year" => "1937" } ],
         uncertain: [ "Legend says a worker is sealed in a tower." ], story_check: @story_check, total_tokens: 20_000, cost_usd: BigDecimal("0.2"),
-        searches: 4, dropped_articles: [])
+        searches: 4, dropped_articles: [], check_tokens: 9_000, check_cost_usd: @check_cost_usd)
     end
   end
 
@@ -182,6 +183,16 @@ class ScriptWriterTest < ActiveSupport::TestCase
     assert_equal [ "Suspension cables are spun from thousands of steel wires." ], @project.settings["research"]["facts"]
     assert_equal({ "research" => BigDecimal("0.2"), "script" => BigDecimal("0.05") },
                  @project.api_usages.pluck(:operation, :cost_usd).to_h)
+  end
+
+  test "records the fact check apart from the research, and keeps looks out of the narration" do
+    writer = FakeWriter.new
+    perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new(check_cost_usd: BigDecimal("0.004")), writer: writer)
+
+    assert_equal({ "research" => BigDecimal("0.2"), "fact_check" => BigDecimal("0.004"), "script" => BigDecimal("0.05") },
+                 @project.api_usages.pluck(:operation, :cost_usd).to_h)
+    assert_includes writer.args[:instructions].squish, "Instructions about how pictures, colours, lighting or the opening clip look"
+    assert_includes writer.args[:instructions], "Every date, age and number you write must be one the research facts give."
   end
 
   test "tells the writer when the brief's own story couldn't be verified" do

@@ -6,15 +6,18 @@ module Ai
     # visual_subjects: [{ "name", "kind", "article" (nil if none exists), "year" }].
     # uncertain: legends and single-source claims, to attribute or leave out.
     # story_check: whether the brief's own story holds up: { "status" => "verified" | "attributed" | "unverified", "note" }.
+    # check: how the facts were checked: { "checked", "articles", "confirmed", "corrected", "unconfirmed" }.
+    # check_cost_usd / check_tokens: the fact check's call, recorded apart from the research.
     Research = Data.define(:facts, :articles, :visual_subjects, :uncertain, :story_check, :total_tokens, :cost_usd,
-                           :searches, :dropped_articles) do
-      def initialize(story_check: { "status" => "verified", "note" => "" }, **rest)
+                           :searches, :dropped_articles, :check, :check_tokens, :check_cost_usd) do
+      def initialize(story_check: { "status" => "verified", "note" => "" }, check: { "checked" => false }, check_tokens: 0,
+                     check_cost_usd: 0, **rest)
         super
       end
 
       def to_settings(key)
         { "key" => key, "facts" => facts, "articles" => articles, "visual_subjects" => visual_subjects, "uncertain" => uncertain,
-          "story_check" => story_check }
+          "story_check" => story_check, "check" => check }
       end
     end
 
@@ -32,6 +35,13 @@ module Ai
     MAX_SUBJECTS = 25
     MAX_UNCERTAIN = 8
     KINDS = %w[person place ship building object document event].freeze
+    # The channel rule: a fact needs two independent sources, unless its Wikipedia article confirms
+    # it word for word (the article itself cites its sources).
+    MIN_SOURCES = 2
+    # The articles whose text the facts are checked against: the ones the facts cite most.
+    MAX_CHECKED_ARTICLES = 3
+    # The same publisher under two domains counts once.
+    SAME_SOURCE = { "bbc.co.uk" => "bbc.com" }.freeze
 
     PROMPT = <<~PROMPT.freeze
       You research the topic of a faceless YouTube video before its script is written. Search English
@@ -41,7 +51,8 @@ module Ai
       are unsure of.
 
       Return only a JSON object:
-      {"facts": ["<up to 20 short facts with dates, in story order>"],
+      {"facts": [{"fact": "<a short fact with its date>",
+                  "sources": ["<the full URL of each page you read that states it>"]}],
        "articles": ["<up to 12 exact English Wikipedia article titles about the topic's subjects>"],
        "visual_subjects": [{"name": "<a concrete thing a viewer could be shown>",
                             "kind": "person" | "place" | "ship" | "building" | "object" | "document" | "event",
@@ -52,6 +63,10 @@ module Ai
                        "note": "<one sentence for the creator: what the sources say about the brief's own story>"}}
 
       Rules:
+      - Up to 20 facts, in story order, one event each. Read the Wikipedia article of the main person, place or event
+        first: take dates of birth, death, joining, ages and numbers from it, never from memory.
+      - A fact's sources are only pages you actually read that state it. Two independent sources
+        (Wikipedia and a news or reference site) are best.
       - Research the story the brief asks for: most facts are about that story and its moment.
         Add at most a few facts about what came before or after, as context.
       - A story someone told about themselves (in an interview, a book, a speech) is attributable:
@@ -69,9 +84,12 @@ module Ai
       ENV["OPENAI_RESEARCH_MODEL"].presence || DEFAULT_MODEL
     end
 
-    def initialize(generator: Ai::ResearchGenerator.new(model: Researcher.model), titles: Media::WikipediaTitles.new)
+    def initialize(generator: Ai::ResearchGenerator.new(model: Researcher.model), titles: Media::WikipediaTitles.new,
+                   texts: Media::WikipediaText.new, checker: Ai::FactChecker.new)
       @generator = generator
       @titles = titles
+      @texts = texts
+      @checker = checker
     end
 
     # Identifies "this brief": research is reused while the brief and instructions stay the same.
@@ -88,14 +106,89 @@ module Ai
                                  effort: "low")
       data = parse_json(response.text)
       articles, subjects, dropped = with_real_articles(strings(data["articles"], MAX_ARTICLES), subjects_from(data["visual_subjects"]))
+      facts = facts_from(data["facts"])
+      confirmed, unconfirmed, check, cost = checked(facts, articles)
 
-      Research.new(facts: strings(data["facts"], MAX_FACTS), articles: articles, visual_subjects: subjects,
-                   uncertain: strings(data["uncertain"], MAX_UNCERTAIN), story_check: story_check_from(data["story_check"]),
-                   total_tokens: response.total_tokens,
-                   cost_usd: response.cost_usd, searches: response.searches, dropped_articles: dropped)
+      Research.new(facts: confirmed, articles: articles, visual_subjects: subjects,
+                   uncertain: strings(data["uncertain"], MAX_UNCERTAIN) + unconfirmed, story_check: story_check_from(data["story_check"]),
+                   total_tokens: response.total_tokens, cost_usd: response.cost_usd, searches: response.searches,
+                   dropped_articles: dropped, check: check, check_tokens: cost.total_tokens, check_cost_usd: cost.cost_usd)
     end
 
     private
+      Fact = Data.define(:text, :sources)
+      NO_CHECK = Data.define(:total_tokens, :cost_usd).new(total_tokens: 0, cost_usd: 0)
+
+      # Facts as { "fact", "sources" }, or plain strings (no sources).
+      def facts_from(list)
+        Array(list).filter_map do |item|
+          text, sources = item.is_a?(Hash) ? [ item["fact"], item["sources"] ] : [ item, [] ]
+          text = text.to_s.squish
+          Fact.new(text: text, sources: Array(sources).map(&:to_s)) if text.present?
+        end.uniq(&:text).first(MAX_FACTS)
+      end
+
+      # Splits the facts into confirmed ones (the script tells them as fact) and unconfirmed ones (it
+      # attributes them or leaves them out). A fact is confirmed when its Wikipedia article holds it
+      # word for word (corrected to the article's version if the model got it wrong), or when two
+      # independent sources state it and the article doesn't contradict it. A fact the article
+      # contradicts and doesn't confirm is dropped. If the articles or the check can't be had, the
+      # facts are kept unchecked, as before the check existed.
+      def checked(facts, articles)
+        titles = titles_to_check(facts, articles)
+        texts = titles.any? ? @texts.fetch(titles) : {}
+        return unchecked(facts, "the articles could not be fetched") if texts.empty?
+
+        result = @checker.call(facts: facts.map(&:text), texts: texts)
+        confirmed, unconfirmed, corrected = [], [], 0
+        facts.zip(result.verdicts).each do |fact, verdict|
+          if verdict.confirmed
+            confirmed << verdict.fact
+            corrected += 1 if verdict.verdict == "corrected"
+          elsif verdict.verdict != "corrected" && independent_sources(fact.sources) >= MIN_SOURCES
+            confirmed << fact.text
+          elsif verdict.verdict != "corrected"
+            unconfirmed << "Not confirmed by two sources: #{fact.text}"
+          end
+        end
+        check = { "checked" => true, "articles" => texts.keys, "confirmed" => confirmed.size, "corrected" => corrected,
+                  "unconfirmed" => unconfirmed.size, "dropped" => facts.size - confirmed.size - unconfirmed.size }
+        [ confirmed, unconfirmed, check, result ]
+      rescue Ai::OutOfCredits
+        raise
+      rescue Ai::Error => e
+        unchecked(facts, e.message)
+      end
+
+      def unchecked(facts, reason)
+        Rails.logger.warn("Research facts were not checked: #{reason}")
+        [ facts.map(&:text), [], { "checked" => false }, NO_CHECK ]
+      end
+
+      # The Wikipedia articles the facts cite most, then the research's own article list.
+      def titles_to_check(facts, articles)
+        cited = facts.flat_map(&:sources).filter_map { |url| wikipedia_title(url) }.tally.sort_by { |_, count| -count }.map(&:first)
+        (cited + articles).uniq.first(MAX_CHECKED_ARTICLES)
+      end
+
+      def wikipedia_title(url)
+        uri = URI.parse(url)
+        return unless uri.host == "en.wikipedia.org" && uri.path.start_with?("/wiki/")
+
+        CGI.unescape(uri.path.delete_prefix("/wiki/")).tr("_", " ").presence
+      rescue URI::InvalidURIError
+        nil
+      end
+
+      # Distinct publishers among the sources, counting only the sites research may search.
+      def independent_sources(urls)
+        urls.filter_map do |url|
+          host = URI.parse(url).host.to_s.delete_prefix("www.")
+          SAME_SOURCE.fetch(host, host) if DOMAINS.include?(host)
+        rescue URI::InvalidURIError
+          nil
+        end.uniq.size
+      end
       def input_for(project)
         type = project.video_type
         lines = [ "Video type: #{type.name}. #{type.research}", "Brief: #{project.prompt}" ]

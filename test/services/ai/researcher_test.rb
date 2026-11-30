@@ -28,6 +28,36 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
     end
   end
 
+  class FakeTexts
+    attr_reader :titles
+
+    def initialize(texts)
+      @texts = texts
+    end
+
+    def fetch(titles)
+      @titles = titles
+      @texts.slice(*titles)
+    end
+  end
+
+  # Returns the verdicts given, or raises.
+  class FakeChecker
+    attr_reader :args
+
+    def initialize(verdicts = [], error: nil)
+      @verdicts = verdicts
+      @error = error
+    end
+
+    def call(**args)
+      @args = args
+      raise @error if @error
+
+      Ai::FactChecker::Check.new(verdicts: @verdicts, total_tokens: 9_000, cost_usd: BigDecimal("0.004"))
+    end
+  end
+
   setup do
     @project = users(:one).projects.create!(prompt: "Prince Philip: the baby smuggled out of Greece in an orange box",
                                             tone: "dramatic", target_length_minutes: 5,
@@ -51,7 +81,7 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
 
   def research(titles: FakeTitles.new({ "Prince Philip" => "Prince Philip, Duke of Edinburgh", "HMS Calypso (D61)" => "HMS Calypso (D61)" }))
     generator = FakeGenerator.new(answer)
-    [ Ai::Researcher.new(generator: generator, titles: titles).call(@project), generator ]
+    [ Ai::Researcher.new(generator: generator, titles: titles, texts: FakeTexts.new({})).call(@project), generator ]
   end
 
   test "searches Wikipedia first, then news and reference sites, with the brief and instructions" do
@@ -93,7 +123,7 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
 
   test "a missing or unknown story check counts as verified" do
     generator = FakeGenerator.new({ facts: [ "A fact." ], story_check: { status: "probably" } }.to_json)
-    result = Ai::Researcher.new(generator: generator, titles: FakeTitles.new({})).call(@project)
+    result = Ai::Researcher.new(generator: generator, titles: FakeTitles.new({}), texts: FakeTexts.new({})).call(@project)
 
     assert_equal({ "status" => "verified", "note" => "" }, result.story_check)
     assert_equal "verified", result.to_settings("key")["story_check"]["status"]
@@ -106,8 +136,70 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
     assert_empty result.dropped_articles
   end
 
+  # Project 40's research, with sources: the birth year was wrong, the leave dates right.
+  def sourced_answer
+    { facts: [
+        { fact: "Henry Tandey was born on 30 June 1877.", sources: [ "https://en.wikipedia.org/wiki/Henry_Tandey" ] },
+        { fact: "Hitler was on leave from 10 to 28 September 1918.",
+          sources: [ "https://en.wikipedia.org/wiki/Henry_Tandey", "https://www.bbc.co.uk/news/a", "https://www.bbc.com/news/b" ] },
+        { fact: "Tandey won the Victoria Cross at Marcoing.",
+          sources: [ "https://en.wikipedia.org/wiki/Henry_Tandey", "https://www.theguardian.com/a", "https://made-up.example/a" ] },
+        { fact: "Tandey died aged 100.", sources: [ "https://en.wikipedia.org/wiki/Henry_Tandey" ] },
+        { fact: "Tandey carried a wounded man at Menin in 1914.", sources: [ "https://www.history.com/a" ] }
+      ],
+      articles: [ "Battle of Cambrai (1918)", "Adolf Hitler" ] }.to_json
+  end
+
+  def sourced_research(checker)
+    texts = FakeTexts.new({ "Henry Tandey" => "Tandey text", "Battle of Cambrai (1918)" => "Cambrai text", "Adolf Hitler" => "Hitler text" })
+    titles = FakeTitles.new({ "Battle of Cambrai (1918)" => "Battle of Cambrai (1918)", "Adolf Hitler" => "Adolf Hitler" })
+    result = Ai::Researcher.new(generator: FakeGenerator.new(sourced_answer), titles: titles, texts: texts, checker: checker).call(@project)
+    [ result, texts ]
+  end
+
+  def verdict(verdict, fact, confirmed)
+    Ai::FactChecker::Verdict.new(verdict: verdict, fact: fact, confirmed: confirmed)
+  end
+
+  test "keeps facts the articles confirm, corrected where the model got them wrong, and demotes or drops the rest" do
+    checker = FakeChecker.new([
+      verdict("corrected", "Henry Tandey was born on 30 August 1891.", true),
+      verdict("not_found", "Hitler was on leave from 10 to 28 September 1918.", false),
+      verdict("not_found", "Tandey won the Victoria Cross at Marcoing.", false),
+      verdict("corrected", "Tandey died aged 86.", false),
+      verdict("not_found", "Tandey carried a wounded man at Menin in 1914.", false)
+    ])
+    result, texts = sourced_research(checker)
+
+    assert_equal [ "Henry Tandey", "Battle of Cambrai (1918)", "Adolf Hitler" ], texts.titles
+    assert_equal 5, checker.args[:facts].size
+    # Born: corrected and confirmed by the article. Leave dates: Wikipedia and the BBC (one publisher
+    # under two domains) are two sources. Victoria Cross: Wikipedia and the Guardian; the made-up
+    # site doesn't count. Died aged 100: the article contradicts it, so it is dropped.
+    assert_equal [ "Henry Tandey was born on 30 August 1891.", "Hitler was on leave from 10 to 28 September 1918.",
+                   "Tandey won the Victoria Cross at Marcoing." ], result.facts
+    assert_equal [ "Not confirmed by two sources: Tandey carried a wounded man at Menin in 1914." ], result.uncertain
+    assert_equal({ "checked" => true, "articles" => [ "Henry Tandey", "Battle of Cambrai (1918)", "Adolf Hitler" ],
+                   "confirmed" => 3, "corrected" => 1, "unconfirmed" => 1, "dropped" => 1 }, result.check)
+    assert_equal BigDecimal("0.004"), result.check_cost_usd
+    assert_equal 9_000, result.check_tokens
+    assert_equal result.check, result.to_settings("key")["check"]
+  end
+
+  test "keeps the facts unchecked when the fact check fails" do
+    result, = sourced_research(FakeChecker.new(error: Ai::Error.new("The fact check returned invalid JSON")))
+
+    assert_equal 5, result.facts.size
+    assert_equal({ "checked" => false }, result.check)
+    assert_equal 0, result.check_cost_usd
+  end
+
+  test "stops when the provider is out of credit during the fact check" do
+    assert_raises(Ai::OutOfCredits) { sourced_research(FakeChecker.new(error: Ai::OutOfCredits.new("no credit"))) }
+  end
+
   test "an answer without facts is an error" do
-    researcher = Ai::Researcher.new(generator: FakeGenerator.new("{\"articles\": []}"), titles: FakeTitles.new({}))
+    researcher = Ai::Researcher.new(generator: FakeGenerator.new("{\"articles\": []}"), titles: FakeTitles.new({}), texts: FakeTexts.new({}))
 
     assert_raises(Ai::Error) { researcher.call(@project) }
   end

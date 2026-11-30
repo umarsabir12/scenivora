@@ -8,11 +8,13 @@ relying on these numbers. The app's price constants live in code and must match:
 
 ## Short answer
 
-- **One script (6 minutes):** about **$0.60** with research. Measured on "Prince Philip: the baby
-  smuggled out of Greece in an orange box": Wikipedia research $0.48-0.51 (about 61k tokens), then
-  `gpt-5.5` writing from it $0.06-0.10 (a second call that picks paragraphs to cut adds about $0.02
-  when the first draft runs over 110%). Rewrites with the same brief reuse the research. With
-  the Director `off`, `gpt-4o-mini` writes from the brief alone for about **$0.0007**.
+- **One script (4–6 minutes):** about **$0.10** with research. Research with `gpt-5-mini` (up to 6
+  searches) about $0.03, its fact check against the cited Wikipedia articles about $0.01 (measured
+  $0.0291 + $0.0099 on project 40's brief, 2026-11-30), then `gpt-5.5` writing from it $0.05-0.10
+  (a second call that picks paragraphs to cut adds about $0.02 when the first draft runs over
+  110%). Rewrites with the same brief reuse the research. With the Director `off`, `gpt-4o-mini`
+  writes from the brief alone for about **$0.0007**. (Research with `gpt-5.5`, before 2026-11-10,
+  cost $0.48-0.51.)
 - **One voice-over (5 minutes, `tts-1`):** about **$0.07**. This is almost all of the cost of a video.
 - **Running the test suite:** **$0**. Tests never call OpenAI.
 - **Setting up all nine voice samples, once:** about **$0.005**. After that, playing them is free.
@@ -225,6 +227,8 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-11-24 | Landing page clip: MiniMax H3 Lite, 5 s at 768p from the 3D animated look sample (first real MiniMax call) | $0.10 | 38 s. Real motion (the fox walks, turns, trots off), clean, no text. Half the $0.20 list price: Runware's 50% promotion |
 | 2026-11-24 | Explainer re-run with plain-words rules (project 32, research reused from 28) | $0.0754 | Jargon gone (no receptors or pathways), but it described "diagrams"; rule reworded. 767 words for 600 |
 | 2026-11-24 | Length tests on the stored Mystery script (775 words, target 600) | $0.0598 | Rewrite-shorter call $0.0369: 765 words. Pick-paragraphs-to-cut call $0.0229: 586 words, reads cleanly |
+| 2026-11-30 | Full video, project 40 (Tandey and Hitler, 3:57, 10 s Kling 2.6 Pro opening clip) | $0.9033 | Opening clip $0.70, script $0.056, voice $0.054, picture checks and scout $0.05, research $0.028, 7 AI images and thumbnail $0.009. 11 min end to end. Research wrote Tandey's birth, enlistment and death from memory (1877, 1895, aged 100; really 1891, 1910, 86) |
+| 2026-11-30 | Research with the new fact check, project 40's brief (research not saved) | $0.0390 | Research $0.0291 (2 searches, 46 s), article text free (3.5 s), fact check $0.0099 (16k tokens, 42 s); 93 s in all, against 25 s before. All three wrong facts now right; 11 confirmed, 3 true facts wrongly demoted (each joined 3+ sentences; quotes allowed raised from 2 to 4 after) |
 |            |                                   |              |                                |
 
 ## Revision history

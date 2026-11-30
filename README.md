@@ -297,7 +297,7 @@ the providers, downloads and ffmpeg are replaced with fakes.
   the YouTube details (`yt_title`, `yt_description`, `yt_tags`, `yt_category`).
 - `CreditTransaction`: every change to a user's credit balance.
 - `ApiUsage`: one row per paid API call batch (provider, operation, units, estimated cost).
-  Operations: `research`, `script`, `voice`, `director_plan`, `scene_plan`, `image_check`, `picture_scout`, `ai_image`, `metadata`
+  Operations: `research`, `fact_check`, `script`, `voice`, `director_plan`, `scene_plan`, `image_check`, `picture_scout`, `ai_image`, `metadata`
   (older projects may also have `candidate_rank`, from a relevance check that was replaced by scoring in code).
 
 ### Create video
@@ -325,12 +325,25 @@ before the storyboard keep the old order (script → voice → scenes).
 
 `ScriptWriter`:
 
-1. **Research first** (`Ai::Researcher`, about $0.50): the strong model searches English Wikipedia,
-   then trusted news and reference sites, for the brief and its instructions, and returns up to 20
-   dated facts, checked article titles, up to 25 showable "visual subjects" (people, places, ships,
-   buildings, documents), uncertain claims and whether the brief's own story holds up. It is saved in `project.settings["research"]` and reused while the brief
-   and instructions stay the same, so **Rewrite** doesn't pay for it again.
-2. **Script from the research** (`OPENAI_SCRIPT_MODEL`, defaulting to the Director's `gpt-5.5`):
+1. **Research first** (`Ai::Researcher`, `gpt-5-mini` with up to 6 searches, about $0.03): it
+   searches English Wikipedia, then trusted news and reference sites, for the brief and its
+   instructions, and returns up to 20 dated facts with the pages that state them, checked article
+   titles, up to 25 showable "visual subjects" (people, places, ships, buildings, documents),
+   uncertain claims and whether the brief's own story holds up.
+2. **Fact check** (`Ai::FactChecker`, about $0.01): the text of the 3 Wikipedia articles the facts
+   cite most is fetched (`Media::WikipediaText`, free) and the small model compares each fact with
+   it, quoting the sentences it relied on. Code confirms each quote is really in the article and
+   holds every number of the fact. A fact stays a fact when the article confirms it (in the
+   article's version if the model got it wrong) or two independent sources state it; one with a
+   single source moves to "uncertain" ("Not confirmed by two sources: ..."), and one the article
+   contradicts is dropped. If the articles or the check fail, the facts are kept unchecked. The
+   counts are in `settings["research"]["check"]`. Research and check take about 1.5 minutes.
+   Project 40's research, before the check, said Henry Tandey was born in 1877 and died at 100.
+
+   The research is saved in `project.settings["research"]` and reused while the brief and
+   instructions stay the same, so **Rewrite** doesn't pay for it again. The storyboard points out
+   any number in the narration that the research doesn't give (`Project#numbers_not_in_research`).
+3. **Script from the research** (`OPENAI_SCRIPT_MODEL`, defaulting to the Director's `gpt-5.5`):
    the usual rules (hook in the first 15 seconds, a turning point, sized for the narrator's measured
    reading speed: 155 words a minute, 170 for Coral, `Project#words_per_minute`,
    plain narration only), plus: only facts from the research, uncertain items attributed, a
@@ -340,7 +353,7 @@ before the storyboard keep the old order (script → voice → scenes).
    (never the hook's first two or the ending), and `ScriptWriter#cut_paragraphs` removes them in
    that order until the script is at its target. Asking the model to rewrite it shorter barely cut
    anything (775 to 765 words).
-3. If research or the strong model fails, or the Director is `off`, `Ai::TextGenerator`
+4. If research or the strong model fails, or the Director is `off`, `Ai::TextGenerator`
    (`gpt-4o-mini`) writes from the brief alone, as before.
 
 It saves the next `Script` version and records `research` and `script` usage. Later, the scene

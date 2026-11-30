@@ -20,6 +20,15 @@ class ProjectTest < ActiveSupport::TestCase
     assert timings.values.all? { |seconds| seconds.is_a?(Numeric) && seconds >= 0 }
   end
 
+  test "points out the narration's numbers that the research doesn't give" do
+    @project.scenes.create!(position: 1, text: "Tandey was born in 1891 and died at 100.", start_ms: 0, duration_ms: 5_000)
+    assert_empty @project.numbers_not_in_research
+
+    @project.merge_settings!({ "research" => { "facts" => [ "Tandey was born on 30 August 1891." ],
+                                               "uncertain" => [ "Not confirmed by two sources: he spared 1 soldier." ] } })
+    assert_equal [ "100" ], @project.numbers_not_in_research
+  end
+
   test "defaults the title from the prompt when none is given" do
     assert_equal "How the Roman aqueducts still shape modern cities", @project.title
   end

@@ -38,7 +38,9 @@ class ScriptWriter
       ship, building, object, document or event, with the year when it matters), so every shot can
       be shown.
     - No "As we reflect", no "stay to the end", no calls to like or subscribe.
-    - Follow the creator's instructions when they are given.
+    - Follow the creator's instructions when they are given. Instructions about how pictures, colours,
+      lighting or the opening clip look are for the pictures, not the story: never narrate them.
+    - Every date, age and number you write must be one the research facts give.
     - Attributed stories: tell them as what the person said ("Ronaldo has said that ..."), not as
       plain fact.
     - When the brief's story is marked unverified, still tell that story, framed as what is told
@@ -169,6 +171,10 @@ class ScriptWriter
       research = Ai::Researcher.new.call(project)
       project.api_usages.create!(provider: Ai::ResearchGenerator::PROVIDER, operation: "research",
                                  units: research.total_tokens, cost_usd: research.cost_usd)
+      if research.check_cost_usd.positive?
+        project.api_usages.create!(provider: Ai::ResearchGenerator::PROVIDER, operation: "fact_check",
+                                   units: research.check_tokens, cost_usd: research.check_cost_usd)
+      end
       if research.dropped_articles.any?
         Rails.logger.info("Research named articles that don't exist for project #{project.id}: #{research.dropped_articles.inspect}")
       end

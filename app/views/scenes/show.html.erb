@@ -162,6 +162,10 @@
             <% if @project.storyboard? %>
               <p class="mt-1 text-xs text-zinc-500">Edit any scene's narration or picture (changes save as you type), then finish the video.</p>
             <% end %>
+            <% unknown_numbers = @project.numbers_not_in_research %>
+            <% if unknown_numbers.any? %>
+              <p class="mt-1 text-xs text-amber-300" role="status">Check these numbers in the narration; the research doesn't give them: <%= unknown_numbers.to_sentence %>.</p>
+            <% end %>
           </div>
           <div class="flex flex-wrap gap-2 text-xs font-medium">
             <span class="rounded-full bg-emerald-500/15 px-2.5 py-1 text-emerald-300"><%= pluralize(counts[:free], "free image") %></span>
