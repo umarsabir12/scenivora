@@ -95,10 +95,11 @@ Rails.application.routes.draw do
   resource :credits, only: :show
 
   # YouTube channels connected through Google sign-in (sidebar: Account > YouTube).
-  resources :youtube_channels, only: %i[index destroy], path: "youtube" do
+  # Before the resources, so "callback" isn't taken for a channel id.
+  get "youtube/callback", to: "youtube_channels#callback", as: :youtube_callback
+  resources :youtube_channels, only: %i[index show destroy], path: "youtube" do
     post :connect, on: :collection
   end
-  get "youtube/callback", to: "youtube_channels#callback", as: :youtube_callback
 
   get "up" => "rails/health#show", as: :rails_health_check
 end

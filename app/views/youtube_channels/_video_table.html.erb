@@ -1,0 +1,37 @@
+<%# Videos with this period's analytics and their all-time counts, for the channel insights page. %>
+<div class="mt-4 overflow-x-auto">
+  <table class="w-full min-w-[640px] text-left text-sm" data-testid="<%= testid %>">
+    <thead class="studio-mono text-[10px] uppercase tracking-[.14em] text-zinc-500">
+      <tr class="border-b border-white/5">
+        <th class="py-2 pr-3 font-normal">Video</th>
+        <th class="py-2 pr-3 text-right font-normal">Views (<%= days %>d)</th>
+        <th class="py-2 pr-3 text-right font-normal">Watched</th>
+        <th class="py-2 pr-3 text-right font-normal">Subs</th>
+        <th class="py-2 pr-3 text-right font-normal">All-time views</th>
+        <th class="py-2 text-right font-normal">Likes</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-white/5">
+      <% videos.each do |video| %>
+        <tr>
+          <td class="py-2.5 pr-3">
+            <%= link_to video.url, target: "_blank", rel: "noopener", class: "group flex items-center gap-3" do %>
+              <% if video.thumbnail_url %><%= image_tag video.thumbnail_url, alt: "", class: "h-10 w-[72px] shrink-0 rounded-md object-cover", loading: "lazy", referrerpolicy: "no-referrer" %><% end %>
+              <span class="min-w-0">
+                <span class="line-clamp-1 text-zinc-100 group-hover:text-[#f4b545]"><%= video.title %></span>
+                <span class="studio-mono text-[10px] text-zinc-500">
+                  <%= video.short? ? "Short" : "Long" %> · <%= youtube_duration(video.seconds) %> · <%= video.published_at&.to_date&.to_fs(:long) %><%= " · #{video.privacy}" unless video.privacy == "public" %>
+                </span>
+              </span>
+            <% end %>
+          </td>
+          <td class="py-2.5 pr-3 text-right text-zinc-100"><%= number_with_delimiter(video.period&.dig("views").to_i) %></td>
+          <td class="py-2.5 pr-3 text-right text-zinc-300"><%= video.period ? "#{video.period["averageViewPercentage"].to_f.round}%" : "–" %></td>
+          <td class="py-2.5 pr-3 text-right text-zinc-300"><%= video.period ? "+#{video.period["subscribersGained"].to_i}" : "–" %></td>
+          <td class="py-2.5 pr-3 text-right text-zinc-300"><%= number_with_delimiter(video.views) %></td>
+          <td class="py-2.5 text-right text-zinc-300"><%= number_with_delimiter(video.likes) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,220 @@
+<% content_for :title, "#{@channel.title} · YouTube · Scenivora" %>
+<%# A connected channel's insights, styled like the studios (studio.css): lifetime totals, then the
+    chosen period's views, watch time, Shorts against long videos, traffic sources, top videos,
+    recent uploads and audience (Youtube::Insights). Charts are one series in the brand amber. %>
+<% label = ->(text, css = "") { tag.p(text, class: "studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500 #{css}") } %>
+<% card = "rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-6" %>
+
+<div class="studio mx-auto max-w-6xl space-y-8">
+  <header class="flex flex-wrap items-end justify-between gap-6">
+    <div class="flex items-center gap-4">
+      <% if @channel.thumbnail_url.present? %>
+        <%= image_tag @channel.thumbnail_url, alt: "", class: "size-16 rounded-full", referrerpolicy: "no-referrer" %>
+      <% end %>
+      <div>
+        <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+          <span class="studio-rec size-1.5 rounded-full bg-red-500"></span>
+          <%= link_to "YouTube", youtube_channels_path, class: "hover:text-zinc-300" %> · Insights
+        </p>
+        <h1 class="studio-display mt-1 text-4xl font-extrabold uppercase leading-none tracking-tight sm:text-5xl"><%= @channel.title %></h1>
+        <p class="mt-2 text-sm text-zinc-400">
+          <%= link_to "Open channel", @channel.url, target: "_blank", rel: "noopener", class: "hover:text-zinc-200" %> ·
+          <%= link_to "YouTube Studio", "https://studio.youtube.com/channel/#{@channel.channel_id}", target: "_blank", rel: "noopener", class: "hover:text-zinc-200" %>
+        </p>
+      </div>
+    </div>
+
+    <nav class="flex gap-1 rounded-xl border border-white/[.07] bg-black/30 p-1" aria-label="Period">
+      <% Youtube::Insights::RANGES.each do |days| %>
+        <%= link_to (days == 365 ? "1 year" : "#{days} days"), youtube_channel_path(@channel, days: days),
+              class: "rounded-lg px-3 py-1.5 text-xs font-semibold transition #{days == @days ? "bg-[#f4b545] text-black" : "text-zinc-400 hover:text-zinc-100"}",
+              aria: { current: (days == @days ? "page" : nil) } %>
+      <% end %>
+    </nav>
+  </header>
+
+  <% if @error %>
+    <section class="rounded-2xl border border-red-400/30 bg-red-500/[.06] p-6" data-testid="insights-error">
+      <p class="font-semibold text-red-200">Couldn't load this channel's numbers.</p>
+      <p class="mt-1 text-sm text-red-200/80"><%= @error %></p>
+      <p class="mt-3 text-sm text-zinc-400">If Google cancelled the login, disconnect the channel on the <%= link_to "YouTube page", youtube_channels_path, class: "underline" %> and connect it again.</p>
+    </section>
+  <% else %>
+    <% r = @report %>
+    <% t = r.totals %>
+
+    <%# Lifetime, then the period %>
+    <section class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div class="<%= card %> studio-grid">
+        <%= label.call("All time") %>
+        <dl class="mt-4 space-y-3" data-testid="insights-lifetime">
+          <% [ [ "Subscribers", r.lifetime[:subscribers] ], [ "Views", r.lifetime[:views] ], [ "Videos", r.lifetime[:videos] ] ].each do |name, value| %>
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="text-sm text-zinc-400"><%= name %></dt>
+              <dd class="studio-display text-3xl font-extrabold leading-none text-white"><%= number_with_delimiter(value) %></dd>
+            </div>
+          <% end %>
+        </dl>
+      </div>
+
+      <div class="studio-glow rounded-2xl bg-[#0d0f15] p-6">
+        <%= label.call("Last #{r.days} days") %>
+        <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="insights-totals">
+          <% net = (t[:subscribers_gained].to_i - t[:subscribers_lost].to_i) %>
+          <% [ [ "Views", number_with_delimiter(t[:views].to_i), nil ],
+               [ "Watch hours", youtube_hours(t[:estimated_minutes_watched]), nil ],
+               [ "Avg view", youtube_duration(t[:average_view_duration]), "#{t[:average_view_percentage].to_f.round}% of the video" ],
+               [ "Subscribers", "#{"+" if net.positive?}#{net}", "+#{t[:subscribers_gained].to_i} / −#{t[:subscribers_lost].to_i}" ] ].each do |name, value, note| %>
+            <div class="rounded-xl border border-white/[.07] bg-black/30 px-4 py-3">
+              <dt class="text-xs text-zinc-400"><%= name %></dt>
+              <dd class="studio-display mt-1 text-3xl font-extrabold leading-none text-white"><%= value %></dd>
+              <% if note %><dd class="mt-1 text-[11px] text-zinc-500"><%= note %></dd><% end %>
+            </div>
+          <% end %>
+        </dl>
+      </div>
+    </section>
+
+    <%# Views per day: one series, so no legend; the peak day is labelled, every bar has a tooltip,
+        and a table carries the same numbers for screen readers. %>
+    <section class="<%= card %>">
+      <div class="flex items-baseline justify-between gap-3">
+        <%= label.call("Views per day") %>
+        <% peak = r.daily.max_by(&:last) %>
+        <% if peak && peak.last.positive? %>
+          <p class="text-xs text-zinc-500">Best day: <span class="text-zinc-200"><%= number_with_delimiter(peak.last) %></span> on <%= peak.first.to_fs(:long) %></p>
+        <% end %>
+      </div>
+      <% max = r.daily.map(&:last).max.to_i %>
+      <% if max.positive? %>
+        <div class="relative mt-6" aria-hidden="true">
+          <div class="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-white/[.06]"></div>
+          <span class="studio-mono absolute -top-4 left-0 text-[10px] text-zinc-600"><%= number_with_delimiter(max) %></span>
+          <div class="flex h-48 items-end gap-[2px] border-b border-white/10" data-testid="insights-daily">
+            <% r.daily.each do |day, views| %>
+              <div class="group relative flex h-full flex-1 items-end">
+                <div class="w-full rounded-t-[4px] bg-[#f4b545]/80 group-hover:bg-[#f4b545]"
+                     style="height: <%= views.positive? ? youtube_share(views, max) : 0 %>%"></div>
+                <div class="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg border border-white/10 bg-[#0b0c11] px-2.5 py-1.5 text-xs shadow-xl group-hover:block">
+                  <span class="text-zinc-400"><%= day.strftime("%b %-d") %></span> <span class="font-semibold text-zinc-100"><%= number_with_delimiter(views) %> views</span>
+                </div>
+              </div>
+            <% end %>
+          </div>
+          <div class="studio-mono mt-2 flex justify-between text-[10px] text-zinc-600">
+            <span><%= r.daily.first.first.strftime("%b %-d") %></span><span><%= r.daily.last.first.strftime("%b %-d") %></span>
+          </div>
+        </div>
+        <table class="sr-only">
+          <caption>Views per day</caption>
+          <thead><tr><th>Day</th><th>Views</th></tr></thead>
+          <tbody><% r.daily.each do |day, views| %><tr><td><%= day.to_fs(:long) %></td><td><%= views %></td></tr><% end %></tbody>
+        </table>
+      <% else %>
+        <p class="mt-4 text-sm text-zinc-500">No views in this period yet.</p>
+      <% end %>
+    </section>
+
+    <section class="grid gap-4 lg:grid-cols-2">
+      <%# Shorts against long videos %>
+      <div class="<%= card %>">
+        <%= label.call("Shorts vs long videos") %>
+        <% total_views = r.formats.values.sum { |row| row["views"].to_i } %>
+        <div class="mt-4 grid grid-cols-2 gap-3" data-testid="insights-formats">
+          <% [ [ "Shorts", r.formats["shorts"] ], [ "Long videos", r.formats["videoOnDemand"] ] ].each do |name, row| %>
+            <div class="rounded-xl border border-white/[.07] bg-black/30 px-4 py-3">
+              <p class="text-xs text-zinc-400"><%= name %></p>
+              <p class="studio-display mt-1 text-3xl font-extrabold leading-none text-white"><%= number_with_delimiter(row&.dig("views").to_i) %></p>
+              <p class="mt-1 text-[11px] text-zinc-500">
+                views<% if total_views.positive? %> · <%= (row&.dig("views").to_f / total_views * 100).round %>% of all<% end %>
+              </p>
+              <dl class="mt-3 space-y-1 border-t border-white/5 pt-3 text-xs">
+                <div class="flex justify-between"><dt class="text-zinc-500">Watched on average</dt><dd class="text-zinc-200"><%= row ? "#{row["averageViewPercentage"].to_f.round}%" : "–" %></dd></div>
+                <div class="flex justify-between"><dt class="text-zinc-500">Watch hours</dt><dd class="text-zinc-200"><%= row ? youtube_hours(row["estimatedMinutesWatched"]) : "–" %></dd></div>
+              </dl>
+            </div>
+          <% end %>
+        </div>
+      </div>
+
+      <%# Where views come from %>
+      <div class="<%= card %>">
+        <%= label.call("Where views come from") %>
+        <% sources = r.traffic.first(7) %>
+        <% top = sources.map(&:last).max.to_i %>
+        <% all = r.traffic.sum(&:last) %>
+        <ul class="mt-4 space-y-2.5" role="list" data-testid="insights-traffic">
+          <% sources.each do |name, views| %>
+            <li title="<%= number_with_delimiter(views) %> views">
+              <div class="flex justify-between gap-3 text-xs">
+                <span class="text-zinc-300"><%= name %></span>
+                <span class="text-zinc-400"><%= number_with_delimiter(views) %> · <%= all.positive? ? (views.to_f / all * 100).round : 0 %>%</span>
+              </div>
+              <div class="mt-1 h-2 rounded-r-[4px] bg-[#f4b545]/80" style="width: <%= youtube_share(views, top) %>%"></div>
+            </li>
+          <% end %>
+        </ul>
+        <% if sources.empty? %><p class="mt-4 text-sm text-zinc-500">No views in this period yet.</p><% end %>
+      </div>
+    </section>
+
+    <%# Videos: the period's top ones, then the latest uploads %>
+
+    <% if r.top_videos.any? %>
+      <section class="<%= card %>">
+        <%= label.call("Top videos · last #{r.days} days") %>
+        <%= render "video_table", videos: r.top_videos, days: r.days, testid: "insights-top-videos" %>
+      </section>
+    <% end %>
+
+    <section class="<%= card %>">
+      <%= label.call("Latest uploads") %>
+      <%= render "video_table", videos: r.videos, days: r.days, testid: "insights-videos" %>
+    </section>
+
+    <%# Audience %>
+    <section class="grid gap-4 lg:grid-cols-2">
+      <div class="<%= card %>">
+        <%= label.call("Top countries") %>
+        <% top_country = r.countries.map(&:last).max.to_i %>
+        <ul class="mt-4 space-y-2.5" role="list" data-testid="insights-countries">
+          <% r.countries.each do |code, views| %>
+            <li>
+              <div class="flex justify-between gap-3 text-xs">
+                <span class="text-zinc-300"><%= youtube_country(code) %></span><span class="text-zinc-400"><%= number_with_delimiter(views) %></span>
+              </div>
+              <div class="mt-1 h-2 rounded-r-[4px] bg-[#f4b545]/80" style="width: <%= youtube_share(views, top_country) %>%"></div>
+            </li>
+          <% end %>
+        </ul>
+        <% if r.countries.empty? %><p class="mt-4 text-sm text-zinc-500">Not enough views yet.</p><% end %>
+      </div>
+
+      <div class="<%= card %>">
+        <%= label.call("Viewers by age") %>
+        <% top_age = r.ages.map(&:last).max.to_f %>
+        <ul class="mt-4 space-y-2.5" role="list" data-testid="insights-ages">
+          <% r.ages.each do |age, percent| %>
+            <li>
+              <div class="flex justify-between gap-3 text-xs">
+                <span class="text-zinc-300"><%= age.end_with?("-") ? "#{age.chomp("-")}+" : age %></span><span class="text-zinc-400"><%= percent %>%</span>
+              </div>
+              <div class="mt-1 h-2 rounded-r-[4px] bg-[#f4b545]/80" style="width: <%= youtube_share(percent, top_age) %>%"></div>
+            </li>
+          <% end %>
+        </ul>
+        <% if r.genders.any? %>
+          <p class="mt-4 border-t border-white/5 pt-3 text-xs text-zinc-400">
+            <%= r.genders.map { |gender, percent| "#{gender.capitalize} #{percent}%" }.join(" · ") %>
+          </p>
+        <% end %>
+        <% if r.ages.empty? %><p class="mt-4 text-sm text-zinc-500">Not enough views yet.</p><% end %>
+      </div>
+    </section>
+
+    <p class="text-xs text-zinc-500">
+      YouTube's analytics arrive two to three days late. Impressions and click-through rate are only in YouTube Studio.
+      Updated <%= time_ago_in_words(r.fetched_at) %> ago; numbers refresh every hour.
+    </p>
+  <% end %>
+</div>

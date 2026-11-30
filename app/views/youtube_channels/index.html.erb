@@ -23,9 +23,11 @@
               <span class="size-11 rounded-full bg-white/[.06]"></span>
             <% end %>
             <div class="min-w-0 flex-1">
-              <p class="truncate font-semibold text-zinc-100"><%= channel.title %></p>
+              <p class="truncate font-semibold text-zinc-100"><%= link_to channel.title, youtube_channel_path(channel), class: "hover:text-[#f4b545]" %></p>
               <p class="studio-mono text-[11px] text-zinc-500">Connected <%= channel.updated_at.to_date.to_fs(:long) %> · <%= link_to "Open channel", channel.url, target: "_blank", rel: "noopener", class: "hover:text-zinc-300" %></p>
             </div>
+            <%= link_to "Insights", youtube_channel_path(channel),
+                  class: "rounded-lg bg-white/[.06] px-3 py-1.5 text-xs font-semibold text-zinc-100 transition hover:bg-[#f4b545] hover:text-black" %>
             <%= button_to "Disconnect", youtube_channel_path(channel), method: :delete,
                   form: { data: { turbo_confirm: "Disconnect #{channel.title}? Scenivora won't be able to upload to it until you connect it again." } },
                   class: "rounded-lg border border-white/10 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-red-400/40 hover:text-red-300" %>

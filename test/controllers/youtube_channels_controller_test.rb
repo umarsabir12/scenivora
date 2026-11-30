@@ -103,4 +103,49 @@ class YoutubeChannelsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert YoutubeChannel.exists?(other.id)
   end
+
+  test "a channel's insights page shows the period's numbers, and another user's channel is not found" do
+    channel = @user.youtube_channels.create!(channel_id: "UC123", title: "Great Men Stories", refresh_token: "rt-1")
+    video = Youtube::Insights::Video.new(id: "v1", title: "Stallone Had $106", thumbnail_url: nil, published_at: 2.days.ago, seconds: 53,
+                                         privacy: "public", views: 1240, likes: 18, comments: 1, period: { "views" => 900, "averageViewPercentage" => 68.7, "subscribersGained" => 2 })
+    report = Youtube::Insights::Report.new(days: 7, lifetime: { subscribers: 2320, views: 45535, videos: 75 },
+                                           totals: { views: 4768.0, estimated_minutes_watched: 1571.0, average_view_duration: 39.0, average_view_percentage: 45.7,
+                                                     subscribers_gained: 17.0, subscribers_lost: 11.0 },
+                                           daily: [ [ Date.current - 4, 20 ], [ Date.current - 3, 7 ] ],
+                                           formats: { "shorts" => { "views" => 4551, "estimatedMinutesWatched" => 1309, "averageViewPercentage" => 75.2 } },
+                                           traffic: [ [ "Shorts feed", 4156 ] ], videos: [ video ], top_videos: [ video ], countries: [ [ "GB", 442 ] ],
+                                           ages: [ [ "35-44", 24.0 ] ], genders: [ [ "male", 71.1 ] ], fetched_at: Time.current)
+    insights = Object.new
+    insights.define_singleton_method(:call) { |_channel, days:| report.with(days: days) }
+
+    with_stubbed_new(Youtube::Insights, insights) do
+      get youtube_channel_url(channel, days: 7)
+    end
+
+    assert_response :success
+    assert_select "[data-testid=insights-lifetime]", text: /Subscribers\s+2,320/
+    assert_select "[data-testid=insights-totals]", text: /Views\s+4,768.*Subscribers\s+\+6/m
+    assert_select "[data-testid=insights-daily] > div", 2
+    assert_select "[data-testid=insights-traffic] li", text: /Shorts feed\s+4,156 · 100%/
+    assert_select "[data-testid=insights-videos] tr", text: /Stallone Had \$106.*Short · 0:53.*900.*69%/m
+    assert_select "[data-testid=insights-countries] li", text: /United Kingdom/
+    assert_select "nav[aria-label=Period] a[aria-current=page]", text: "7 days"
+
+    other = users(:two).youtube_channels.create!(channel_id: "UC9", title: "Theirs", refresh_token: "rt-9")
+    get youtube_channel_url(other)
+    assert_response :not_found
+  end
+
+  test "the insights page says so when Google refuses" do
+    channel = @user.youtube_channels.create!(channel_id: "UC123", title: "Great Men Stories", refresh_token: "rt-1")
+    insights = Object.new
+    insights.define_singleton_method(:call) { |*, **| raise Youtube::Error, "Google refused the request: invalid_grant" }
+
+    with_stubbed_new(Youtube::Insights, insights) do
+      get youtube_channel_url(channel)
+    end
+
+    assert_response :success
+    assert_select "[data-testid=insights-error]", text: /invalid_grant/
+  end
 end

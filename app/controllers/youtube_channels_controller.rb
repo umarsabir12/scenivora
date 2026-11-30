@@ -1,9 +1,20 @@
-# YouTube channels the user connected: connect one through Google's sign-in, see them, disconnect.
+# YouTube channels the user connected: connect one through Google's sign-in, see each one's insights,
+# disconnect.
 # Uploading from the Publish step uses these.
 class YoutubeChannelsController < ApplicationController
   def index
     @channels = current_user.youtube_channels.order(:title)
     @configured = oauth.configured?
+  end
+
+  # The channel's insights: lifetime totals, the chosen period's analytics and recent uploads.
+  def show
+    @channel = current_user.youtube_channels.find(params[:id])
+    @days = params[:days].to_i.presence_in(Youtube::Insights::RANGES) || 28
+    @report = Youtube::Insights.new(oauth: oauth).call(@channel, days: @days)
+  rescue Youtube::Error => e
+    Rails.logger.warn("YouTube insights failed for channel #{@channel&.id}: #{e.message}")
+    @error = e.message
   end
 
   # Sends the user to Google's consent page. The state ties Google's answer to this session.
