@@ -992,6 +992,25 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
     assert_match "shows faces", scene.media_note
   end
 
+  test "a video about a Companion rejects real pictures with faces, even when the planner calls it normal" do
+    @project.update!(prompt: "Bilal ibn Rabah: the first muezzin")
+
+    run_job(planner: FakePlanner.new(topic_depiction: "normal"), verifier: FakeVerifier.new(faces: true))
+
+    scene = @project.reload.scenes.first
+    assert_equal "no_face", scene.depiction
+    assert scene.ai_suggested?
+    assert_match "shows faces", scene.media_note
+  end
+
+  test "when planning fails on a Companion's video, every scene still hides faces" do
+    @project.update!(prompt: "Bilal ibn Rabah: the first muezzin")
+
+    run_job(planner: FakePlanner.new(error: Ai::Error.new("Text generation failed: quota")))
+
+    assert @project.reload.scenes.all? { |scene| scene.depiction == "no_face" }
+  end
+
   test "faces are fine in an ordinary video" do
     run_job(verifier: FakeVerifier.new(faces: true))
 

@@ -124,6 +124,35 @@ class Project < ApplicationRecord
     settings["period_look"].presence
   end
 
+  # The Islamic depiction rule, decided in code from the prompt, instructions and research facts, so it
+  # holds when the AI planner misses it or planning fails (FindSceneImagesJob then goes on with no
+  # topic rule). "no_figure" when they name a prophet, "no_face" for the Sahaba and the Ahl al-Bayt,
+  # else "normal". Scene#depiction takes the strictest rule; hiding too much is acceptable, showing a
+  # face that must be hidden is not. The names are full forms, so "Omar Sharif" or "Muhammad Ali" stay
+  # normal.
+  PROPHET = /ﷺ|\b(?:the\s+prophet|messenger\s+of\s+(?:allah|god)|rasul\s?ullah|pbuh|peace\s+be\s+upon\s+him|sallallahu|
+              alayhi\s+(?:wa\s+)?sallam|alayhis?\s+salam)\b|
+              \bprophet\s+(?:muhammad|mohammed|muhammed|isa|jesus|musa|moses|ibrahim|abraham|nuh|noah|yusuf|joseph|yunus|
+              jonah|sulayman|solomon|dawud|david|adam|idris|hud|salih|lut|ismail|ishmael|ishaq|isaac|yaqub|jacob|ayyub|job|
+              zakariya|yahya|ilyas|harun|aaron|shuayb)\b/ix
+  REVERED = /\b(?:sahab(?:a|ah|i)|companions?\s+of\s+the\s+prophet|ahl\s+al-?bayt|rashidun|rightly[-\s]guided\s+caliphs?|
+               (?:radiyallahu|radhiallahu|radi\s+allahu)\s+an(?:hu|ha|hum)|abu\s+bakr|umar\s+(?:ibn|bin)\s+al-?khattab|
+               umar\s+al-?faruq|caliph\s+umar|uthman\s+(?:ibn|bin)\s+affan|caliph\s+uthman|ali\s+(?:ibn|bin)\s+abi\s+talib|
+               caliph\s+ali|bilal\s+(?:ibn|bin)\s+rabah|khalid\s+(?:ibn|bin)\s+al-?walid|hamza\s+(?:ibn|bin)\s+abd\s+al-?muttalib|
+               khadijah?\s+bint\s+khuwaylid|aisha\s+bint\s+abi\s+bakr|fatimah?\s+(?:al-?zahra|bint\s+muhammad)|
+               hasan\s+(?:ibn|bin)\s+ali|hus(?:a|ay)i?n\s+(?:ibn|bin)\s+ali|salman\s+al-?farsi|abu\s+hurayr?a|
+               sa['’]?d\s+(?:ibn|bin)\s+abi\s+waqqas|zubayr\s+(?:ibn|bin)\s+al-?awwam|talha\s+(?:ibn|bin)\s+ubaydullah|
+               abu\s+ubaydah?|abdullah\s+(?:ibn|bin)\s+mas['’]?ud|mu['’]?adh\s+(?:ibn|bin)\s+jabal|ammar\s+(?:ibn|bin)\s+yasir|
+               mus['’]?ab\s+(?:ibn|bin)\s+umayr|zayd\s+(?:ibn|bin)\s+harithah?|abu\s+dharr)\b/ix
+
+  def required_depiction
+    text = [ prompt, instructions, *Array(settings.dig("research", "facts")) ].join(" ")
+    return "no_figure" if text.match?(PROPHET)
+    return "no_face" if text.match?(REVERED)
+
+    "normal"
+  end
+
   # The looks this video's AI images can use, as { key => label }: every look, plus its own style.
   def look_options
     custom_look ? Ai::ImageGenerator::LOOKS.merge(Ai::ImageGenerator::CUSTOM_LOOK => "Your own style") : Ai::ImageGenerator::LOOKS

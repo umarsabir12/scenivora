@@ -477,7 +477,11 @@ photo of the scene's own person, place, unit or event fits even when it shows an
 In an ordinary video the planner may mark a scene `no_face`/`no_figure` only when the topic, narration
 or picture idea names a revered figure (`Ai::ScenePlanner::REVERED`); project 42's planner hid Simo
 Häyhä's face, and five real photos of him were thrown out. A video whose topic is about a revered figure
-is never relaxed.
+is never relaxed. The rule is also decided in code (`Project#required_depiction`, from the prompt,
+instructions and research facts): `no_figure` when they name a prophet ("the Prophet", "Prophet Musa", ﷺ),
+`no_face` for the Sahaba and the Ahl al-Bayt (a narrow list of full names, so "Omar Sharif" and "Muhammad
+Ali" stay normal). `Scene#depiction` takes the strictest of the scene's rule, the planner's and this one, so a
+Companion's video hides faces even when planning fails or the planner calls it normal.
 
 Scenes waiting for an AI image can be generated one by one (AI generate tab) or together with
 **Generate all suggested**, which shows the total credits first and only starts if the balance covers

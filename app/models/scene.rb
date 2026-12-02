@@ -18,14 +18,15 @@ class Scene < ApplicationRecord
     start_ms + duration_ms
   end
 
-  # How this scene's people may be shown, as marked by the planner: "normal", "no_face" (revered
-  # figures such as the Prophet's companions) or "no_figure" (prophets: not shown in any form).
-  # The stricter of this scene's own rule and the whole video's rule (project settings "topic_depiction").
+  # How this scene's people may be shown: "normal", "no_face" (revered figures such as the Prophet's
+  # companions) or "no_figure" (prophets: not shown in any form). The strictest of this scene's own
+  # rule, the whole video's rule from the planner (project settings "topic_depiction") and the one
+  # decided in code (Project#required_depiction), which holds when the planner is wrong or failed.
   def depiction
     rules = Ai::ScenePlanner::DEPICTIONS
     own = plan["depiction"].presence_in(rules) || "normal"
     topic = project.settings["topic_depiction"].presence_in(rules) || "normal"
-    [ own, topic ].max_by { |rule| rules.index(rule) }
+    [ own, topic, project.required_depiction ].max_by { |rule| rules.index(rule) }
   end
 
   # The style of this scene's AI image: the look asked for (this scene's own pick, else the video's,

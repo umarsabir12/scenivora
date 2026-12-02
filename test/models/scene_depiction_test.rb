@@ -2,7 +2,7 @@ require "test_helper"
 
 class SceneDepictionTest < ActiveSupport::TestCase
   setup do
-    @project = users(:one).projects.create!(prompt: "Khalid ibn al-Walid", tone: "documentary", target_length_minutes: 3)
+    @project = users(:one).projects.create!(prompt: "The Battle of Hastings", tone: "documentary", target_length_minutes: 3)
   end
 
   def scene(plan)
