@@ -58,6 +58,6 @@ class PublishController < ApplicationController
     # The current video stays publishable while a re-render runs.
     def require_rendered
       ready = (@project.rendered? || @project.rendering?) && @project.video.attached?
-      redirect_to project_render_path(@project), alert: "Render the video first." unless ready
+      redirect_to project_render_path(@project), alert: @project.render_needed_message unless ready
     end
 end

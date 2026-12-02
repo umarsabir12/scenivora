@@ -57,6 +57,26 @@ class PublishControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[tides moon sea], @project.yt_tags
   end
 
+  test "hand-edited tags with angle brackets or over 500 characters are refused" do
+    patch project_publish_url(@project), params: { project: { yt_title: "t", yt_description: "", yt_tags: "tides, <script>", yt_category: "Education" } }
+    assert_match "can't contain < or >", flash[:alert]
+
+    patch project_publish_url(@project), params: { project: { yt_title: "t", yt_description: "", yt_tags: Array.new(30) { |n| "a long search phrase #{n}" }.join(", "),
+                                                              yt_category: "Education" } }
+    assert_match "500 characters", flash[:alert]
+    assert_not_includes @project.reload.yt_tags.to_a, "<script>"
+  end
+
+  test "after a storyboard edit, Publish says the video is out of date and rendering again is free" do
+    @project.update!(settings: @project.settings.merge("storyboard" => true))
+    @project.storyboard_changed!
+
+    get project_publish_url(@project)
+
+    assert_redirected_to project_render_url(@project)
+    assert_equal "You changed the storyboard after rendering, so the video is out of date. Render again (free).", flash[:alert]
+  end
+
   test "an unknown category is refused" do
     patch project_publish_url(@project), params: { project: { yt_title: "t", yt_description: "", yt_tags: "", yt_category: "Lasers" } }
 

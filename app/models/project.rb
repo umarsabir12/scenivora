@@ -51,6 +51,7 @@ class Project < ApplicationRecord
   validates :yt_title, length: { maximum: Ai::MetadataGenerator::MAX_TITLE }
   validates :yt_description, length: { maximum: 5_000 }
   validates :yt_category, inclusion: { in: Ai::MetadataGenerator::CATEGORIES }, allow_blank: true
+  validate :yt_tags_fit_youtube
 
   def latest_script
     scripts.last
@@ -363,10 +364,11 @@ class Project < ApplicationRecord
     started = with_lock do
       next false if producing?
 
-      update!(status: :draft, settings: settings.merge("production" => { "step" => "writing" }))
-      true
+      run = SecureRandom.hex(8)
+      update!(status: :draft, settings: settings.merge("production" => { "step" => "writing" }, "production_run" => { "id" => run }))
+      run
     end
-    ProduceVideoJob.perform_later(self) if started
+    ProduceVideoJob.perform_later(self, started) if started
   end
 
   # True while the app is making or changing the video itself (Create video, Finish my video, a
@@ -477,7 +479,22 @@ class Project < ApplicationRecord
     voice_track&.voice_name || voice_name || video_type.voice
   end
 
+  # Why Publish can't open yet: a video rendered before the storyboard changed is out of date.
+  def render_needed_message
+    return "You changed the storyboard after rendering, so the video is out of date. Render again (free)." if video.attached?
+
+    "Render the video first."
+  end
+
   private
+    # Hand-edited YouTube tags: YouTube refuses an upload whose tags have < or >, or run over 500
+    # characters in all (the old pipeline's _sanitize_tags). Youtube::Uploader cleans them again.
+    def yt_tags_fit_youtube
+      tags = Array(yt_tags)
+      errors.add(:yt_tags, "can't contain < or >") if tags.any? { |tag| tag.to_s.match?(/[<>]/) }
+      errors.add(:yt_tags, "must be #{Youtube::Uploader::MAX_TAGS_TOTAL} characters or fewer in all") if tags.sum { |tag| tag.to_s.length } > Youtube::Uploader::MAX_TAGS_TOTAL
+    end
+
     def default_title_from_prompt
       self.title = prompt.to_s.squish.truncate(80) if title.blank?
     end

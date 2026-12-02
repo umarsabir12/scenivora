@@ -114,6 +114,52 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     assert_equal 0, drawn.calls
   end
 
+  # Counts the scripts written, for the re-run tests.
+  class CountingWriter < FakeWriter
+    attr_reader :writes
+
+    def write(project)
+      @writes = @writes.to_i + 1
+      super
+    end
+  end
+
+  test "Create video gives each run an id, and a run that isn't the latest stops at once" do
+    @project.update!(settings: {})
+    assert_enqueued_jobs 1, only: ProduceVideoJob do
+      @project.start_production!
+    end
+    run = @project.reload.settings.dig("production_run", "id")
+    assert run.present?
+    assert_enqueued_with(job: ProduceVideoJob, args: [ @project, run ])
+
+    writer = CountingWriter.new
+    with_stubbed_new(ScriptWriter, writer) { ProduceVideoJob.perform_now(@project, "an-older-run") }
+    assert_nil writer.writes
+    assert_equal "writing", @project.reload.production_step, "the newer run is left alone"
+  end
+
+  test "a run re-run after a worker restart skips the script and scenes it already made" do
+    @project.update!(settings: {})
+    @project.start_production!
+    run = @project.reload.settings.dig("production_run", "id")
+    writer = CountingWriter.new
+    find = ->(project) { project.scenes.each { |scene| scene.update!(media_check: "verified") } }
+
+    with_stubbed_new(ScriptWriter, writer) do
+      with_stubbed_method(FindSceneImagesJob, :perform_now, find) do
+        ProduceVideoJob.perform_now(@project, run)
+        scene_ids = @project.scenes.reload.pluck(:id)
+        ProduceVideoJob.perform_now(@project, run)
+        assert_equal scene_ids, @project.scenes.reload.pluck(:id), "the scenes were not built again"
+      end
+    end
+
+    assert_equal 1, writer.writes, "the script was written once"
+    assert_equal 1, @project.scripts.count
+    assert_equal "done", @project.reload.production_step
+  end
+
   test "a new storyboard needs a new voice" do
     track = @project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0, confirmed_at: Time.current)
 

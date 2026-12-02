@@ -269,8 +269,11 @@ the page shows "Generating..." or "Starting..." until it starts.
    AI thumbnail (else the frame); a Short's thumbnail is left to YouTube, which only takes one after
    processing. Captions aren't sent (that needs the wider `youtube.force-ssl` login). Progress
    shows on the page (`settings["youtube_upload"]`), then a link to the video in YouTube Studio.
-   Free; YouTube allows 100 uploads a day. A link goes back to Render to change the voice, music or
-   captions.
+   Free; YouTube allows 100 uploads a day. A video already uploaded goes up again only after
+   "Already uploaded (link). Upload a second copy?" (the form sends `again=1`). Hand-edited tags are
+   refused with `<` or `>` or over 500 characters in all, and cleaned again before upload. After a
+   storyboard edit Publish says the video is out of date and sends you to render again (free). A link
+   goes back to Render to change the voice, music or captions.
 
 The app uses a dark theme only. Colors are set in `app/helpers/application_helper.rb` (form
 fields and buttons) and in the views.
@@ -506,7 +509,9 @@ is gone). While a project is busy (`Project#working?`: Create video, Finish my v
 adding or deleting scenes, changing a picture, Rewrite, Approve, Finish, Generate all and finding pictures again
 are refused with the reason (`Project#busy_message`); Rewrite and Approve also wait for AI images and the
 opening clip (`Project#busy?`). Create video checks for a run already going under a row lock, so a double
-click starts one. The prompt starts from
+click starts one, and gives the run an id (`settings["production_run"]`, passed to `ProduceVideoJob`): a run
+that isn't the latest stops at once, and the same run started again after a worker restart skips the script
+and scenes it already made, so they aren't paid for twice. The prompt starts from
 the planner's description of the scene, then the story's period (`Project#period_look`: one line on the
 years, side, uniforms, weapons, season and what must never appear, written once per video from the research
 by `Ai::PeriodLook`, gpt-4o-mini, before the AI pictures; drawn looks skip it; the setting only, never

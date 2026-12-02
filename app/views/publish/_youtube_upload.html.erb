@@ -39,7 +39,8 @@
   <% elsif upload["status"] != "uploading" %>
     <%= form_with url: project_youtube_upload_path(@project), method: :post, class: "space-y-3",
           data: { controller: "youtube-upload", action: "submit->youtube-upload#submit change->youtube-upload#toggle",
-                  turbo_confirm: (upload["status"] == "done" ? "This video is already on YouTube. Upload it again as a new video?" : nil) } do |form| %>
+                  turbo_confirm: (upload["status"] == "done" ? "Already uploaded (https://studio.youtube.com/video/#{upload["video_id"]}/edit). Upload a second copy?" : nil) } do |form| %>
+      <%= hidden_field_tag :again, "1", id: nil if upload["status"] == "done" %>
       <div>
         <%= form.label :channel_id, "Channel", class: field_label %>
         <%= form.select :channel_id, channels.map { |channel| [ channel.title, channel.id ] }, {}, class: field_classes %>

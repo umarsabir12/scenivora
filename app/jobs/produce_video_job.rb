@@ -10,12 +10,17 @@ class ProduceVideoJob < ApplicationJob
   # The AI provider account (not the user's credits) has run out, so trying again now won't help.
   OUT_OF_CREDITS = "The AI service is out of credit, so the video couldn't be made. Try again later.".freeze
 
-  def perform(project)
-    project.merge_settings!(remove: [ "timings" ])
+  # run: the id Project#start_production! gave this run. A run that isn't the project's latest stops at
+  # once; the same run again (the worker restarted mid-run) skips the steps it already finished
+  # (settings["production_run"]["done"]), so the script isn't written and paid for twice.
+  def perform(project, run = nil)
+    return if run && project.settings.dig("production_run", "id") != run
+
+    project.merge_settings!(remove: [ "timings" ]) unless done?(project, run, "script")
     project.time_step!("to_storyboard") do
       advance(project, "writing")
-      ScriptWriter.new.write(project)
-      build_storyboard(project)
+      step(project, run, "script") { ScriptWriter.new.write(project) }
+      step(project, run, "scenes") { build_storyboard(project) }
 
       advance(project, "pictures")
       FindSceneImagesJob.perform_now(project)
@@ -35,6 +40,25 @@ class ProduceVideoJob < ApplicationJob
   end
 
   private
+    def done?(project, run, name)
+      run.present? && Array(project.settings.dig("production_run", "done")).include?(name)
+    end
+
+    # Runs a step once per run: skipped when this run already finished it, recorded when it finishes.
+    def step(project, run, name)
+      return if done?(project, run, name)
+
+      yield
+      return unless run
+
+      project.with_lock do
+        current = project.settings["production_run"].to_h
+        next unless current["id"] == run
+
+        project.update!(settings: project.settings.merge("production_run" => current.merge("done" => Array(current["done"]) | [ name ])))
+      end
+    end
+
     def advance(project, step)
       project.merge_settings!({ "production" => { "step" => step } })
       Turbo::StreamsChannel.broadcast_refresh_to([ project, :scenes ])

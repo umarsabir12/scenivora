@@ -30,6 +30,25 @@ class YoutubeUploadsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=checkbox][name=synthetic][checked]"
   end
 
+  test "a video already on YouTube is uploaded again only when the user confirms a second copy" do
+    @project.merge_settings!({ "youtube_upload" => { "status" => "done", "channel" => "Great Men Stories", "video_id" => "vid123" } })
+
+    assert_no_enqueued_jobs(only: UploadToYoutubeJob) do
+      post project_youtube_upload_url(@project), params: { channel_id: @channel.id, privacy: "private" }
+    end
+    assert_redirected_to project_publish_url(@project)
+    assert_match "already on YouTube", flash[:alert]
+
+    assert_enqueued_jobs 1, only: UploadToYoutubeJob do
+      post project_youtube_upload_url(@project), params: { channel_id: @channel.id, privacy: "private", again: "1" }
+    end
+
+    @project.merge_settings!({ "youtube_upload" => { "status" => "done", "channel" => "Great Men Stories", "video_id" => "vid123" } })
+    get project_publish_url(@project)
+    assert_select "form[action=?] input[type=hidden][name=again][value='1']", project_youtube_upload_path(@project)
+    assert_select "form[data-turbo-confirm*='studio.youtube.com/video/vid123'][data-turbo-confirm*='Upload a second copy?']"
+  end
+
   test "with no channel connected, Publish links to connecting one" do
     @channel.destroy!
     get project_publish_url(@project)

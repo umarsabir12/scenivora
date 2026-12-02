@@ -19,6 +19,8 @@ module Youtube
       "Nonprofits & Activism" => "29"
     }.freeze
     MAX_TITLE = 100
+    # YouTube allows 500 characters of tags in all.
+    MAX_TAGS_TOTAL = 500
 
     # thumbnail: nil, or why it wasn't set (it's never worth failing the upload for).
     Result = Data.define(:video_id, :thumbnail)
@@ -41,13 +43,20 @@ module Youtube
 
     def metadata(project, publish_at, synthetic)
       snippet = { title: (project.yt_title.presence || project.title).first(MAX_TITLE), description: project.yt_description.to_s,
-                  tags: Array(project.yt_tags), categoryId: CATEGORY_IDS.fetch(project.yt_category.to_s, CATEGORY_IDS["Education"]) }
+                  tags: clean_tags(project.yt_tags), categoryId: CATEGORY_IDS.fetch(project.yt_category.to_s, CATEGORY_IDS["Education"]) }
       status = { privacyStatus: "private", selfDeclaredMadeForKids: false, containsSyntheticMedia: synthetic == true }
       status[:publishAt] = publish_at.utc.iso8601 if publish_at
       { snippet: snippet, status: status }
     end
 
     private
+      # No angle brackets and MAX_TAGS_TOTAL characters in all, or YouTube refuses the whole upload.
+      def clean_tags(tags)
+        total = 0
+        Array(tags).map { |tag| tag.to_s.delete("<>").squish }.reject(&:empty?).uniq
+                   .take_while { |tag| (total += tag.length) <= MAX_TAGS_TOTAL }
+      end
+
       # The AI thumbnail, else the frame from the render. A Short's thumbnail can only be set once
       # YouTube has processed it, so it's left to YouTube.
       def set_thumbnail(project, video_id, token)

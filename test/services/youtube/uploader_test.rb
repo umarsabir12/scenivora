@@ -55,6 +55,16 @@ class Youtube::UploaderTest < ActiveSupport::TestCase
     assert_equal "#{Youtube::Uploader::THUMBNAIL_URL}?videoId=vid123", client.images.sole.first
   end
 
+  test "tags are cleaned before upload: no angle brackets, 500 characters in all" do
+    @project.update_columns(yt_tags: [ "tides <b>", "moon>", "" ] + Array.new(30) { |n| "ocean science #{n}" })
+    _, client = upload
+
+    tags = client.metadata[:snippet][:tags]
+    assert_equal [ "tides b", "moon" ], tags.first(2)
+    assert tags.none? { |tag| tag.match?(/[<>]/) || tag.blank? }
+    assert_operator tags.sum(&:length), :<=, Youtube::Uploader::MAX_TAGS_TOTAL
+  end
+
   test "a scheduled upload stays private with a publish time, and the synthetic answer is passed on" do
     _result, client = upload(publish_at: Time.utc(2026, 12, 1, 15, 30), synthetic: true)
 

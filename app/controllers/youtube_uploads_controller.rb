@@ -8,13 +8,16 @@ class YoutubeUploadsController < ApplicationController
     publish_at = scheduled_time
 
     if !(@project.rendered? && @project.video.attached?)
-      redirect_to project_render_path(@project), alert: "Render the video first."
+      redirect_to project_render_path(@project), alert: @project.render_needed_message
     elsif channel.nil?
       redirect_to project_publish_path(@project), alert: "Choose a connected channel."
     elsif params[:privacy] == "scheduled" && (publish_at.nil? || publish_at < 15.minutes.from_now)
       redirect_to project_publish_path(@project), alert: "Choose a publish time at least 15 minutes from now."
     elsif @project.settings.dig("youtube_upload", "status") == "uploading"
       redirect_to project_publish_path(@project), notice: "The video is already uploading."
+    elsif @project.settings.dig("youtube_upload", "status") == "done" && params[:again] != "1"
+      # A second click once sent a second copy to the channel; a new upload needs the confirmed again=1.
+      redirect_to project_publish_path(@project), alert: "This video is already on YouTube. Confirm to upload a second copy."
     else
       publish_at = nil unless params[:privacy] == "scheduled"
       @project.merge_settings!({ "youtube_upload" => { "status" => "uploading", "channel" => channel.title,
