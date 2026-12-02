@@ -1,0 +1,271 @@
+<% content_for :title, "Scenivora: AI video, images and voice-overs from one sentence" %>
+<% content_for :description, "Make AI video clips for TikTok, Reels and Shorts, pictures in any style, voice-overs in nine voices, or a whole researched YouTube video, from one sentence." %>
+<%# The home page: everything Scenivora makes, for any feed. The YouTube page (/youtube, landing#show)
+    tells the full YouTube story; this page links to it. Uses only media already made (the clips in
+    LandingHelper::CLIPS, the looks' samples, the shipped voice samples) and shows no prices. %>
+<% look_src = ->(look) { asset_path("looks/#{look}.jpg") } %>
+<% video_engines = CreationModels.for("video") %>
+<% clip_seconds = video_engines.flat_map(&:durations).minmax %>
+<% best_quality = video_engines.flat_map(&:qualities).map(&:to_i).max %>
+<% voices = Ai::SpeechGenerator::VOICES %>
+<% example = LandingHelper::EXAMPLES.find { |entry| entry.key == "motivation" } %>
+<% fox = LandingHelper::CLIPS.find { |clip| clip.file == "fox-3d-animated" } %>
+
+<%= render "landing/nav", current: "home" %>
+
+<main id="top">
+  <%# The hero, with a showcase that switches between what Scenivora makes. The tabs are radio buttons
+      styled with :has, like the YouTube page's examples, so it works without JavaScript. %>
+  <%# Behind it, a loop of what Scenivora makes (the clips above and the four animated looks, cut together with
+      ffmpeg into app/assets/videos/home-hero.mp4, 19 s, no sound). It plays only on screen, not on
+      phones and not with reduced motion (landing-reel), where the gradient stands alone. %>
+  <section class="home-hero" aria-label="Introduction" data-controller="landing-reel">
+    <video class="home-hero-bg" muted loop playsinline preload="none" poster="<%= asset_path("home-hero.jpg") %>"
+           data-landing-reel-target="video" aria-hidden="true"><source src="<%= asset_path("home-hero.mp4") %>" type="video/mp4"></video>
+    <div class="home-hero-scrim" aria-hidden="true"></div>
+    <div class="wrap">
+      <div class="home-hero-copy">
+        <span class="eyebrow">AI studio for video, images and voice</span>
+        <h1>One sentence&nbsp;in.<br><em>Video, pictures</em><br>and voice out.</h1>
+        <p class="lede">Clips for TikTok, Reels and Shorts. Pictures in any style. Voice-overs in nine voices. Or a whole researched video for your YouTube channel. Type what you want, and Scenivora makes it.</p>
+        <div class="hero-actions">
+          <%= link_to new_user_registration_path, class: "btn btn-primary" do %>Start creating <span aria-hidden="true">→</span><% end %>
+          <a class="btn btn-ghost" href="#video">See what it makes</a>
+        </div>
+        <ul class="hero-types" aria-label="What you can make">
+          <li>Video clips</li><li>Films</li><li>Images</li><li>Voice-overs</li><li>YouTube videos</li>
+        </ul>
+      </div>
+
+      <div class="show" data-controller="landing-reel voice-sample">
+        <fieldset class="show-tabs">
+          <legend class="sr-only">Show an example</legend>
+          <% [ [ "video", "Video" ], [ "image", "Image" ], [ "voice", "Voice" ], [ "youtube", "YouTube" ] ].each_with_index do |(key, label), index| %>
+            <label class="show-tab"><input type="radio" name="show" value="<%= key %>" <%= "checked" if index.zero? %>><span><%= label %></span></label>
+          <% end %>
+        </fieldset>
+
+        <div class="show-panel" data-for="video">
+          <video muted loop playsinline preload="metadata" poster="<%= asset_path("#{fox.file}.jpg") %>" data-landing-reel-target="video"
+                 aria-label="<%= fox.prompt %>"><source src="<%= asset_path("#{fox.file}.mp4") %>" type="video/mp4"></video>
+          <p class="show-cap"><span>“<%= fox.prompt %>”</span><span class="src"><%= fox.look %> · <%= fox.engine %> · <%= fox.details %></span></p>
+        </div>
+
+        <div class="show-panel" data-for="image">
+          <div class="show-mosaic">
+            <% %w[cinematic watercolor animated_3d comic].each do |look| %>
+              <img src="<%= look_src.call(look) %>" alt="<%= Ai::ImageGenerator::LOOKS[look] %> sample" loading="lazy">
+            <% end %>
+          </div>
+          <p class="show-cap"><span>The same idea in four of <%= Ai::ImageGenerator::LOOKS.size %> looks</span><span class="src">Image studio · landscape, portrait or square</span></p>
+        </div>
+
+        <div class="show-panel" data-for="voice">
+          <div class="show-voice">
+            <%= render "voice_samples/sample", voice_name: "onyx", sample: nil %>
+            <div>
+              <b>Onyx</b>
+              <span><%= voices["onyx"] %></span>
+              <p>“<%= VoiceSample::SAMPLE_TEXT %>”</p>
+            </div>
+          </div>
+          <div class="show-wave" aria-hidden="true"><% 28.times do |bar| %><i style="--h: <%= [ 30, 55, 80, 45, 95, 60, 35, 70 ][bar % 8] %>%"></i><% end %></div>
+          <p class="show-cap"><span>Press play to hear it</span><span class="src">Text to speech · <%= voices.size %> voices</span></p>
+        </div>
+
+        <div class="show-panel" data-for="youtube">
+          <div class="show-brief">
+            <span class="eyebrow">Brief</span>
+            <p class="show-sentence"><%= example.brief %></p>
+            <span class="eyebrow">Opening of the script it wrote</span>
+            <p><%= example.opening.first %></p>
+          </div>
+          <p class="show-cap"><span>Researched, scripted, voiced and rendered</span><span class="src"><%= link_to "See YouTube videos →", youtube_landing_path %></span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="video" class="band" aria-labelledby="video-heading">
+    <div class="wrap home-split">
+      <div class="sec-head">
+        <span class="eyebrow">Video studio</span>
+        <h2 id="video-heading">Moving shots from a sentence or a picture.</h2>
+        <p class="lede">Describe the shot, or start from a picture, and pick an engine: fast drafts to test an idea, or cinematic 1080p for the final cut. Join several shots into one film, with the end of each shot carrying on into the next.</p>
+        <ul class="home-facts" role="list">
+          <li><b><%= video_engines.size %></b> video engines</li>
+          <li><b><%= clip_seconds.first %>–<%= clip_seconds.last %> s</b> per clip</li>
+          <li><b><%= best_quality %>p</b> at most, portrait or landscape</li>
+          <li><b>Films</b> of up to 20 shots</li>
+        </ul>
+      </div>
+      <ul class="clips home-clips" role="list" data-controller="landing-reel">
+        <% LandingHelper::CLIPS.first(2).each do |clip| %>
+          <li class="clip">
+            <video muted loop playsinline preload="metadata" poster="<%= asset_path("#{clip.file}.jpg") %>" data-landing-reel-target="video"
+                   aria-label="<%= clip.prompt %>"><source src="<%= asset_path("#{clip.file}.mp4") %>" type="video/mp4"></video>
+            <div class="clip-cap"><span class="clip-look"><%= clip.look %></span><span class="src"><%= clip.engine %> · <%= clip.details %></span></div>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+    <%# One film from Video studio's Film tab (a user's Thermopylae film, 2026-11-24), four of its shots. %>
+    <div class="wrap home-film">
+      <div class="home-film-head">
+        <span class="eyebrow">Films</span>
+        <h3>One story, shot by shot: Thermopylae, 480 BC.</h3>
+        <p>Each shot picks up where the last one ended, then the shots join into one film, ready for Reels or Shorts.</p>
+      </div>
+      <ol class="home-film-shots" role="list" data-controller="landing-reel">
+        <% LandingHelper::FILM_SHOTS.each_with_index do |shot, index| %>
+          <li>
+            <video muted loop playsinline preload="metadata" poster="<%= asset_path("#{shot.file}.jpg") %>" data-landing-reel-target="video"
+                   aria-label="<%= shot.caption %>"><source src="<%= asset_path("#{shot.file}.mp4") %>" type="video/mp4"></video>
+            <span><b><%= format("%02d", index + 1) %></b><%= shot.caption %></span>
+          </li>
+        <% end %>
+      </ol>
+    </div>
+  </section>
+
+  <section id="image" aria-labelledby="image-heading">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Image studio</span>
+        <h2 id="image-heading">Pictures in any look.</h2>
+        <p class="lede">A thumbnail, a post, a scene for your story: describe it and choose one of <%= Ai::ImageGenerator::LOOKS.size %> looks, from documentary photo to clay animation. Text and logos are kept out. Turn any picture into a moving clip with one click.</p>
+      </div>
+      <%# Four of the looks play their sample animated in Video studio from the picture (LandingHelper::ANIMATED_LOOKS). %>
+      <ul class="home-looks" role="list" data-controller="landing-reel">
+        <% %w[photo cinematic vintage illustration watercolor anime clay pixel].each do |look| %>
+          <li>
+            <% if LandingHelper::ANIMATED_LOOKS.include?(look) %>
+              <video muted loop playsinline preload="metadata" poster="<%= asset_path("look-#{look}.jpg") %>" data-landing-reel-target="video"
+                     aria-label="<%= Ai::ImageGenerator::LOOKS[look] %> sample, animated"><source src="<%= asset_path("look-#{look}.mp4") %>" type="video/mp4"></video>
+              <i class="home-look-badge">Animated</i>
+            <% else %>
+              <img src="<%= look_src.call(look) %>" alt="" loading="lazy">
+            <% end %>
+            <span><%= Ai::ImageGenerator::LOOKS[look] %></span>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+  </section>
+
+  <section id="voice" class="band" aria-labelledby="voice-heading">
+    <div class="wrap home-split">
+      <div class="sec-head">
+        <span class="eyebrow">Text to speech</span>
+        <h2 id="voice-heading">A voice for every video.</h2>
+        <p class="lede">Paste your script, pick a voice and a speed, and download a clean, mastered voice-over for your own edit. Press play to hear each one.</p>
+      </div>
+      <ul class="home-voices" role="list" data-controller="voice-sample">
+        <% voices.each do |name, description| %>
+          <li class="home-voice">
+            <%= render "voice_samples/sample", voice_name: name, sample: nil %>
+            <span><b><%= name.capitalize %></b><%= description %></span>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+  </section>
+
+  <%# The YouTube page's own story is at /youtube; this is its doorway. No promise of earnings:
+      YouTube pays only channels in its Partner Programme. %>
+  <section id="youtube" aria-labelledby="youtube-heading">
+    <div class="wrap">
+      <div class="home-yt">
+        <div class="sec-head">
+          <span class="eyebrow">Faceless YouTube</span>
+          <h2 id="youtube-heading">A faceless channel, one video at a time.</h2>
+          <p class="lede">Type a topic. Scenivora researches it, checks the facts, writes the script, builds a storyboard from real archive pictures or drawings in your style, then voices, scores and renders a 1080p video ready to upload, with its title, description and credits written. Build a channel that can earn, without showing your face.</p>
+          <div class="hero-actions">
+            <%= link_to youtube_landing_path, class: "btn btn-primary" do %>See how YouTube videos work <span aria-hidden="true">→</span><% end %>
+          </div>
+        </div>
+        <ol class="home-yt-steps" role="list">
+          <li><b>Research</b><span>Facts from Wikipedia and trusted sources, checked</span></li>
+          <li><b>Storyboard</b><span>Real archive photos first, AI pictures for the gaps</span></li>
+          <li><b>Finish</b><span>Narration, music, captions and a 1080p render</span></li>
+          <li><b>Publish</b><span>Title, description, tags and credits, ready to upload</span></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="formats" class="band" aria-labelledby="formats-heading">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Every feed</span>
+        <h2 id="formats-heading">Portrait, square or landscape.</h2>
+        <p class="lede">Make it the shape it will be watched in: tall for TikTok, Reels and Shorts, square for posts, wide for YouTube and the web.</p>
+      </div>
+      <ul class="home-shapes" role="list" data-controller="landing-reel">
+        <% [ [ "portrait", "9:16", "TikTok, Reels, Shorts", "thermopylae-leonidas" ], [ "square", "1:1", "Posts and carousels", "look-clay" ],
+             [ "landscape", "16:9", "YouTube and the web", "look-watercolor" ] ].each do |shape, ratio, where, file| %>
+          <li class="home-shape home-shape-<%= shape %>">
+            <div class="home-shape-frame">
+              <video muted loop playsinline preload="metadata" poster="<%= asset_path("#{file}.jpg") %>" data-landing-reel-target="video"
+                     aria-hidden="true"><source src="<%= asset_path("#{file}.mp4") %>" type="video/mp4"></video>
+            </div>
+            <b><%= ratio %></b><span><%= where %></span>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+  </section>
+
+  <section id="how" aria-labelledby="how-heading">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">How it works</span>
+        <h2 id="how-heading">Describe it. Pick the look. Download.</h2>
+      </div>
+      <div class="reel home-steps">
+        <% [ [ "01", "Describe it", "One sentence is enough. AI Enhance can turn a short idea into a detailed shot." ],
+             [ "02", "Choose", "The look, the voice, the shape and the engine. Looks and voices show you a sample first." ],
+             [ "03", "Download or publish", "Download your clip, picture or voice-over, or send a finished video to YouTube." ] ].each do |number, title, text| %>
+          <div class="step">
+            <div class="step-top"><span class="step-n"><%= number %></span></div>
+            <h3><%= title %></h3>
+            <p><%= text %></p>
+          </div>
+        <% end %>
+      </div>
+      <p class="note home-credits">One balance of credits pays for everything you make, and only for what's made: anything that fails is refunded. <%= link_to "See pricing", pricing_path %>.</p>
+    </div>
+  </section>
+
+  <section id="rules" class="band" aria-labelledby="rules-heading">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">House rules</span>
+        <h2 id="rules-heading">Made to be posted with confidence.</h2>
+      </div>
+      <div class="rules">
+        <% [
+          [ "Clean pictures", "AI images are made without text, logos or made-up writing, and the AI pictures in your videos are checked for the wrong era and anything graphic." ],
+          [ "Facts from sources", "YouTube videos use only researched facts, checked against their sources. No invented quotes, numbers or scenes." ],
+          [ "Credits and labels written for you", "Archive pictures and music are credited, and AI narration and images are disclosed." ]
+        ].each do |title, text| %>
+          <div class="rule">
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 9.5l3.5 3.5L15 4.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            <p><strong><%= title %></strong><%= text %></p>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="wrap">
+      <span class="eyebrow">Your next post</span>
+      <h2>Start with one sentence.</h2>
+      <p class="lede">A fox in a glowing forest for your Reel. A watercolour market for a post. A deep voice for your trailer. A researched story for your channel.</p>
+      <%= link_to new_user_registration_path, class: "btn btn-primary" do %>Start creating <span aria-hidden="true">→</span><% end %>
+    </div>
+  </section>
+</main>
+
+<%= render "landing/footer" %>

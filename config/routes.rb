@@ -8,8 +8,12 @@ Rails.application.routes.draw do
   authenticated :user do
     root "projects#index", as: :authenticated_root
   end
-  root "landing#show"
+  root "landing#home"
   get "pricing", to: "pricing#show"
+  # The YouTube landing page for visitors. Signed in, /youtube is the user's channels (below).
+  unauthenticated :user do
+    get "youtube", to: "landing#show", as: :youtube_landing
+  end
 
   # Everything made in the studios, in one place (sidebar: Create > My media).
   get "media", to: "media#index", as: :media

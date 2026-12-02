@@ -1,17 +1,21 @@
-<%# The public pages' top menu. current: the tab to mark, e.g. "pricing". %>
+<%# The public pages' top menu. current: the tab to mark: "home", "youtube" or "pricing". Video, Image
+    and Voice are sections of the home page. %>
 <% current = local_assigns[:current] %>
+<% mark = ->(tab) { current == tab ? "page" : nil } %>
 <header class="nav">
   <div class="wrap">
     <%= link_to root_path, class: "brand", aria: { label: "Scenivora home" } do %><%= render "layouts/logo", size: "1.4rem" %><% end %>
-    <nav class="nav-links" aria-label="Sections">
-      <a href="<%= root_path %>#how">How it works</a>
-      <a href="<%= root_path %>#examples">Examples</a>
-      <a href="<%= root_path %>#styles">Styles</a>
-      <a href="<%= root_path %>#studios">Studios</a>
-      <%= link_to "Pricing", pricing_path, aria: { current: (current == "pricing" ? "page" : nil) } %>
+    <nav class="nav-links" aria-label="Pages">
+      <%= link_to "Home", root_path, aria: { current: mark.call("home") } %>
+      <a href="<%= root_path %>#video">Video</a>
+      <a href="<%= root_path %>#image">Image</a>
+      <a href="<%= root_path %>#voice">Voice</a>
+      <%= link_to youtube_landing_path, class: "nav-yt", aria: { current: mark.call("youtube") } do %>Faceless YouTube<% end %>
+      <%= link_to "Pricing", pricing_path, aria: { current: mark.call("pricing") } %>
     </nav>
     <div class="nav-actions">
-      <%# The section links hide on phones; Pricing stays reachable here. %>
+      <%# The page links hide on phones; YouTube and Pricing stay reachable here. %>
+      <%= link_to "YouTube", youtube_landing_path, class: "nav-signin nav-pricing" %>
       <%= link_to "Pricing", pricing_path, class: "nav-signin nav-pricing" %>
       <%= link_to "Sign in", new_user_session_path, class: "nav-signin" %>
       <%= link_to "Get started", new_user_registration_path, class: "btn btn-primary btn-sm" %>

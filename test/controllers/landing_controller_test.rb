@@ -1,8 +1,8 @@
 require "test_helper"
 
 class LandingControllerTest < ActionDispatch::IntegrationTest
-  test "visitors see the landing page at the root" do
-    get root_url
+  test "visitors see the YouTube page at /youtube" do
+    get youtube_landing_url
 
     assert_response :success
     assert_select "body.landing"
@@ -14,7 +14,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the landing page shows every video type, every look's sample and the studios" do
-    get root_url
+    get youtube_landing_url
 
     VideoType.all.each { |type| assert_select ".hero-types li", text: type.name }
     Ai::ImageGenerator::LOOKS.each_key { |look| assert_select ".looks img[src*=?]", "looks/#{look}" }
@@ -26,31 +26,89 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the landing page states the render's real loudness and the filler cut-off" do
-    get root_url
+    get youtube_landing_url
 
     assert_match "−16 LUFS", response.body
     assert_match "story set before #{Media::Fillers::MODERN_BEFORE}", response.body
   end
 
   test "the landing page lists every narrator the app has" do
-    get root_url
+    get youtube_landing_url
 
     assert_select ".voice b", count: Ai::SpeechGenerator::VOICES.size
   end
 
   test "the landing page shows no costs" do
-    get root_url
+    get youtube_landing_url
 
     assert_no_match(/\$\d/, response.body)
     assert_no_match(/\d+ credits?\b/, response.body)
   end
 
-  test "signed-in users get their projects at the root" do
+  test "signed-in users get their projects at the root and their channels at /youtube" do
     sign_in users(:one)
 
     get root_url
-
     assert_response :success
     assert_select "body.landing", count: 0
+
+    get "/youtube"
+    assert_response :success
+    assert_select "body.landing", count: 0
+  end
+
+  test "visitors see the home page at the root, with every kind of thing Scenivora makes" do
+    get root_url
+
+    assert_response :success
+    assert_select "body.landing"
+    assert_select "h1", text: /One sentence\Win/i
+    %w[video image voice youtube formats how rules].each { |id| assert_select "section##{id}" }
+    assert_select ".show input[type=radio][name=show]", 4
+    assert_select ".show input[type=radio][checked]", 1
+    assert_select "a[href='#{youtube_landing_path}']", minimum: 2
+    assert_select "a[href='#{new_user_registration_path}']", minimum: 2
+    assert_select "meta[name=description][content*=TikTok]"
+  end
+
+  test "the home page plays the real clips and every voice's shipped sample" do
+    get root_url
+
+    assert_select "#video .clip video[muted][loop][playsinline][poster]", 2
+    assert_select ".home-hero[data-controller=landing-reel] video.home-hero-bg[muted][loop][playsinline][preload=none][aria-hidden=true]"
+    assert_select ".home-hero-bg source[src*='home-hero'][type='video/mp4']"
+    assert_select "#voice .home-voice", Ai::SpeechGenerator::VOICES.size
+    Ai::SpeechGenerator::VOICES.each_key { |name| assert_select "#voice button[data-src='/voice_samples/#{name}.mp3']" }
+    assert_select "#image .home-looks img[src*='looks/']", 8 - LandingHelper::ANIMATED_LOOKS.size
+    LandingHelper::ANIMATED_LOOKS.each { |look| assert_select "#image .home-looks video source[src*='look-#{look}']" }
+    assert_select "#video .home-film-shots video[muted][loop][playsinline][poster]", LandingHelper::FILM_SHOTS.size
+    assert_select "#formats .home-shape video[muted][loop]", 3
+  end
+
+  test "the home page shows no costs and promises no earnings" do
+    get root_url
+
+    assert_no_match(/\$\d/, response.body)
+    assert_no_match(/\d+ credits?\b/, response.body)
+    assert_no_match(/guarantee|passive income|\bearn \$/i, response.body)
+  end
+
+  test "neither page lists a sacred figures rule" do
+    [ root_url, youtube_landing_url ].each do |url|
+      get url
+      assert_no_match "Respect for sacred figures", response.body
+      assert_no_match "never shown, in any style", response.body
+    end
+  end
+
+  test "the menu marks the page you're on" do
+    get root_url
+    assert_select ".nav-links a[aria-current=page]", text: "Home"
+
+    get youtube_landing_url
+    assert_select ".nav-links a[aria-current=page]", text: "Faceless YouTube"
+
+    get pricing_url
+    assert_select ".nav-links a[aria-current=page]", text: "Pricing"
   end
 end

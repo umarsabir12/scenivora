@@ -52,6 +52,21 @@ module LandingHelper
              prompt: "The same cavalry charge as a moving oil painting")
   ].freeze
 
+  # The home page's looks that play animated: each look's sample picture turned into a 5-second clip in
+  # Video studio (Draft, MiniMax H3 Lite, 768p, creations 23-26, 2026-12-01, $0.10 each), re-encoded
+  # into app/assets/videos/look-<look>.mp4 at 960 wide without sound, with a poster frame.
+  ANIMATED_LOOKS = %w[watercolor anime clay pixel].freeze
+
+  # The home page's film: four shots of a user's Thermopylae film from Video studio's Film tab (Draft,
+  # 480x832, creations 12, 17, 18 and 19, 2026-11-24), re-encoded into app/assets/videos without sound.
+  FilmShot = Data.define(:file, :caption)
+  FILM_SHOTS = [
+    FilmShot.new(file: "thermopylae-arrows", caption: "Arrows darken the sky above the pass"),
+    FilmShot.new(file: "thermopylae-torches", caption: "Night: torches on the mountain path"),
+    FilmShot.new(file: "thermopylae-leonidas", caption: "Dawn: Leonidas faces the Persian army"),
+    FilmShot.new(file: "thermopylae-helmet", caption: "Sunset: a helmet on an empty shield")
+  ].freeze
+
   # One line per look for the "Any style" cards, in Ai::ImageGenerator::LOOKS order.
   LOOK_BLURBS = {
     "photo" => "Checked archive pictures first, with AI scenes in the same documentary feel for the gaps.",
