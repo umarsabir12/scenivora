@@ -52,6 +52,12 @@ module LandingHelper
              prompt: "The same cavalry charge as a moving oil painting")
   ].freeze
 
+  # First under Video studio on the home page: a user's Video studio clip on Kling 2.6 Pro (5 s at
+  # 1080p with sound, creation 28, 2026-12-02, $0.70), re-encoded at 720p without sound.
+  CREATURE_CLIP = Clip.new(file: "creature-battlefield", look: "Cinematic film still", engine: "Kling 2.6 Pro",
+                           details: "5 s · 1080p · with sound",
+                           prompt: "A colossal creature charges across a rocky battlefield, sending armored warriors sprawling")
+
   # The home page's looks that play animated: each look's sample picture turned into a 5-second clip in
   # Video studio (Draft, MiniMax H3 Lite, 768p, creations 23-26, 2026-12-01, $0.10 each), re-encoded
   # into app/assets/videos/look-<look>.mp4 at 960 wide without sound, with a poster frame.

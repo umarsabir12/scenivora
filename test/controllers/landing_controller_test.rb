@@ -75,6 +75,8 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     get root_url
 
     assert_select "#video .clip video[muted][loop][playsinline][poster]", 2
+    assert_select ".show-panel[data-for=video] source[src*='fox-3d-animated']"
+    assert_select "#video .clip:first-child source[src*='creature-battlefield']"
     assert_select ".home-hero[data-controller=landing-reel] video.home-hero-bg[muted][loop][playsinline][preload=none][aria-hidden=true]"
     assert_select ".home-hero-bg source[src*='home-hero'][type='video/mp4']"
     assert_select "#voice .home-voice", Ai::SpeechGenerator::VOICES.size

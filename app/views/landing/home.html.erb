@@ -100,7 +100,7 @@
         </ul>
       </div>
       <ul class="clips home-clips" role="list" data-controller="landing-reel">
-        <% LandingHelper::CLIPS.first(2).each do |clip| %>
+        <% [ LandingHelper::CREATURE_CLIP, LandingHelper::CLIPS.first ].each do |clip| %>
           <li class="clip">
             <video muted loop playsinline preload="metadata" poster="<%= asset_path("#{clip.file}.jpg") %>" data-landing-reel-target="video"
                    aria-label="<%= clip.prompt %>"><source src="<%= asset_path("#{clip.file}.mp4") %>" type="video/mp4"></video>
