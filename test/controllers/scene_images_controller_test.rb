@@ -25,6 +25,22 @@ class SceneImagesControllerTest < ActionDispatch::IntegrationTest
     sign_in @user
   end
 
+  test "while the storyboard is being made, picking, uploading, removing or generating a picture is refused" do
+    @project.update!(settings: { "storyboard" => true, "production" => { "step" => "pictures" } })
+
+    post select_scene_image_url(@scene, @other)
+    assert_equal "Wait until the storyboard is ready.", flash[:alert]
+    delete scene_clear_image_url(@scene)
+    post scene_ai_image_url(@scene), params: { prompt: "The moon over the sea" }
+    assert_no_difference -> { @scene.images.count } do
+      post scene_images_url(@scene), params: { file: fixture_file_upload("scene.png", "image/png") }
+    end
+
+    assert @picked.reload.selected?
+    assert_not @other.reload.selected?
+    assert_nil @scene.reload.ai_status
+  end
+
   def result(url)
     Media::ImageResult.new(provider: "wikimedia_commons", image_url: url, page_url: "https://src.example",
                            credit: "Kim", license: "Public domain")

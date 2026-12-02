@@ -142,6 +142,46 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#swap form[action=?] button", scene_clear_image_path(scene), text: "Remove image"
   end
 
+  test "rewrite and approve wait while an AI image or the opening clip is being made" do
+    scene = storyboard!(step: "done")
+    scene.images.create!(provider: "wikimedia_commons", image_url: "https://img.example/a.jpg", credit: "x", license: "CC0", selected: true)
+    scene.update!(ai_status: "generating")
+
+    assert_no_enqueued_jobs(only: ProduceVideoJob) { post rewrite_project_scenes_url(@project) }
+    assert_equal "Wait until the AI images and the opening clip still being made are ready.", flash[:alert]
+    post approve_project_scenes_url(@project)
+    assert_equal "Wait until the AI images and the opening clip still being made are ready.", flash[:alert]
+    assert @project.reload.script_ready?, "not approved"
+
+    scene.update!(ai_status: nil)
+    @project.merge_settings!({ "hook" => { "status" => "generating" } })
+    assert_no_enqueued_jobs(only: ProduceVideoJob) { post rewrite_project_scenes_url(@project) }
+  end
+
+  test "while the video renders, the storyboard's actions are refused" do
+    storyboard!(step: "done")
+    @project.rendering!
+
+    assert_no_enqueued_jobs do
+      post rewrite_project_scenes_url(@project)
+      post finish_project_scenes_url(@project)
+      post generate_suggested_project_scenes_url(@project)
+      post project_scenes_url(@project)
+    end
+    assert_equal "Wait until your video is finished.", flash[:alert]
+    assert @project.reload.rendering?
+  end
+
+  test "Create video started twice at once makes one run" do
+    storyboard!(step: "done")
+    twin = Project.find(@project.id)
+
+    assert_enqueued_jobs 1, only: ProduceVideoJob do
+      @project.start_production!
+      twin.start_production!
+    end
+  end
+
   test "rewrite starts a new run" do
     storyboard!(step: "done")
 

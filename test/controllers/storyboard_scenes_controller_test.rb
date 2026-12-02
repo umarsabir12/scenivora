@@ -1,6 +1,8 @@
 require "test_helper"
 
 class StoryboardScenesControllerTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
   setup do
     @user = users(:one)
     @project = @user.projects.create!(prompt: "Prince Philip's escape", tone: "dramatic", target_length_minutes: 3,
@@ -11,6 +13,45 @@ class StoryboardScenesControllerTest < ActionDispatch::IntegrationTest
       @project.scenes.create!(position: index + 1, text: text, start_ms: index * 2_000, duration_ms: 2_000)
     end
     sign_in @user
+  end
+
+  test "while the video renders, editing, deleting or adding a scene is refused and nothing changes" do
+    @project.rendering!
+
+    patch scene_url(@scenes[1]), params: { scene: { text: "Changed mid-render." } }
+    assert_redirected_to project_scenes_url(@project)
+    assert_equal "Wait until your video is finished.", flash[:alert]
+
+    assert_no_difference -> { @project.scenes.count } do
+      delete scene_url(@scenes[2])
+      post add_after_scene_url(@scenes[0])
+    end
+    assert_equal "The family sailed for Brindisi.", @scenes[1].reload.text
+    assert @project.reload.rendering?, "the status is unchanged"
+  end
+
+  test "while the video is being finished, an edit is refused" do
+    @project.merge_settings!({ "finish" => { "step" => "voice" } })
+
+    patch scene_url(@scenes[1]), params: { scene: { text: "Changed mid-finish." } }
+
+    assert_equal "Wait until your video is finished.", flash[:alert]
+    assert_equal "The family sailed for Brindisi.", @scenes[1].reload.text
+  end
+
+  test "deleting a scene while its AI image is being made gives its credits back, once" do
+    @user.update!(credits_balance: 10)
+    assert @scenes[2].start_ai_image!(@user, "A villa near Paris")
+    assert_equal 10 - CreditPricing.ai_image, @user.reload.credits_balance
+    assert_equal CreditPricing.ai_image, @scenes[2].reload.ai_credits
+
+    delete scene_url(@scenes[2])
+    assert_equal 10, @user.reload.credits_balance
+
+    # The job finds its scene gone: it is dropped, and refunds nothing more.
+    perform_enqueued_jobs(only: GenerateSceneImageJob)
+    assert_equal 10, @user.reload.credits_balance
+    assert_equal 1, @user.credit_transactions.where(reason: "ai_image_refund").count
   end
 
   test "editing a scene's narration updates the script" do

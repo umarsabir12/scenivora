@@ -357,12 +357,35 @@ class Project < ApplicationRecord
     voice_ready! unless music_available?
   end
 
-  # Starts "Create video" (or a rewrite of the whole storyboard). No-op while a run is in progress.
+  # Starts "Create video" (or a rewrite of the whole storyboard). No-op while a run is in progress. The
+  # check is under a row lock: a double click on Create video once started two runs.
   def start_production!
-    return if producing?
+    started = with_lock do
+      next false if producing?
 
-    update!(status: :draft, settings: settings.merge("production" => { "step" => "writing" }))
-    ProduceVideoJob.perform_later(self)
+      update!(status: :draft, settings: settings.merge("production" => { "step" => "writing" }))
+      true
+    end
+    ProduceVideoJob.perform_later(self) if started
+  end
+
+  # True while the app is making or changing the video itself (Create video, Finish my video, a
+  # render): edits to the storyboard and its pictures wait, or the run would mix old and new.
+  def working?
+    producing? || finishing? || rendering?
+  end
+
+  # working?, or an AI image or the opening clip still being made: Rewrite and Approve wait for these too.
+  def busy?
+    working? || scenes.any?(&:ai_generating?) || settings.dig("hook", "status") == "generating"
+  end
+
+  # Why an action has to wait, for the page; nil when nothing is running.
+  def busy_message
+    return "Wait until the storyboard is ready." if producing?
+    return "Wait until your video is finished." if finishing? || rendering?
+
+    "Wait until the AI images and the opening clip still being made are ready." if busy?
   end
 
   # Merges keys into the latest saved settings (and removes any in `remove`) under a row lock. Jobs

@@ -3,6 +3,8 @@ class Scene < ApplicationRecord
   has_many :images, -> { order(:id) }, class_name: "SceneImage", dependent: :destroy
 
   validates :position, numericality: { only_integer: true, greater_than: 0 }, uniqueness: { scope: :project_id }
+
+  before_destroy :refund_ai_image
   # A storyboard scene may wait for its narration (a scene the user just added); approval asks for it.
   validates :text, presence: true, unless: -> { project&.storyboard? }
   validates :start_ms, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
@@ -81,7 +83,9 @@ class Scene < ApplicationRecord
   end
 
   # Charges the user and queues an AI image. Returns false when one is already being generated.
-  # Raises User::InsufficientCredits when the balance is too low.
+  # Raises User::InsufficientCredits when the balance is too low. The credits are kept on the scene
+  # (ai_credits) until the image is made: whoever moves it off "generating" gives them back once, the
+  # job when the image fails, or deleting the scene (refund_ai_image).
   def start_ai_image!(user, prompt, look: nil)
     cost = CreditPricing.ai_image
     started = Scene.transaction do
@@ -89,7 +93,7 @@ class Scene < ApplicationRecord
       next false if ai_generating?
 
       user.charge_credits!(cost, reason: "ai_image", project: project)
-      update!(ai_status: "generating", ai_error: nil)
+      update!(ai_status: "generating", ai_error: nil, ai_credits: cost)
       true
     end
     GenerateSceneImageJob.perform_later(self, prompt, cost, look) if started
@@ -109,6 +113,15 @@ class Scene < ApplicationRecord
   end
 
   private
+    # A scene deleted while its AI image is being made gives its credits back here, under a row lock;
+    # the image job then finds the scene gone and refunds nothing (GenerateSceneImageJob).
+    def refund_ai_image
+      lock!
+      return unless ai_generating? && ai_credits.positive?
+
+      project.user.grant_credits!(ai_credits, reason: "ai_image_refund", project: project)
+    end
+
     # A drawn or animated look, or the user's own style, for this scene's AI image.
     def drawn_look?
       [ *Ai::ImageGenerator::DRAWN_LOOKS, Ai::ImageGenerator::CUSTOM_LOOK ].include?(ai_style)

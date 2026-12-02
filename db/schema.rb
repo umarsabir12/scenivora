@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_210537) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_160332) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -210,6 +210,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_210537) do
     t.text "ai_error"
     t.string "media_check"
     t.text "media_note"
+    t.integer "ai_credits", default: 0, null: false
     t.index ["project_id", "position"], name: "index_scenes_on_project_id_and_position", unique: true
     t.index ["project_id"], name: "index_scenes_on_project_id"
   end

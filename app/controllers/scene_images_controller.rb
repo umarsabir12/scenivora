@@ -4,6 +4,9 @@ class SceneImagesController < ApplicationController
   VIDEO_SEARCH_LIMIT = 4
 
   before_action :set_scene
+  # Changing a scene's picture while the storyboard is made, the video finished or rendered would race
+  # the run. Searching only adds candidates, so it stays open.
+  before_action :refuse_while_working, only: %i[create select clear generate]
 
   # Uploads the user's own image. It becomes the scene's selected image.
   def create
@@ -71,6 +74,11 @@ class SceneImagesController < ApplicationController
   end
 
   private
+    def refuse_while_working
+      project = @scene.project
+      redirect_to project_scenes_path(project, scene: @scene.id), alert: project.busy_message if project.working?
+    end
+
     def set_scene
       @scene = Scene.joins(:project).where(projects: { user_id: current_user.id }).find(params[:scene_id])
     end

@@ -2,6 +2,10 @@
 # before the voice. (Older projects split their confirmed narration into scenes here instead.)
 class ScenesController < ApplicationController
   before_action :set_project
+  # Nothing that changes the storyboard or starts a run while the storyboard is made, the video
+  # finished or rendered; Rewrite and Approve also wait for AI images and the opening clip.
+  before_action :refuse_while_working, only: %i[rewrite approve finish generate_suggested create]
+  before_action :refuse_while_busy, only: %i[rewrite approve]
 
   def show
     @scenes = @project.scenes.includes(images: { file_attachment: :blob }).to_a
@@ -50,8 +54,6 @@ class ScenesController < ApplicationController
       redirect_to project_scenes_path(@project, scene: problem.last), alert: problem.first
     elsif !@project.storyboard?
       redirect_to project_scenes_path(@project), alert: "Approve the scenes, then render from the Render step."
-    elsif @project.finishing? || @project.rendering?
-      redirect_to project_scenes_path(@project), notice: "Your video is already being finished."
     elsif @project.scenes.any?(&:ai_generating?)
       redirect_to project_scenes_path(@project), alert: "Wait until the AI images still being made are ready."
     else
@@ -64,21 +66,15 @@ class ScenesController < ApplicationController
 
   # Writes a new script and storyboard for the same brief (the research is reused).
   def rewrite
-    if @project.producing?
-      redirect_to project_scenes_path(@project), notice: "The storyboard is already being made."
-    else
-      @project.start_production!
-      redirect_to project_scenes_path(@project), notice: "Writing a new storyboard. This page updates as it goes."
-    end
+    @project.start_production!
+    redirect_to project_scenes_path(@project), notice: "Writing a new storyboard. This page updates as it goes."
   end
 
   # Finds pictures again for every scene.
   def create
     track = @project.voice_track
 
-    if @project.producing?
-      redirect_to project_scenes_path(@project), notice: "The storyboard is still being made."
-    elsif @project.storyboard?
+    if @project.storyboard?
       find_images
     elsif track.nil? || !track.confirmed?
       redirect_to project_voice_path(@project), alert: "Confirm the voice before creating scenes."
@@ -90,6 +86,14 @@ class ScenesController < ApplicationController
   end
 
   private
+    def refuse_while_working
+      redirect_to project_scenes_path(@project), alert: @project.busy_message if @project.working?
+    end
+
+    def refuse_while_busy
+      redirect_to project_scenes_path(@project), alert: @project.busy_message if @project.busy?
+    end
+
     # Why the storyboard can't be approved yet, as [message, scene id to open], or nil.
     def approval_problem
       scenes = @project.scenes.includes(:images).to_a

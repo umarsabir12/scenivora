@@ -54,8 +54,8 @@ class StoryboardScenesController < ApplicationController
     def set_scene
       @scene = Scene.joins(:project).where(projects: { user_id: current_user.id }).find(params[:id])
       @project = @scene.project
-      if @project.producing?
-        redirect_to(project_scenes_path(@project), alert: "Wait until the storyboard is ready.")
+      if @project.working?
+        redirect_to(project_scenes_path(@project), alert: @project.busy_message)
       elsif !@project.storyboard?
         redirect_to(project_scenes_path(@project), alert: "Only a storyboard's scenes can be edited here.")
       end

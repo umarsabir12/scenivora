@@ -496,7 +496,14 @@ filler footage until the AI image is made, so it doesn't hold approval up.
 
 **AI images.** The swap panel's **AI generate** tab lets you describe an image and generate it for
 credits (`CreditPricing.ai_image`, a placeholder of 5 until pricing is decided). Credits are charged
-when you click **Generate**, and refunded automatically if generation fails. The prompt starts from
+when you click **Generate**, and refunded automatically if generation fails or the scene is deleted while it's
+being made: the charge is kept on the scene (`ai_credits`), and whoever moves it off "generating" gives it
+back once (`Scene#refund_ai_image` on delete, `GenerateSceneImageJob` on failure, which drops a job whose scene
+is gone). While a project is busy (`Project#working?`: Create video, Finish my video or a render), editing,
+adding or deleting scenes, changing a picture, Rewrite, Approve, Finish, Generate all and finding pictures again
+are refused with the reason (`Project#busy_message`); Rewrite and Approve also wait for AI images and the
+opening clip (`Project#busy?`). Create video checks for a run already going under a row lock, so a double
+click starts one. The prompt starts from
 the planner's description of the scene, then the story's period (`Project#period_look`: one line on the
 years, side, uniforms, weapons, season and what must never appear, written once per video from the research
 by `Ai::PeriodLook`, gpt-4o-mini, before the AI pictures; drawn looks skip it; the setting only, never

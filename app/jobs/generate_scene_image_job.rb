@@ -4,6 +4,8 @@
 # storyboard ("ai_flagged") with what's wrong, for the user to remake or replace.
 class GenerateSceneImageJob < ApplicationJob
   queue_as :default
+  # The scene was deleted before the job ran, and its credits were given back then (Scene#refund_ai_image).
+  discard_on ActiveJob::DeserializationError
   # Each scene's picture adds its time to the project's "ai_images" (Admin > Projects).
   around_perform { |job, run| job.arguments.first.project.time_step!("ai_images", add: true, &run) }
 
@@ -25,16 +27,30 @@ class GenerateSceneImageJob < ApplicationJob
 
     project.merge_settings!({ "ai_images" => true })
     note = "The AI picture check found: #{problem}. Make it again, or pick another picture." if problem
-    scene.update!(ai_status: nil, ai_error: nil, search_error: nil, media_check: problem ? "ai_flagged" : "ai", media_note: note)
+    scene.update!(ai_status: nil, ai_error: nil, ai_credits: 0, search_error: nil, media_check: problem ? "ai_flagged" : "ai",
+                  media_note: note)
   rescue StandardError => e
     Rails.logger.error("AI image failed for scene #{scene.id}: #{e.class}: #{e.message}")
-    scene.project.user.grant_credits!(credits_charged, reason: "ai_image_refund", project: scene.project)
-    scene.update!(ai_status: "failed", ai_error: e.is_a?(Ai::Error) ? e.message : "Image generation failed.")
+    fail!(scene, credits_charged, e)
   ensure
     Turbo::StreamsChannel.broadcast_refresh_to([ scene.project, :scenes ])
   end
 
   private
+    # Gives the credits back and marks the image failed, only if the scene is still "generating": whoever
+    # moves it off that state refunds, once. A scene deleted meanwhile was refunded when it went.
+    def fail!(scene, credits, error)
+      Scene.transaction do
+        scene.lock!
+        next unless scene.ai_generating?
+
+        scene.project.user.grant_credits!(credits, reason: "ai_image_refund", project: scene.project)
+        scene.update!(ai_status: "failed", ai_error: error.is_a?(Ai::Error) ? error.message : "Image generation failed.", ai_credits: 0)
+      end
+    rescue ActiveRecord::RecordNotFound
+      Rails.logger.info("Scene #{scene.id} was deleted while its AI image was made; it was refunded then")
+    end
+
     # [the picture, nil] once one passes the check, else [the last one, what's wrong with it].
     def checked_picture(project, scene, prompt, style)
       attempt = prompt
