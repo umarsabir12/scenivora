@@ -13,6 +13,8 @@ class GenerateHookJob < ApplicationJob
     engine = CreationModels.find("video", engine_key)
     raise Ai::Error, "Unknown video engine #{engine_key}" unless scene && engine
 
+    selected_before = scene.selected_image
+
     shot = Ai::PromptEnhancer.new.call(prompt: scene.suggested_ai_prompt, duration: seconds, shape: project.ai_shape)
     project.api_usages.create!(provider: shot.provider, operation: "enhance_prompt", units: 1, cost_usd: shot.cost_usd)
     clip = Ai::VideoGenerator.new(spec: engine).call(prompt: shot.prompt, style: project.ai_hook_look, shape: project.ai_shape,
@@ -21,23 +23,37 @@ class GenerateHookJob < ApplicationJob
     project.api_usages.create!(provider: clip.provider, operation: "ai_hook", units: seconds, cost_usd: clip.cost_usd)
     check!(project, scene, clip, seconds)
 
-    replaced = scene.selected_image
     image = scene.images.build(provider: SceneImage::AI_PROVIDER, media_type: "video", credit: "AI video",
-                               license: "AI video", prompt: shot.prompt, poster_url: poster_for(replaced))
+                               license: "AI video", prompt: shot.prompt, poster_url: poster_for(selected_before))
     image.file.attach(io: StringIO.new(clip.video), filename: "scene-#{scene.id}-hook.mp4", content_type: clip.content_type)
     image.save!
-    image.select!
+    # A picture the user picked meanwhile stays picked; the clip waits in the swap panel.
+    scene.update!(media_note: SceneImage::READY_IN_PANEL) unless image.select_unless_changed!(selected_before)
 
     project.merge_settings!({ "ai_images" => true, "hook" => { "status" => "done", "credits" => credits } })
   rescue StandardError => e
     Rails.logger.error("AI video hook failed for project #{project.id}: #{e.class}: #{e.message}")
     project.user.grant_credits!(credits, reason: "ai_hook_refund", project: project)
     project.merge_settings!({ "hook" => { "status" => "failed", "error" => e.is_a?(Ai::Error) ? e.message : "The AI video hook failed." } })
+    fill_scene_one(project)
   ensure
     Turbo::StreamsChannel.broadcast_refresh_to([ project, :scenes ])
   end
 
   private
+    # Scene 1 was left without an AI image for the clip (ProduceVideoJob#start_ai_images); with the clip
+    # failed and no real picture (none, or the filler shown while waiting), it gets its AI image now, or
+    # a note when credits are short.
+    def fill_scene_one(project)
+      first = project.scenes.reload.first
+      shown = first&.selected_image
+      return unless first && (shown.nil? || shown.filler?) && first.ai_suggested? && !first.ai_generating?
+
+      first.start_ai_image!(project.user.reload, first.suggested_ai_prompt)
+    rescue User::InsufficientCredits
+      first.update!(media_note: "Scene 1 still needs a picture: not enough credits for its AI image.")
+    end
+
     # Raises when a frame from the middle of the clip fails the AI picture check (project 40's opening
     # was a modern suburb at sunset for a 1918 story). A check that can't run lets the clip through.
     def check!(project, scene, clip, seconds)

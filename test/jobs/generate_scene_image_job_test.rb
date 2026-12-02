@@ -66,6 +66,43 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
     end
   end
 
+  # A generator that picks another picture for the scene while the AI one is being made, as a user would.
+  class PickingGenerator < FakeGenerator
+    def initialize(scene, picked)
+      super()
+      @scene = scene
+      @picked = picked
+    end
+
+    def call(**args)
+      @picked.select!
+      super
+    end
+  end
+
+  test "a picture the user picks while the AI image is made stays picked; the AI one waits in the swap panel" do
+    mine = @scene.images.create!(provider: "wikimedia_commons", credit: "Bo", license: "CC0", image_url: "https://img.example/mine.jpg")
+
+    run_job(PickingGenerator.new(@scene, mine))
+
+    @scene.reload
+    assert_equal mine, @scene.selected_image
+    ai = @scene.images.find_by!(provider: "ai")
+    assert_not ai.selected?
+    assert_equal "Your AI image is ready in the swap panel.", @scene.media_note
+    assert_nil @scene.ai_status
+  end
+
+  test "with the same picture still selected, or none, the AI image is selected" do
+    run_job(FakeGenerator.new)
+    assert @scene.reload.selected_image.ai?
+
+    @scene.images.update_all(selected: false)
+    @scene.update!(ai_status: "generating")
+    run_job(FakeGenerator.new)
+    assert @scene.reload.selected_image.ai?
+  end
+
   test "each AI picture is checked, and the check's cost recorded" do
     @project.merge_settings!({ "period_look" => "Philadelphia, 1975." })
     check = FakeCheck.new

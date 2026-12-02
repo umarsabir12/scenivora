@@ -124,6 +124,78 @@ class GenerateHookJobTest < ActiveJob::TestCase
     assert_match "a modern suburb at sunset", @project.settings.dig("hook", "error")
   end
 
+  # A video generator that has the user pick another picture for scene 1 while the clip is made.
+  class PickingVideos < FakeVideos
+    def initialize(picked)
+      super()
+      @picked = picked
+    end
+
+    def call(**options)
+      @picked.select!
+      super
+    end
+  end
+
+  test "a picture the user picks while the clip is made stays picked; the clip waits in the swap panel" do
+    mine = @scene.images.create!(provider: "wikimedia_commons", credit: "Bo", license: "CC0", image_url: "https://img.example/mine.jpg")
+
+    run_job(videos: PickingVideos.new(mine))
+
+    @scene.reload
+    assert_equal mine, @scene.selected_image
+    assert @scene.images.find_by!(provider: "ai", media_type: "video").present?
+    assert_equal "Your AI image is ready in the swap panel.", @scene.media_note
+    assert_equal "done", @project.reload.settings.dig("hook", "status")
+  end
+
+  test "a failed clip on a scene 1 with no picture starts its AI image" do
+    @user.update!(credits_balance: 0)
+    @picture.update!(selected: false)
+    @scene.update!(media_check: "ai_suggested")
+
+    assert_enqueued_jobs 1, only: GenerateSceneImageJob do
+      run_job(videos: FakeVideos.new(error: Ai::Error.new("Video generation failed: busy")))
+    end
+    assert @scene.reload.ai_generating?
+    assert_equal 60 - CreditPricing.ai_image, @user.reload.credits_balance
+  end
+
+  test "a failed clip on a scene 1 showing only its waiting filler starts its AI image" do
+    @picture.update!(selected: false)
+    filler = Media::Fillers.clips.first
+    @scene.images.create!(provider: "wikimedia_commons", media_type: "video", image_url: filler.video_url, credit: "x",
+                          license: "CC0", selected: true)
+    @scene.update!(media_check: "ai_suggested")
+
+    assert_enqueued_jobs 1, only: GenerateSceneImageJob do
+      run_job(videos: FakeVideos.new(error: Ai::Error.new("Video generation failed: busy")))
+    end
+  end
+
+  test "a failed clip keeps a real picture on scene 1 and starts no AI image" do
+    @scene.update!(media_check: "ai_suggested")
+
+    assert_no_enqueued_jobs(only: GenerateSceneImageJob) do
+      run_job(videos: FakeVideos.new(error: Ai::Error.new("Video generation failed: busy")))
+    end
+    assert_equal @picture, @scene.reload.selected_image
+  end
+
+  test "a failed clip with too few credits for scene 1's AI image leaves a note" do
+    @user.update!(credits_balance: 0)
+    @picture.update!(selected: false)
+    @scene.update!(media_check: "ai_suggested")
+
+    # The clip's 60 credits come back, but an AI image costs more here.
+    with_stubbed_method(CreditPricing, :ai_image, -> { 61 }) do
+      assert_no_enqueued_jobs(only: GenerateSceneImageJob) do
+        run_job(videos: FakeVideos.new(error: Ai::Error.new("Video generation failed: busy")))
+      end
+    end
+    assert_equal "Scene 1 still needs a picture: not enough credits for its AI image.", @scene.reload.media_note
+  end
+
   test "a failed clip refunds its credits and keeps the picture" do
     run_job(videos: FakeVideos.new(error: Ai::Error.new("Video generation failed: busy")))
 

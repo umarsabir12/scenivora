@@ -15,6 +15,7 @@ class GenerateSceneImageJob < ApplicationJob
   def perform(scene, prompt, credits_charged, look = nil)
     project = scene.project
     style = scene.ai_style(look)
+    selected_before = scene.selected_image
     result, problem = checked_picture(project, scene, prompt, style)
 
     label = Ai::ImageGenerator::PHOTO_LOOKS.include?(style) ? "AI generated" : "AI illustration"
@@ -23,9 +24,13 @@ class GenerateSceneImageJob < ApplicationJob
     image.file.attach(io: StringIO.new(result.image), filename: "scene-#{scene.id}-ai#{extension}",
                       content_type: result.content_type)
     image.save!
-    image.select!
-
     project.merge_settings!({ "ai_images" => true })
+
+    # A picture the user picked meanwhile stays picked; the AI one waits in the swap panel.
+    unless image.select_unless_changed!(selected_before)
+      return scene.update!(ai_status: nil, ai_error: nil, ai_credits: 0, media_note: SceneImage::READY_IN_PANEL)
+    end
+
     note = "The AI picture check found: #{problem}. Make it again, or pick another picture." if problem
     scene.update!(ai_status: nil, ai_error: nil, ai_credits: 0, search_error: nil, media_check: problem ? "ai_flagged" : "ai",
                   media_note: note)

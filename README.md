@@ -198,7 +198,10 @@ the page shows "Generating..." or "Starting..." until it starts.
      never by animating a real photo, then shows a frame from its middle to the AI picture check
      (`Media::Ffmpeg#frame_at`, `Ai::AiPictureCheck`); a clip that fails isn't used, its credits come
      back and scene 1 keeps its picture. A revered figure's scene (Islamic topics) gets no clip. When the
-     clip can't be paid for, scene 1 gets its AI image instead. The storyboard shows it while it's made;
+     clip can't be paid for or fails, and scene 1 shows no real picture (none, or the filler shown while
+     waiting), scene 1 gets its AI image instead (or a note when credits are short). A picture the user picks
+     while an AI image or the clip is being made stays picked: the new one waits in the swap panel, and the
+     scene says "Your AI image is ready in the swap panel" (`SceneImage#select_unless_changed!`). The storyboard shows it while it's made;
      the render plays the stored clip. A realistic clip shows a reminder about YouTube's
      synthetic-content label.
    - **AI thumbnail:** one 16:9 image (1280 × 720, no text) in the video's look (or the Islamic

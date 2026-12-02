@@ -51,6 +51,19 @@ class SceneImage < ApplicationRecord
   end
 
   # Picks this image for its scene and unpicks the others.
+  # Selects this picture unless the user picked another while it was being made: `selected_before` is
+  # the scene's selected picture when its job started. Returns whether it was selected; if not, it
+  # waits in the swap panel and the scene says so (READY_IN_PANEL).
+  READY_IN_PANEL = "Your AI image is ready in the swap panel.".freeze
+
+  def select_unless_changed!(selected_before)
+    current = scene.images.reload.find(&:selected?)
+    return false unless current.nil? || current.id == selected_before&.id
+
+    select!
+    true
+  end
+
   def select!
     transaction do
       scene.images.where.not(id: id).update_all(selected: false)
