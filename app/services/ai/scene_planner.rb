@@ -37,7 +37,7 @@ module Ai
           "opening": "<the first 4 words of that beat's narration, copied exactly>",
           "subject": "<by name: the real person, place, ship, building or event this beat shows>",
           "articles": ["<0-2 exact English Wikipedia article titles about that subject>"],
-          "visual_intent": "<one sentence: what the viewer should see>",
+          "visual_intent": "<one camera shot: its size (close-up, medium or wide), the one subject in frame and what it is doing>",
           "subject_type": "real_person" | "real_place" | "historical_event" | "object" | "generic_scene" | "abstract",
           "search_queries": ["<4 queries of 2-4 words, from specific to broad; the last is usually the main name or place>"],
           "ai_fallback_allowed": true | false,
@@ -71,7 +71,14 @@ module Ai
         "Culebra Cut steam shovel", not "workers digging canal"; for a disease campaign name the doctor
         ("William Gorgas") or the work ("mosquito extermination Panama").
       - Real people: search for real photos first, and set ai_fallback_allowed to false for close-ups of a real person.
-      - Never plan graphic violence, injuries or bodies. Use symbolic visuals instead (empty room, sea, candles).
+      - Never plan graphic violence, injuries or bodies. Show the calm around the moment instead (an empty room, the sea, candles).
+      - visual_intent is one shot a camera could take, starting with its size: "Close-up of a man's hand
+        signing a paper on a wooden desk", "Medium shot of a man speaking into a 1930s microphone in a
+        small study", "Wide shot of a castle on a hill at dusk". Name one subject and what it does.
+        Never write "symbolizing", "representing", "highlighting", "a symbolic representation" or
+        "the context of": an image model can't draw an idea.
+      - Vary the shots: mostly close-ups and medium shots of one person, hands, an object or a room. At
+        most one wide shot in any three beats, and a crowd only when the narration is about many people.
       - Do not use the same subject_type for more than 3 beats in a row.
       - Depiction of revered religious figures: use "no_figure" for any scene that involves a prophet
         (for example the Prophet Muhammad, Jesus or Moses): they must not be shown in any form. Use

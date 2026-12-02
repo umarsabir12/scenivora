@@ -86,7 +86,8 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     @project.reload
     assert_equal "Greece, December 1922; naval officers in dark blue. Never: modern ships.", @project.period_look
     assert_equal BigDecimal("0.0002"), @project.api_usages.find_by!(operation: "period_look").cost_usd
-    assert_match(/Period: Greece, December 1922/, @project.scenes.find_by(position: 2).suggested_ai_prompt)
+    assert_equal "Shot 2 Greece, December 1922; naval officers in dark blue. Never: modern ships.",
+                 @project.scenes.find_by(position: 2).suggested_ai_prompt
 
     with_stubbed_new(Ai::PeriodLook, looks) { ProduceVideoJob.new.send(:write_period_look, @project) }
     assert_equal 1, looks.calls, "kept once written"

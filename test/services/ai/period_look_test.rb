@@ -19,20 +19,22 @@ class Ai::PeriodLookTest < ActiveSupport::TestCase
     result = Ai::PeriodLook.new(generator: generator).call(topic: "Simo Häyhä",
                                                            research: { "facts" => [ "The Winter War began on 30 November 1939." ] })
 
-    assert_equal "Finland, winter 1939-40; white snow smocks over grey uniforms. Never: modern rifles. #{Ai::PeriodLook::NO_GUNS}", result.text
+    assert_equal "Finland, winter 1939-40; white snow smocks over grey uniforms. Never: modern rifles. " \
+                 "#{Ai::PeriodLook::NOTHING_MODERN} #{Ai::PeriodLook::NO_GUNS}", result.text
     assert_equal BigDecimal("0.0002"), result.cost_usd
     assert_includes generator.args[:user_prompt], "Topic: Simo Häyhä"
     assert_includes generator.args[:user_prompt], "- The Winter War began on 30 November 1939."
-    assert_includes generator.args[:system_prompt], "Never:"
-    assert_includes generator.args[:system_prompt], "Never mention weapons, soldiers"
+    assert_includes generator.args[:system_prompt], "at most 20 words"
+    assert_includes generator.args[:system_prompt], "No places within the country, no season, weather"
   end
 
   test "a long answer loses whole sentences, never half its Never: list" do
     long = "#{"Snow lies on the pine forest of the Kollaa front. " * 14}Never: modern rifles, other uniforms."
     text = Ai::PeriodLook.new(generator: FakeGenerator.new(long)).call(topic: "x", research: {}).text
 
-    assert_operator text.length, :<=, Ai::PeriodLook::MAX_CHARACTERS
-    assert text.end_with?("Kollaa front.")
+    tag = text.delete_suffix(" #{Ai::PeriodLook::NOTHING_MODERN}")
+    assert_operator tag.length, :<=, Ai::PeriodLook::MAX_CHARACTERS
+    assert tag.end_with?("Kollaa front.")
   end
 
   test "a story about fighting keeps guns out of its AI pictures; a peaceful one says nothing of them" do

@@ -54,32 +54,30 @@ class Scene < ApplicationRecord
     media_check == "ai_suggested"
   end
 
-  # The prompt an AI image starts from: one written into the plan (older storyboard reviews wrote
-  # them), else the plan's description of what the viewer should see plus the narration, which
-  # carries the year and place. Without them FLUX drew "the Endurance departing South Georgia" in
-  # 1914 as a modern cargo ship. A drawn look gets no narration: its explainers need no era, and the
-  # narration's words ended up drawn as gibberish on notes and diagrams (project 33). Quoted text is
-  # always left out, so it isn't written on anything.
-  # The story's period (Project#period_look, with SETTING_FIRST) and the project's look notes close every
-  # prompt: the AI images, the opening clip and the thumbnail. A drawn look leaves the period out.
+  # The prompt an AI image starts from, short and led by the scene's own shot: the planner's visual
+  # intent (one camera shot), then the story's era tag (Project#period_look) for a story set in the
+  # past, or the narration for one set today, then the look notes. A long shared description buried the
+  # shot: project 47's "a vintage radio setup" came after about 90 words of castle gardens, autumn
+  # light and people in suits, and all 16 pictures became a crowd on a lawn. Quoted text is always left
+  # out, so it isn't written on anything. A drawn look gets no era and no narration: its explainers
+  # need none, and the narration's words ended up drawn as gibberish (project 33). Used for the AI
+  # images, the opening clip and the thumbnail.
   def suggested_ai_prompt
-    period = project.period_look unless drawn_look?
-    [ scene_ai_prompt, ("#{SETTING_FIRST} Period: #{period}" if period), ("Look: #{project.look_notes}" if project.look_notes) ]
-      .compact.join(" ")
+    [ scene_ai_prompt, ("Look: #{project.look_notes}" if project.look_notes) ].compact.join(" ")
   end
 
   def scene_ai_prompt
     return plan["ai_prompt"] if plan["ai_prompt"].present?
-    return without_quotes(text) if plan["visual_intent"].blank?
-    return "#{CALM_MOMENT} #{without_quotes(text)}" if plan["visual_intent"].match?(VIOLENT_SUBJECT)
-    return "#{PERSON_MOMENT} #{without_quotes(text)}" if drawn_look? && plan["visual_intent"].match?(DRAWN_CANNOT_SHOW)
-    return "#{TEXT_FREE_MOMENT} #{without_quotes(text)}" if plan["visual_intent"].match?(TEXT_SUBJECT)
-    return without_writing(plan["visual_intent"]) if drawn_look?
 
-    return "#{plan["visual_intent"].gsub(PORTRAIT_OF, "").strip.upcase_first} #{NOT_A_PORTRAIT} Period and place, from the narration: " \
-           "#{without_quotes(text)}" if real_person?
+    intent = concrete(plan["visual_intent"])
+    return with_context(without_quotes(text)) if intent.blank?
+    return with_context("#{CALM_MOMENT} #{without_quotes(text)}") if intent.match?(VIOLENT_SUBJECT)
+    return "#{PERSON_MOMENT} #{without_quotes(text)}" if drawn_look? && intent.match?(DRAWN_CANNOT_SHOW)
+    return with_context("#{TEXT_FREE_MOMENT} #{without_quotes(text)}") if intent.match?(TEXT_SUBJECT)
+    return without_writing(intent) if drawn_look?
 
-    "#{plan["visual_intent"].strip} Period and place, from the narration: #{without_quotes(text)}"
+    intent = "#{intent.gsub(PORTRAIT_OF, "").strip.upcase_first} #{NOT_A_PORTRAIT}" if real_person?
+    with_context(intent, narration: true)
   end
 
   # Charges the user and queues an AI image. Returns false when one is already being generated.
@@ -162,13 +160,11 @@ class Scene < ApplicationRecord
     # A real person's AI image shows their moment rather than a posed portrait, which would pass for
     # their likeness (project 42's AI "Simo Häyhä" looked nothing like him). Their face may show: only
     # Islamic revered figures are hidden (the depiction rules).
-    NOT_A_PORTRAIT = "Not a posed portrait: the person in their place and time, doing what the narration says.".freeze
+    NOT_A_PORTRAIT = "Not a posed portrait.".freeze
 
     # In a story with a period (Project#period_look), the setting leads. Told the period's clothing, the
     # image model put a posed row of people in modern winter gear into nearly every scene, the village
     # and the memoir included (project 43). Faces may show, as in any documentary photograph.
-    SETTING_FIRST = "Show the place and the moment, not a group posing for the camera: the setting fills the frame, " \
-                    "and any people in it are doing what the narration says, faces visible as in a documentary photograph.".freeze
     PORTRAIT_OF = /\b(?:an?\s+)?(?:portrait|close-up|headshot)\s+of\s+/i
 
     # Phrases that ask a drawn picture for writing: clauses like "with the formula written on it" go,
@@ -189,6 +185,27 @@ class Scene < ApplicationRecord
     end
 
     # The narration without anything in quotation marks.
+    # Ideas an image model can't draw, which the planner still wrote: "Show Edward VIII in a royal
+    # setting, symbolizing his brief reign" (project 47).
+    VAGUE_CLAUSE = /,?\s*(?:symboli[sz]ing|representing|highlighting|illustrating|showcasing|reflecting)\b[^.]*|
+                    \b(?:an?\s+)?symbolic\s+representations?\s+of\s+|\bthe\s+(?:historical\s+)?context\s+of\s+/ix
+
+    def concrete(intent)
+      intent.to_s.gsub(VAGUE_CLAUSE, "").sub(/\A\s*(?:show|display|depict)\s+/i, "").squish.sub(/\s+\.\z/, ".").upcase_first
+    end
+
+    # The era tag after the shot for a story set in the past; for one set today, the narration (it names
+    # the place and time); a drawn look gets neither.
+    def with_context(prompt, narration: false)
+      return prompt if drawn_look?
+
+      period = project.period_look
+      return "#{prompt} #{period}" if period
+      return "#{prompt} Context: #{without_quotes(text)}" if narration
+
+      prompt
+    end
+
     def without_quotes(narration)
       narration.to_s.gsub(/[“"][^”"]*[”"]/, "").squish
     end

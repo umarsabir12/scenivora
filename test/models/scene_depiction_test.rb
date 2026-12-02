@@ -55,7 +55,7 @@ class SceneDepictionTest < ActiveSupport::TestCase
   test "an AI image prompt leaves out quoted words, and a drawn look leaves out the narration" do
     narrated = @project.scenes.create!(position: 9, start_ms: 0, duration_ms: 5_000, plan: { "visual_intent" => "A man at his desk at dawn." },
                                        text: "In 1914 he wrote, “If it is 9:00, I will start.” The cue removes the argument.")
-    assert_equal "A man at his desk at dawn. Period and place, from the narration: In 1914 he wrote, The cue removes the argument.",
+    assert_equal "A man at his desk at dawn. Context: In 1914 he wrote, The cue removes the argument.",
                  narrated.suggested_ai_prompt
 
     @project.update!(ai_look: "stickman")

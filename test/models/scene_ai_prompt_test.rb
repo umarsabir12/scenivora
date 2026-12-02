@@ -69,12 +69,29 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     assert scene({ "visual_intent" => "An MRI scan of the neck." }, text: narration).suggested_ai_prompt.start_with?("An MRI scan of the neck.")
   end
 
-  test "with a period, the setting leads and faces may show" do
-    @project.update!(settings: @project.settings.merge("period_look" => "Finland, winter 1939-40."))
-    prompt = scene({ "visual_intent" => "Finnish soldiers in the snow." }).suggested_ai_prompt
+  test "the shot leads; a story set in the past adds only its short era tag, not the narration (project 47)" do
+    @project.update!(settings: @project.settings.merge("period_look" => "England, 1936: men in dark suits. Nothing modern."))
+    prompt = scene({ "visual_intent" => "Show a vintage radio setup, symbolizing Edward's broadcast." },
+                   text: "In his radio broadcast, Edward said “the woman I love.”").suggested_ai_prompt
 
-    assert_includes prompt, "#{Scene::SETTING_FIRST} Period: Finland, winter 1939-40."
-    assert_includes Scene::SETTING_FIRST, "faces visible"
+    assert_equal "A vintage radio setup. England, 1936: men in dark suits. Nothing modern.", prompt
+  end
+
+  test "a story set today has no era tag, and the narration follows the shot as context" do
+    prompt = scene({ "visual_intent" => "Close-up of hands stretching on a yoga mat." }, text: "Start with two slow breaths.").suggested_ai_prompt
+
+    assert_equal "Close-up of hands stretching on a yoga mat. Context: Start with two slow breaths.", prompt
+  end
+
+  test "ideas an image model can't draw are taken out of the shot" do
+    {
+      "Show Edward VIII in a royal setting, symbolizing his brief reign." => "Edward VIII in a royal setting.",
+      "Show a symbolic representation of Wallis Simpson's past marriages." => "Wallis Simpson's past marriages.",
+      "Show a historical context of Edward's political views." => "A historical context of Edward's political views.",
+      "Display the coronation ceremony of Edward VIII." => "The coronation ceremony of Edward VIII."
+    }.each do |idea, shot|
+      assert scene({ "visual_intent" => idea }, text: "x").suggested_ai_prompt.start_with?(shot), idea
+    end
   end
 
   test "with no description the narration is the prompt" do

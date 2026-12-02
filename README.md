@@ -511,13 +511,16 @@ are refused with the reason (`Project#busy_message`); Rewrite and Approve also w
 opening clip (`Project#busy?`). Create video checks for a run already going under a row lock, so a double
 click starts one, and gives the run an id (`settings["production_run"]`, passed to `ProduceVideoJob`): a run
 that isn't the latest stops at once, and the same run started again after a worker restart skips the script
-and scenes it already made, so they aren't paid for twice. The prompt starts from
-the planner's description of the scene, then the story's period (`Project#period_look`: one line on the
-years, side, uniforms, weapons, season and what must never appear, written once per video from the research
-by `Ai::PeriodLook`, gpt-4o-mini, before the AI pictures; drawn looks skip it; the setting only, never
-soldiers or weapons, and a story about fighting adds "No guns in view", since FLUX klein draws any old rifle as
-an assault rifle), led by `Scene::SETTING_FIRST` (the place and the moment, not a group posing; faces may
-show), and the look notes. Every AI
+and scenes it already made, so they aren't paid for twice. The prompt is short and led by
+the scene's own shot: the planner writes one camera shot per scene (its size, one subject and what it does;
+mostly close-ups and medium shots, a wide shot at most once in three, a crowd only when the narration is about
+many people), and code drops ideas no model can draw ("symbolizing his reign", "a symbolic representation
+of", `Scene::VAGUE_CLAUSE`). For a story set in the past an era tag follows (`Project#period_look`, at most
+20 words from `Ai::PeriodLook`: the country and years and what anyone in view wears, then "Nothing modern.",
+and "No guns in view" for a story about fighting); for one set today, the narration as context; drawn looks
+get neither; then the look notes. Until 2026-12-03 a long period description (the place, season, light and
+people in suits) and a "setting first" line went into every prompt, and all 16 pictures of project 47
+became the same crowd on a castle lawn. Every AI
 picture is then checked (`Ai::AiPictureCheck`, a small preview shown to gpt-4o-mini at high detail, about
 $0.0014) for hard problems only: in a story with a period, a later era or the wrong side (with none, the story
 is set today and modern is right); writing; wounds; malformed people or no clear subject. A loose or simple
