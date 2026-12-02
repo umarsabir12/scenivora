@@ -37,6 +37,29 @@ class Media::FillersTest < ActiveSupport::TestCase
     assert_not_equal "https://upload.wikimedia.org/city.webm", @fillers.pick("Fame came to the city.", historical: true).video_url
   end
 
+  test "a winter story gets snow before any other mood, even for war or open sky" do
+    fillers = Media::Fillers.new(clips: @clips + [ clip("snow") ])
+
+    assert_equal "https://upload.wikimedia.org/fire.webm", fillers.pick("The battle raged on.").video_url
+    assert_equal "https://upload.wikimedia.org/snow.webm", fillers.pick("The battle raged on.", winter: true).video_url
+    assert_equal "https://upload.wikimedia.org/snow.webm", fillers.pick("Years passed.", winter: true).video_url
+  end
+
+  test "a story set in snow or the Winter War is a winter story" do
+    assert Media::Fillers.winter?("Simo Häyhä: the sniper of the Winter War")
+    assert Media::Fillers.winter?("Shackleton", "Cold and wintry, pale light.")
+    assert Media::Fillers.winter?("The 1924 Everest climb", "Frostbite took his toes.")
+    assert_not Media::Fillers.winter?("The Great Molasses Flood of 1919", "A warm January day in Boston.")
+  end
+
+  test "the US desert parks are kept out of historical videos" do
+    desert = Media::Fillers.clips.select { |clip| clip.title.match?(/Joshua Tree|Grand Canyon|Headstone Rock/) }
+
+    assert_equal 3, desert.size
+    assert desert.all? { |clip| clip.era == "modern" }
+    assert Media::Fillers.clips.count { |clip| clip.mood == "snow" } >= 2
+  end
+
   test "a video naming a year before 2000 is historical" do
     assert Media::Fillers.historical?("The Great Molasses Flood of 1919")
     assert Media::Fillers.historical?("In 1975 Stallone wrote Rocky"), "a 2023 skyline would pass for 1975 New York"

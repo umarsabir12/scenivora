@@ -57,16 +57,19 @@ class Scene < ApplicationRecord
   # 1914 as a modern cargo ship. A drawn look gets no narration: its explainers need no era, and the
   # narration's words ended up drawn as gibberish on notes and diagrams (project 33). Quoted text is
   # always left out, so it isn't written on anything.
-  # The project's look notes close every prompt: the AI images, the opening clip and the thumbnail.
+  # The story's period (Project#period_look, with SETTING_FIRST) and the project's look notes close every
+  # prompt: the AI images, the opening clip and the thumbnail. A drawn look leaves the period out.
   def suggested_ai_prompt
-    look = project.look_notes
-    look ? "#{scene_ai_prompt} Look: #{look}" : scene_ai_prompt
+    period = project.period_look unless drawn_look?
+    [ scene_ai_prompt, ("#{SETTING_FIRST} Period: #{period}" if period), ("Look: #{project.look_notes}" if project.look_notes) ]
+      .compact.join(" ")
   end
 
   def scene_ai_prompt
     return plan["ai_prompt"] if plan["ai_prompt"].present?
     return without_quotes(text) if plan["visual_intent"].blank?
     return "#{CALM_MOMENT} #{without_quotes(text)}" if plan["visual_intent"].match?(VIOLENT_SUBJECT)
+    return "#{PERSON_MOMENT} #{without_quotes(text)}" if drawn_look? && plan["visual_intent"].match?(DRAWN_CANNOT_SHOW)
     return "#{TEXT_FREE_MOMENT} #{without_quotes(text)}" if plan["visual_intent"].match?(TEXT_SUBJECT)
     return without_writing(plan["visual_intent"]) if drawn_look?
 
@@ -125,6 +128,14 @@ class Scene < ApplicationRecord
                     diar(?:y|ies)|memoirs?|journals?|notes|pages?)\b/ix
     TEXT_FREE_MOMENT = "The people and place of this moment, with no newspapers, letters, signs or any writing in view:".freeze
 
+    # What a drawn look can't show: writing and graphics (TEXT_SUBJECT), scans and X-rays. Project 46's
+    # stickman explainer asked for "a labeled cervical X-ray", "an MRI scan" and "an infographic", and got
+    # stick figures standing in an empty frame. A drawing shows a person acting the moment out instead.
+    MEDICAL_IMAGE = /\b(?:x-?rays?|mri|ct\s+scans?|scans?|ultrasounds?|radiographs?|imaging)\b/i
+    DRAWN_CANNOT_SHOW = Regexp.union(TEXT_SUBJECT, MEDICAL_IMAGE, /\b(?:visual\s+summary|concept|illustrating|showing\s+how)\b/i)
+    PERSON_MOMENT = "One simple scene with a person acting out what this means (holding a stiff neck, walking unsteadily, " \
+                    "stretching, a doctor talking with a patient), with no writing, labels, charts or diagrams anywhere:".freeze
+
     # A picture idea showing violence, wounds or the dead. The planner is told never to plan them,
     # but project 42 still asked for "a soldier being hit in the face" and "a pile of corpses". Such a
     # scene shows the calm around its moment instead.
@@ -134,9 +145,16 @@ class Scene < ApplicationRecord
     CALM_MOMENT = "A calm, wide view of the place and season of this moment, people small in the frame, with no " \
                   "fighting, weapons fired, injuries, blood or bodies in view:".freeze
 
-    # A real person's AI image shows their moment rather than an invented close-up of their face, which
-    # would pass for their portrait (project 42's AI "Simo Häyhä" looked nothing like him).
-    NOT_A_PORTRAIT = "Not a portrait: the person small in the frame or seen from behind, in their place and time.".freeze
+    # A real person's AI image shows their moment rather than a posed portrait, which would pass for
+    # their likeness (project 42's AI "Simo Häyhä" looked nothing like him). Their face may show: only
+    # Islamic revered figures are hidden (the depiction rules).
+    NOT_A_PORTRAIT = "Not a posed portrait: the person in their place and time, doing what the narration says.".freeze
+
+    # In a story with a period (Project#period_look), the setting leads. Told the period's clothing, the
+    # image model put a posed row of people in modern winter gear into nearly every scene, the village
+    # and the memoir included (project 43). Faces may show, as in any documentary photograph.
+    SETTING_FIRST = "Show the place and the moment, not a group posing for the camera: the setting fills the frame, " \
+                    "and any people in it are doing what the narration says, faces visible as in a documentary photograph.".freeze
     PORTRAIT_OF = /\b(?:an?\s+)?(?:portrait|close-up|headshot)\s+of\s+/i
 
     # Phrases that ask a drawn picture for writing: clauses like "with the formula written on it" go,

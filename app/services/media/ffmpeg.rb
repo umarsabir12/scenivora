@@ -232,6 +232,12 @@ module Media
       output_path
     end
 
+    # One frame of a clip, `seconds` in, as a small JPEG: what the AI picture check looks at.
+    def frame_at(video_path, output_path, seconds:, width: 512)
+      ffmpeg!("-ss", format("%.2f", seconds), "-i", video_path, "-frames:v", "1", "-vf", "scale=#{width}:-2", "-q:v", "4", output_path)
+      output_path
+    end
+
     # A clip's final frame as a JPEG: the start frame of a film shot that carries on from it.
     def last_frame(video_path, output_path)
       ffmpeg!("-sseof", "-0.25", "-i", video_path, "-update", "1", "-q:v", "2", output_path)

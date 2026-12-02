@@ -60,6 +60,60 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     assert_enqueued_jobs 2, only: GenerateSceneImageJob
   end
 
+  # Stands in for Ai::PeriodLook, counting its calls.
+  class FakePeriodLook
+    attr_reader :calls
+
+    def initialize(error: nil)
+      @error = error
+      @calls = 0
+    end
+
+    def call(topic:, research:)
+      @calls += 1
+      raise @error if @error
+
+      Ai::PeriodLook::Result.new(text: "Greece, December 1922; naval officers in dark blue. Never: modern ships.",
+                                 total_tokens: 600, cost_usd: BigDecimal("0.0002"))
+    end
+  end
+
+  test "with research, the period's look is written once and goes into every AI picture's prompt" do
+    @project.merge_settings!({ "research" => { "facts" => [ "HMS Calypso evacuated the family in December 1922." ] } })
+    looks = FakePeriodLook.new
+    with_stubbed_new(Ai::PeriodLook, looks) { produce }
+
+    @project.reload
+    assert_equal "Greece, December 1922; naval officers in dark blue. Never: modern ships.", @project.period_look
+    assert_equal BigDecimal("0.0002"), @project.api_usages.find_by!(operation: "period_look").cost_usd
+    assert_match(/Period: Greece, December 1922/, @project.scenes.find_by(position: 2).suggested_ai_prompt)
+
+    with_stubbed_new(Ai::PeriodLook, looks) { ProduceVideoJob.new.send(:write_period_look, @project) }
+    assert_equal 1, looks.calls, "kept once written"
+  end
+
+  test "a modern topic gets no period look" do
+    @project.update!(prompt: "The two-minute morning routine for a tight lower back")
+    @project.merge_settings!({ "research" => { "facts" => [ "Gentle stretching can ease stiffness after sleep." ] } })
+    looks = FakePeriodLook.new
+    with_stubbed_new(Ai::PeriodLook, looks) { ProduceVideoJob.new.send(:write_period_look, @project) }
+
+    assert_equal 0, looks.calls
+    assert_nil @project.reload.period_look
+  end
+
+  test "a failed period look leaves the pictures to be made as before, and a drawn look needs none" do
+    @project.merge_settings!({ "research" => { "facts" => [ "The family left Corfu in 1922." ] } })
+    with_stubbed_new(Ai::PeriodLook, FakePeriodLook.new(error: Ai::Error.new("down"))) { produce }
+    assert_nil @project.reload.period_look
+    assert_equal "done", @project.production_step
+
+    drawn = FakePeriodLook.new
+    @project.update!(ai_look: "stickman")
+    with_stubbed_new(Ai::PeriodLook, drawn) { ProduceVideoJob.new.send(:write_period_look, @project) }
+    assert_equal 0, drawn.calls
+  end
+
   test "a new storyboard needs a new voice" do
     track = @project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0, confirmed_at: Time.current)
 
@@ -75,7 +129,8 @@ class ProduceVideoJobTest < ActiveJob::TestCase
 
     @project.reload
     assert_equal [ 2 ], @project.scenes.select(&:ai_generating?).map(&:position)
-    assert_equal "1 scene still needs an AI image (not enough credits).", @project.settings.dig("production", "note")
+    assert_equal "1 scene still needs an AI image (not enough credits). No opening clip: not enough credits.",
+                 @project.settings.dig("production", "note")
     assert_equal 0, @user.reload.credits_balance
   end
 
@@ -88,9 +143,10 @@ class ProduceVideoJobTest < ActiveJob::TestCase
 
     produce(writer: writer, needs_ai: (1..count).to_a)
 
+    # Scene 1 waits for the opening clip; when that can't be paid for, it gets its AI image after all.
     generating = @project.reload.scenes.select(&:ai_generating?).map(&:position)
     assert_equal (1..count).to_a, generating
-    assert_nil @project.settings.dig("production", "note")
+    assert_equal "No opening clip: not enough credits.", @project.settings.dig("production", "note")
   end
 
   test "when credits run out, the rest wait and the storyboard says why" do
@@ -99,11 +155,13 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     produce
 
     assert_equal [ 2 ], @project.reload.scenes.select(&:ai_generating?).map(&:position)
-    assert_equal "1 scene still needs an AI image (not enough credits).", @project.settings.dig("production", "note")
+    assert_equal "1 scene still needs an AI image (not enough credits). No opening clip: not enough credits.",
+                 @project.settings.dig("production", "note")
   end
 
   test "tells the user when the brief's story couldn't be verified" do
     @project.update!(settings: @project.settings.merge("research" => { "story_check" => { "status" => "unverified", "note" => "No source names the women." } }))
+    @user.update!(credits_balance: 1_000)
 
     produce(needs_ai: [])
 
@@ -138,17 +196,18 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     assert @project.producing?
   end
 
-  test "an AI video hook and thumbnail are charged and queued; scene 1 gets no AI image when the hook replaces it" do
-    @project.update!(ai_hook: "runware-ltx-2-3-fast", ai_thumbnail: "1")
+  test "every video gets a 10-second opening clip on its engine, charged and queued; scene 1 gets no AI image" do
+    @user.update!(credits_balance: 1_000)
+    @project.update!(ai_thumbnail: "1")
 
     produce(needs_ai: [ 1, 2 ])
 
     @project.reload
     assert_equal [ 2 ], @project.scenes.select(&:ai_generating?).map(&:position)
-    hook_credits = Project.hook_format(CreationModels.find("video", "runware-ltx-2-3-fast"), 3).last
-    assert_equal 30, hook_credits, "the scene is under 5 s, so the shortest clip: 5 s x 6 credits"
-    assert_equal 100 - CreditPricing.ai_image * 2 - hook_credits, @user.reload.credits_balance
-    assert_enqueued_jobs 1, only: GenerateHookJob
+    seconds, quality, hook_credits = Project.hook_format(CreationModels.find("video", Project::HOOK_ENGINE_KEY))
+    assert_equal [ 10, "720p" ], [ seconds, quality ]
+    assert_equal 1_000 - CreditPricing.ai_image * 2 - hook_credits, @user.reload.credits_balance
+    assert_enqueued_with(job: GenerateHookJob, args: [ @project, Project::HOOK_ENGINE_KEY, 10, "720p", hook_credits ])
     assert_enqueued_jobs 1, only: GenerateThumbnailJob
     assert_equal "generating", @project.settings.dig("hook", "status")
     assert_equal "generating", @project.settings.dig("thumbnail", "status")

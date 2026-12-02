@@ -110,6 +110,20 @@ module Ai
     FACE_RULE_STYLES = [ *LOOKS.keys, CUSTOM_LOOK ].freeze
     MAX_CUSTOM_STYLE = 200
 
+    # Realistic looks go to REALISTIC_IMAGE_PROVIDER, the rest to IMAGE_PROVIDER. FLUX klein dressed 1940
+    # Finns in today's parkas and modern camouflage in three runs of prompt changes (0 of 6 usable,
+    # project 43); OpenAI's gpt-image-1-mini drew period wool coats and fur hats on the same prompts. But
+    # OpenAI shut gpt-image-1-mini down on 2026-12-01, the day it was switched on here, so realistic looks
+    # are back on the configured provider until its replacement (gpt-image-2.6) is priced and tested.
+    REALISTIC_PROVIDER = DEFAULT_PROVIDER
+
+    # A generator for a scene's look: see REALISTIC_PROVIDER.
+    def self.for_style(style)
+      default = ENV.fetch("IMAGE_PROVIDER", DEFAULT_PROVIDER)
+      provider = PHOTO_LOOKS.include?(style) ? ENV.fetch("REALISTIC_IMAGE_PROVIDER", default) : default
+      new(provider: provider)
+    end
+
     # provider: a PROVIDERS name. model: that provider's model, or nil for its default.
     # options: passed to the provider, such as a fake client (tests).
     def initialize(provider: ENV.fetch("IMAGE_PROVIDER", DEFAULT_PROVIDER), model: nil, **options)

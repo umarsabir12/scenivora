@@ -1,16 +1,19 @@
 # Generates an AI image for one scene. Credits were charged when the user asked for it;
-# they are refunded here if generation fails.
+# they are refunded here if generation fails. Each picture is checked (Ai::AiPictureCheck) and made
+# once more if it fails, told what to avoid; a picture that fails twice is kept, flagged on the
+# storyboard ("ai_flagged") with what's wrong, for the user to remake or replace.
 class GenerateSceneImageJob < ApplicationJob
   queue_as :default
   # Each scene's picture adds its time to the project's "ai_images" (Admin > Projects).
   around_perform { |job, run| job.arguments.first.project.time_step!("ai_images", add: true, &run) }
 
+  TRIES = 2
+
   # look: the look picked for this one scene, or nil for the video's.
   def perform(scene, prompt, credits_charged, look = nil)
     project = scene.project
     style = scene.ai_style(look)
-    result = Ai::ImageGenerator.new.call(prompt: prompt, style: style, real_person: scene.real_person?,
-                                         custom_style: project.custom_look, size: project.short? ? "1024x1536" : Ai::ImageGenerator::SIZE)
+    result, problem = checked_picture(project, scene, prompt, style)
 
     label = Ai::ImageGenerator::PHOTO_LOOKS.include?(style) ? "AI generated" : "AI illustration"
     image = scene.images.build(provider: SceneImage::AI_PROVIDER, credit: label, license: label, prompt: prompt)
@@ -20,9 +23,9 @@ class GenerateSceneImageJob < ApplicationJob
     image.save!
     image.select!
 
-    project.api_usages.create!(provider: result.provider, operation: "ai_image", units: 1, cost_usd: result.cost_usd)
     project.merge_settings!({ "ai_images" => true })
-    scene.update!(ai_status: nil, ai_error: nil, search_error: nil, media_check: "ai", media_note: nil)
+    note = "The AI picture check found: #{problem}. Make it again, or pick another picture." if problem
+    scene.update!(ai_status: nil, ai_error: nil, search_error: nil, media_check: problem ? "ai_flagged" : "ai", media_note: note)
   rescue StandardError => e
     Rails.logger.error("AI image failed for scene #{scene.id}: #{e.class}: #{e.message}")
     scene.project.user.grant_credits!(credits_charged, reason: "ai_image_refund", project: scene.project)
@@ -30,4 +33,42 @@ class GenerateSceneImageJob < ApplicationJob
   ensure
     Turbo::StreamsChannel.broadcast_refresh_to([ scene.project, :scenes ])
   end
+
+  private
+    # [the picture, nil] once one passes the check, else [the last one, what's wrong with it].
+    def checked_picture(project, scene, prompt, style)
+      attempt = prompt
+      TRIES.times do |try|
+        result = Ai::ImageGenerator.for_style(style).call(prompt: attempt, style: style, real_person: scene.real_person?,
+                                                          custom_style: project.custom_look,
+                                                          size: project.short? ? "1024x1536" : Ai::ImageGenerator::SIZE)
+        project.api_usages.create!(provider: result.provider, operation: "ai_image", units: 1, cost_usd: result.cost_usd)
+        problem = problem_with(project, scene, result)
+        return [ result, problem ] if problem.nil? || try == TRIES - 1
+
+        attempt = "#{prompt} Avoid: #{problem}."
+      end
+    end
+
+    # What the check found wrong, or nil. A check that can't run lets the picture through, as before
+    # the check existed.
+    def problem_with(project, scene, result)
+      check = Ai::AiPictureCheck.new.call(jpeg: preview(result), narration: scene.text, period: project.period_look)
+      project.api_usages.create!(provider: Ai::TextGenerator::PROVIDER, operation: "ai_image_check",
+                                 units: check.total_tokens, cost_usd: check.cost_usd)
+      check.problem.presence unless check.ok
+    rescue Ai::OutOfCredits
+      raise
+    rescue Ai::Error, Media::Ffmpeg::Error => e
+      Rails.logger.warn("AI picture check failed for scene #{scene.id}: #{e.message}")
+      nil
+    end
+
+    def preview(result)
+      Dir.mktmpdir("ai-check") do |dir|
+        source = File.join(dir, "source#{Rack::Mime::MIME_TYPES.invert.fetch(result.content_type, ".png")}")
+        File.binwrite(source, result.image)
+        File.binread(Media::Ffmpeg.new.jpeg_preview(source, File.join(dir, "preview.jpg")))
+      end
+    end
 end

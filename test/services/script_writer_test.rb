@@ -127,14 +127,30 @@ class ScriptWriterTest < ActiveSupport::TestCase
     assert_includes generator.received[:user_prompt], "Video type: Countdown"
   end
 
-  test "a Short asks for a hook at once, one idea, a punchline, and about 50 seconds of words" do
+  test "a Short asks for a hook at once, one idea, a punchline, and lets the script decide its length, up to 3 minutes" do
     @project.update!(target_length_minutes: "short", video_type: "countdown")
     generator = FakeGenerator.new(generation_result)
     perform_with(generator)
 
     assert_includes generator.received[:system_prompt], "This is a YouTube Short"
-    assert_includes generator.received[:system_prompt], "3 items, counted down from number 3"
-    assert_includes generator.received[:user_prompt], "Target length: a YouTube Short, under 60 seconds (about 129 words)"
+    assert_includes generator.received[:system_prompt].squish, "as long as the idea needs and not a sentence longer"
+    assert_includes generator.received[:system_prompt], "Paragraphs of 10 to 18 words"
+    words = @project.target_word_count
+    assert_includes generator.received[:user_prompt],
+                    "Length: a YouTube Short, as long as the idea needs, at most #{Project::SHORT_MAX_SECONDS} seconds (#{words} words)"
+  end
+
+  test "a Short is cut back only past its most words, never 10% over, to stay under 3 minutes" do
+    @project.update!(target_length_minutes: "short")
+    most = @project.target_word_count
+    paragraphs = Array.new((most / 12.0).ceil + 2) { |number| "Paragraph #{number} " + ("word " * 10).strip }
+    writer = FakeWriter.new(texts: [ paragraphs.join("\n\n"), '{"cut": [3, 4, 5, 6, 7, 8]}' ])
+
+    perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new, writer: writer)
+
+    assert_equal 2, writer.calls.size
+    assert_includes writer.calls.first[:input], "Word count: at most #{most} words"
+    assert_operator @project.reload.latest_script.body.split.size, :<=, most
   end
 
   test "a project from before types writes a documentary" do

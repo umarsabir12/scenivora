@@ -1,8 +1,9 @@
-# The optional AI video hook: a short clip in a painted look (by default) that replaces scene 1's
-# picture, so the video opens with movement. Made from text, never by animating an archive photo, so
-# a real person's picture is never turned into footage of them; when the scene is about a real
-# person, faces stay turned away. AI Enhance first turns the scene's plan into a shot with motion.
-# Credits were charged when it was queued and are refunded if it fails.
+# The opening clip every video has: a 10-second AI clip that replaces scene 1's picture, so the video
+# opens with movement, in the look the app picks (Project#ai_hook_look: painted when scene 1 is about
+# a real person). Made from text, never by animating an archive photo, so a real person's picture is
+# never turned into footage of them. AI Enhance first turns the scene's plan into a shot with motion.
+# A frame from its middle goes through the AI picture check; a clip that fails it isn't used and
+# scene 1 keeps its picture. Credits were charged when it was queued and are refunded if it fails.
 class GenerateHookJob < ApplicationJob
   queue_as :default
   around_perform { |job, run| job.arguments.first.time_step!("opening_clip", &run) }
@@ -18,6 +19,7 @@ class GenerateHookJob < ApplicationJob
                                                      duration: seconds, resolution: quality, sound: false,
                                                      real_person: scene.real_person?)
     project.api_usages.create!(provider: clip.provider, operation: "ai_hook", units: seconds, cost_usd: clip.cost_usd)
+    check!(project, scene, clip, seconds)
 
     replaced = scene.selected_image
     image = scene.images.build(provider: SceneImage::AI_PROVIDER, media_type: "video", credit: "AI video",
@@ -36,6 +38,28 @@ class GenerateHookJob < ApplicationJob
   end
 
   private
+    # Raises when a frame from the middle of the clip fails the AI picture check (project 40's opening
+    # was a modern suburb at sunset for a 1918 story). A check that can't run lets the clip through.
+    def check!(project, scene, clip, seconds)
+      jpeg = Dir.mktmpdir("hook-check") do |dir|
+        video = File.join(dir, "clip.mp4")
+        File.binwrite(video, clip.video)
+        File.binread(Media::Ffmpeg.new.frame_at(video, File.join(dir, "frame.jpg"), seconds: seconds / 2.0))
+      end
+      check = begin
+        Ai::AiPictureCheck.new.call(jpeg: jpeg, narration: scene.text, period: project.period_look)
+      rescue Ai::OutOfCredits
+        raise
+      rescue Ai::Error => e
+        return Rails.logger.warn("Opening clip check skipped for project #{project.id}: #{e.message}")
+      end
+      project.api_usages.create!(provider: Ai::TextGenerator::PROVIDER, operation: "ai_image_check", units: check.total_tokens,
+                                 cost_usd: check.cost_usd)
+      raise Ai::Error, "The opening clip didn't pass the picture check (#{check.problem}), so scene 1 keeps its picture." unless check.ok
+    rescue Media::Ffmpeg::Error => e
+      Rails.logger.warn("Opening clip check skipped for project #{project.id}: #{e.message}")
+    end
+
     # The picture the clip replaces, shown as its poster on the storyboard.
     def poster_for(image)
       return if image.nil?

@@ -16,7 +16,8 @@ module Ai
     MAX_SCRIPT_CHARACTERS = 8_000
 
     SYSTEM_PROMPT = <<~PROMPT.freeze
-      You write YouTube metadata for a faceless video. Input: the video type, topic, tone and narration.
+      You write YouTube metadata for a faceless video. Input: the video type, topic, tone, narration and,
+      when there are any, the uncertain claims from its research.
 
       Return a JSON object:
       {
@@ -25,6 +26,9 @@ module Ai
         "tags": ["<8 to 15 short search phrases>"],
         "category": "<one of: #{CATEGORIES.join(", ")}>"
       }
+      The uncertain claims are disputed, legendary or rest on one person's word. The title and
+      description may mention them only as what is claimed or told ("credited with", "the story goes",
+      "allegedly"), never as fact: no "confirmed", "proven" or "the true story" for them.
       Return only the JSON object.
     PROMPT
 
@@ -39,9 +43,13 @@ module Ai
       @generator = generator
     end
 
-    def call(topic:, tone:, script:, video_type: "Documentary")
-      result = @generator.call(system_prompt: SYSTEM_PROMPT, temperature: 0.7, json: true,
-        user_prompt: "Video type: #{video_type}\nTopic: #{topic}\nTone: #{tone}\n\nNarration:\n#{script.to_s.first(MAX_SCRIPT_CHARACTERS)}")
+    # uncertain: the research's uncertain claims. Project 42's description said "over 500 confirmed
+    # kills", a count its research marked as resting on Simo Häyhä's own reports.
+    def call(topic:, tone:, script:, video_type: "Documentary", uncertain: [])
+      prompt = "Video type: #{video_type}\nTopic: #{topic}\nTone: #{tone}\n\nNarration:\n#{script.to_s.first(MAX_SCRIPT_CHARACTERS)}"
+      claims = Array(uncertain).map { |claim| "- #{claim}" }
+      prompt += "\n\nUncertain claims (never state them as fact):\n#{claims.join("\n")}" if claims.any?
+      result = @generator.call(system_prompt: SYSTEM_PROMPT, temperature: 0.7, json: true, user_prompt: prompt)
       data = JSON.parse(result.text)
       raise Ai::Error, "Metadata response was not a JSON object" unless data.is_a?(Hash)
 

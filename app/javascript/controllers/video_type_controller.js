@@ -8,7 +8,7 @@ import { Controller } from "@hotwired/stimulus"
 // (summarize). The user can still change any of it; the page reads correctly without JavaScript.
 export default class extends Controller {
   static targets = ["prompt", "custom", "format", "formatTab", "typeName", "typeTagline", "lengthName", "lengthNote", "lookThumb", "lookName",
-                    "picturesNote", "voice", "narratorName", "hookName", "runScript", "runScenes", "runPictures", "runFinish"]
+                    "picturesNote", "voice", "narratorName", "runScript", "runScenes", "runPictures", "runFinish"]
   static values = { types: Object, looks: Object, samples: Object, scenesPerMinute: Number }
 
   // Video or Short: the hidden format field, the tabs, the parts only one format has, and the address
@@ -40,7 +40,7 @@ export default class extends Controller {
   // Keeps the setup rows' summaries and the run panel in step with the form.
   summarize() {
     const type = this.typesValue[this.checked("video_type")] || {}
-    // A Short (the Short tab) has no Length row and runs under a minute.
+    // A Short (the Short tab) has no Length row: its script decides its length, up to 3 minutes.
     const short = this.formatTarget.value === "short"
     const minutes = short ? 1 : Number(this.checked("target_length_minutes")) || 0
     const lookKey = this.checked("ai_look")
@@ -65,10 +65,9 @@ export default class extends Controller {
     if (matching && type.voice) matching.textContent = `Match the type (${type.voice})`
     const voice = this.voiceTarget.value ? this.voiceTarget.selectedOptions[0].textContent.split(":")[0] : type.voice
     this.narratorNameTarget.textContent = this.voiceTarget.selectedOptions[0]?.textContent || ""
-    this.hookNameTarget.textContent = this.element.querySelector("input[name='project[ai_hook]']:checked")?.dataset.name || "Off"
 
     this.runScriptTarget.textContent = `A ${(type.name || "video").toLowerCase()}, written only from the research`
-    this.runScenesTarget.textContent = short ? "Vertical 9:16, about 50 seconds" : `About ${scenes} scenes`
+    this.runScenesTarget.textContent = short ? "Vertical 9:16, up to 3 minutes, a new picture every few seconds" : `About ${scenes} scenes`
     this.runPicturesTarget.textContent = pictures
     this.runFinishTarget.textContent = `Narrated by ${voice}, with music, rendered in 1080p`
   }

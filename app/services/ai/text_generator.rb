@@ -21,14 +21,15 @@ module Ai
     end
 
     # json: true asks the model for a JSON object. The prompt must also say so.
-    # images: JPEG bytes to show the model with the user prompt, at low detail (small and cheap).
-    def call(system_prompt:, user_prompt:, temperature: 0.8, json: false, images: [])
+    # images: JPEG bytes to show the model with the user prompt, at low detail (small and cheap) unless
+    # detail says "high".
+    def call(system_prompt:, user_prompt:, temperature: 0.8, json: false, images: [], detail: "low")
       user_content =
         if images.empty?
           user_prompt
         else
           [ { type: "text", text: user_prompt } ] + images.map do |jpeg|
-            { type: "image_url", image_url: { url: "data:image/jpeg;base64,#{Base64.strict_encode64(jpeg)}", detail: "low" } }
+            { type: "image_url", image_url: { url: "data:image/jpeg;base64,#{Base64.strict_encode64(jpeg)}", detail: detail } }
           end
         end
       parameters = {

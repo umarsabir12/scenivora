@@ -55,8 +55,9 @@ module Ai
     end
 
     # image: optional bytes of the picture the clip starts from, with its content type.
-    # real_person: the clip stands in for a real, named person (a documentary's hook), whose face is
-    # never shown; otherwise people are made up.
+    # real_person: the clip stands in for a real, named person (a documentary's opening), so it isn't told
+    # the people are made up; their face may show (only Islamic revered figures are hidden, and they
+    # get no clip). Otherwise people are made up.
     def call(prompt:, style:, shape:, duration:, resolution:, sound: true, image: nil, image_type: "image/jpeg", real_person: false)
       rules = STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown video style: #{style}" }
       if prompt.match?(ImageGenerator::PEOPLE_WORDS)

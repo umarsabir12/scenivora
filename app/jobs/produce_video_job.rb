@@ -21,7 +21,8 @@ class ProduceVideoJob < ApplicationJob
       FindSceneImagesJob.perform_now(project)
 
       advance(project, "ai_images")
-      note = [ story_note(project), start_ai_images(project), project.start_ai_hook!, project.start_ai_thumbnail! ].compact.join(" ").presence
+      write_period_look(project)
+      note = [ story_note(project), start_ai_images(project), start_opening(project), project.start_ai_thumbnail! ].compact.join(" ").presence
 
       project.merge_settings!({ "production" => { "step" => "done", "note" => note }.compact }, status: :script_ready)
     end
@@ -44,7 +45,7 @@ class ProduceVideoJob < ApplicationJob
     def build_storyboard(project)
       Scene.transaction do
         project.scenes.destroy_all
-        StoryboardScenes.new(project.latest_script.body).scenes.each do |scene|
+        StoryboardScenes.new(project.latest_script.body, short: project.short?).scenes.each do |scene|
           project.scenes.create!(position: scene.position, text: scene.text, start_ms: scene.start_ms,
                                  duration_ms: scene.duration_ms, search_query: Scene.query_for(scene.text))
         end
@@ -62,13 +63,44 @@ class ProduceVideoJob < ApplicationJob
       "The story in your brief couldn't be verified, so the script tells it as a story, not as fact. #{check["note"]}".strip
     end
 
+    # How the story's period looks, for every AI picture's prompt (Ai::PeriodLook), written once from
+    # the research before any AI picture or opening clip is made. Only for a story set in the past
+    # (a year before 2000, Media::Fillers.historical?): a modern topic (a morning stretch routine) has no
+    # period, and its "Never: modern clothing" would push today's people out of today's pictures. A
+    # drawn look gets none either: its pictures are simple drawings with no era to get wrong.
+    def write_period_look(project)
+      research = project.settings["research"]
+      return if research.blank? || project.period_look || Ai::ImageGenerator::DRAWN_LOOKS.include?(project.ai_look)
+      return unless Media::Fillers.historical?(project.prompt, *Array(research["facts"]))
+
+      result = Ai::PeriodLook.new.call(topic: project.prompt, research: research)
+      project.api_usages.create!(provider: Ai::TextGenerator::PROVIDER, operation: "period_look",
+                                 units: result.total_tokens, cost_usd: result.cost_usd)
+      project.merge_settings!({ "period_look" => result.text })
+    rescue Ai::OutOfCredits
+      raise
+    rescue Ai::Error => e
+      Rails.logger.warn("Period look failed for project #{project.id}: #{e.message}")
+    end
+
+    # The opening clip every video has (Project#start_ai_hook!). When it can't start (too few credits),
+    # scene 1 gets the AI image it was left without, if it needs one. Returns the clip's note, if any.
+    def start_opening(project)
+      note = project.start_ai_hook!
+      first = project.scenes.first
+      first.start_ai_image!(project.user, first.suggested_ai_prompt) if note && first&.ai_suggested? && !first.ai_generating?
+      note
+    rescue User::InsufficientCredits
+      note
+    end
+
     # AI images for every scene no real picture fits, in order, while the user's credits last (no cap:
     # on Runware an image costs us about $0.001). Scene 1 is skipped when an AI video hook will
     # replace it. Returns a note for the user when some were left for later.
     def start_ai_images(project)
       scenes = project.scenes.reload
       waiting = scenes.select(&:ai_suggested?)
-      waiting -= [ scenes.first ] if project.ai_hook && scenes.first&.depiction == "normal"
+      waiting -= [ scenes.first ] if scenes.first&.depiction == "normal"
       started = 0
       waiting.each do |scene|
         started += 1 if scene.start_ai_image!(project.user, scene.suggested_ai_prompt)

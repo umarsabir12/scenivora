@@ -458,8 +458,11 @@ class FindSceneImagesJob < ApplicationJob
     # scene); without one, it only stands in until the suggested AI image is made.
     def use_filler(project, scene, note = nil)
       used = project.scenes.includes(:images).filter_map { |other| other.selected_image&.image_url }
-      historical = Media::Fillers.historical?(project.prompt, scene.text, *Array(project.settings.dig("research", "facts")))
-      clip = Media::Fillers.new.pick([ scene.text, scene.plan["visual_intent"] ].join(" "), used_urls: used, historical: historical)
+      facts = Array(project.settings.dig("research", "facts"))
+      historical = Media::Fillers.historical?(project.prompt, scene.text, *facts)
+      winter = Media::Fillers.winter?(project.prompt, project.look_notes, *facts)
+      clip = Media::Fillers.new.pick([ scene.text, scene.plan["visual_intent"] ].join(" "), used_urls: used, historical: historical,
+                                                                                           winter: winter)
       return unless clip
 
       scene.images.where(selected: true).update_all(selected: false)

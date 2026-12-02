@@ -9,12 +9,11 @@
 <% step = ->(number, title) { tag.p(class: "studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), title ], " ") } } %>
 <%# The opening's engines, cheapest first: project 37's 10-second FLUX opening cost 340 credits ($1.71
     to us), four times the rest of the video. %>
-<% hook_engines = CreationModels.for("video").map { |engine| [ engine, *Project.hook_format(engine) ] }.sort_by(&:last) %>
-<% pricey_hook = 100 %>
 <% image_credits = CreditPricing.ai_image %>
+<%# Every video opens on an AI clip (Project#ai_hook), part of the estimate; not a choice on the form. %>
 <% hook_engine = @project.ai_hook %>
 <% hook_credits = hook_engine ? Project.hook_format(hook_engine).last : 0 %>
-<% most_images = Project.most_ai_images(@project.target_length_minutes) %>
+<% most_images = Project.most_ai_images(@project.target_length_minutes, short: @project.short?) %>
 <% estimate = most_images * image_credits + hook_credits %>
 <% type = @project.video_type %>
 <% look_label = @project.look_options[@project.ai_look] || Ai::ImageGenerator::LOOKS["photo"] %>
@@ -41,7 +40,7 @@
       Say what it's about. Scenivora researches it, writes the script and builds the storyboard; you review it, then one click finishes the video.
     </p>
     <p class="mt-2 max-w-xl text-sm text-zinc-400" <%= tag.attributes(only.call("short")) %>>
-      A vertical 9:16 video under a minute, for YouTube Shorts: one idea, a hook in the first second and a punchline at the end.
+      A vertical 9:16 video of up to 3 minutes, for YouTube Shorts, Reels and TikTok: one idea, a hook in the first second, a new picture every few seconds and a punchline at the end. The script decides how long it needs to be.
     </p>
   </header>
 
@@ -49,7 +48,7 @@
         data: { controller: "brief-estimate video-type", action: "change->brief-estimate#update change->video-type#summarize",
                 brief_estimate_image_value: image_credits, brief_estimate_balance_value: current_user.credits_balance,
                 brief_estimate_scenes_per_minute_value: Project::SCENES_PER_MINUTE,
-                brief_estimate_hooks_value: hook_engines.to_h { |engine, *, credits| [ engine.key, credits ] }.to_json,
+                brief_estimate_hook_value: hook_credits, brief_estimate_short_scenes_value: Project::SHORT_SCENES,
                 video_type_types_value: VideoType.all.to_h { |entry| [ entry.key, { name: entry.name, tagline: entry.tagline, voice: entry.voice.capitalize } ] }.to_json,
                 video_type_looks_value: @project.look_options.merge(Ai::ImageGenerator::CUSTOM_LOOK => "Your own style").to_json,
                 video_type_samples_value: samples.to_json,
@@ -272,55 +271,6 @@
             </div>
           </div>
         </details>
-
-        <details class="group" name="extras" <%= "open" if hook_engine %>>
-          <summary class="<%= row_summary %>">
-            <span class="<%= row_label %>">Opening</span>
-            <span class="min-w-0 flex-1">
-              <span class="block text-sm font-semibold text-zinc-100" data-video-type-target="hookName"><%= hook_engine ? "#{hook_engine.name} · up to #{hook_credits} credits" : "Off" %></span>
-              <span class="block truncate text-xs text-zinc-500">An animated AI clip instead of scene 1's picture, up to <%= Project::HOOK_MAX_SECONDS %> s</span>
-            </span>
-            <%= chevron %>
-          </summary>
-          <fieldset class="<%= row_body %>">
-            <legend class="sr-only">Animated opening</legend>
-            <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
-              <label class="<%= chip %> flex-col gap-0.5 py-2.5">
-                <%= form.radio_button :ai_hook, "", checked: hook_engine.nil?, class: "sr-only", data: { name: "Off" } %>
-                <span class="text-sm">Off</span><span class="studio-mono text-[10px] text-zinc-500">0 credits</span>
-              </label>
-              <% hook_engines.each do |engine, _seconds, _quality, credits| %>
-                <label class="<%= chip %> flex-col gap-0.5 py-2.5 text-center">
-                  <%= form.radio_button :ai_hook, engine.key, checked: hook_engine&.key == engine.key, class: "sr-only",
-                        data: { name: "#{engine.name} · up to #{credits} credits" } %>
-                  <span class="text-sm"><%= engine.name %></span>
-                  <span class="text-[10px] leading-snug text-zinc-500"><%= engine.tagline %></span>
-                  <span class="studio-mono text-[10px] <%= credits > pricey_hook ? "text-red-300" : "text-[#f0b95a]" %>">up to <%= credits %> credits<%= " · pricey" if credits > pricey_hook %></span>
-                </label>
-              <% end %>
-            </div>
-            <%# The clip's look, shown only once an engine is picked (brief-estimate). %>
-            <div class="mt-3 rounded-xl border border-white/10 bg-black/20 p-3" data-brief-estimate-target="hookOptions" <%= "hidden" unless hook_engine %>>
-              <div class="flex flex-wrap items-center gap-3">
-                <img src="<%= samples[@project.ai_hook_look] %>" alt="" class="h-11 w-16 shrink-0 rounded-md object-cover ring-1 ring-white/10" data-brief-estimate-target="hookSample">
-                <div class="min-w-0 flex-1">
-                  <%= form.label :ai_hook_look, "Opening's look", class: "studio-mono block text-[10px] uppercase tracking-[.18em] text-zinc-500" %>
-                  <div class="relative mt-1 max-w-xs">
-                    <%= form.select :ai_hook_look, Ai::ImageGenerator::LOOKS.invert, {},
-                          disabled: hook_engine.nil?,
-                          class: "w-full cursor-pointer appearance-none rounded-lg border border-white/10 bg-[#0d0f15] py-2 pl-3 pr-9 text-sm text-zinc-100 transition hover:border-white/25 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10 [&>option]:bg-[#11131a]",
-                          data: { brief_estimate_target: "hookLook", samples: samples.to_json } %>
-                    <svg class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#f4b545]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
-                  </div>
-                </div>
-              </div>
-              <p class="mt-2.5 text-xs text-amber-300/90" data-brief-estimate-target="hookWarning" <%= "hidden" unless Ai::ImageGenerator::PHOTO_LOOKS.include?(@project.ai_hook_look) %>>
-                A realistic AI clip may need YouTube's "altered or synthetic content" set to Yes.
-              </p>
-              <p class="mt-2 text-xs text-zinc-500">Made from the scene's description, never by animating a real photo. Painted looks read as illustration, not real footage.</p>
-            </div>
-          </fieldset>
-        </details>
       </section>
     </div>
 
@@ -333,7 +283,7 @@
         <ol class="mt-4 space-y-0">
           <% [ [ "Research", "Facts from Wikipedia and trusted sources", nil ],
                [ "Script", "A #{type.name.downcase}, written only from the research", "runScript" ],
-               [ "Storyboard", @project.short? ? "Vertical 9:16, about #{Project::SHORT_SECONDS} seconds" : "About #{most_images} scenes", "runScenes" ],
+               [ "Storyboard", @project.short? ? "Vertical 9:16, up to 3 minutes, a new picture every few seconds" : "About #{most_images} scenes", "runScenes" ],
                [ "Pictures", pictures_text.call(@project.image_mode, look_label), "runPictures" ],
                [ "You review, then Finish", "Narrated by #{@project.narrator.capitalize}, with music, rendered in 1080p", "runFinish" ] ].each_with_index do |(title, text, target), index| %>
             <li class="relative flex gap-3 pb-4 last:pb-0">
@@ -353,7 +303,7 @@
               <dt class="text-zinc-400" data-brief-estimate-target="imagesLabel"><%= @project.image_mode == "ai_all" ? "AI images, every scene (~#{most_images})" : "AI images, only for gaps (≤ #{most_images})" %></dt>
               <dd class="text-zinc-200" data-brief-estimate-target="images"><%= most_images * image_credits %></dd>
             </div>
-            <div class="flex justify-between gap-3"><dt class="text-zinc-400">Animated opening</dt><dd class="text-zinc-200" data-brief-estimate-target="hook"><%= hook_credits.positive? ? hook_credits : "—" %></dd></div>
+            <div class="flex justify-between gap-3"><dt class="text-zinc-400">Opening clip, <%= Project::HOOK_MAX_SECONDS %> s</dt><dd class="text-zinc-200"><%= hook_credits %></dd></div>
           </dl>
           <div class="mt-3 flex items-end justify-between gap-3 border-t border-white/5 pt-3">
             <p class="studio-display text-3xl font-extrabold leading-none text-white">

@@ -6,9 +6,10 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
       @error = error
     end
 
-    attr_reader :style, :real_person, :custom_style, :size
+    attr_reader :style, :real_person, :custom_style, :size, :prompts
 
     def call(prompt:, style:, real_person:, custom_style: nil, size: Ai::ImageGenerator::SIZE)
+      (@prompts ||= []) << prompt
       @size = size
       @style = style
       @custom_style = custom_style
@@ -31,10 +32,68 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
     @user.charge_credits!(5, reason: "ai_image", project: @project)
   end
 
-  def run_job(generator)
-    with_stubbed_new(Ai::ImageGenerator, generator) do
-      GenerateSceneImageJob.perform_now(@scene, "Old gym with a broken heater", 5)
+  # Answers the AI picture check with the problems given, in order ("" passes), the last repeating.
+  class FakeCheck
+    attr_reader :calls
+
+    def initialize(*problems)
+      @problems = problems.presence || [ "" ]
+      @calls = []
     end
+
+    def call(jpeg:, narration:, period: nil)
+      @calls << { jpeg: jpeg, narration: narration, period: period }
+      problem = @problems[[ @calls.size - 1, @problems.size - 1 ].min]
+      Ai::AiPictureCheck::Result.new(ok: problem.empty?, problem: problem, total_tokens: 300, cost_usd: BigDecimal("0.0005"))
+    end
+  end
+
+  # Makes the check's preview without running ffmpeg on the fake image bytes.
+  class FakeFfmpeg
+    def jpeg_preview(_input, output, width: 512)
+      File.binwrite(output, "jpeg")
+      output
+    end
+  end
+
+  def run_job(generator, check: FakeCheck.new)
+    with_stubbed_new(Ai::ImageGenerator, generator) do
+      with_stubbed_new(Ai::AiPictureCheck, check) do
+        with_stubbed_new(Media::Ffmpeg, FakeFfmpeg.new) do
+          GenerateSceneImageJob.perform_now(@scene, "Old gym with a broken heater", 5)
+        end
+      end
+    end
+  end
+
+  test "each AI picture is checked, and the check's cost recorded" do
+    @project.merge_settings!({ "period_look" => "Philadelphia, 1975." })
+    check = FakeCheck.new
+    run_job(FakeGenerator.new, check: check)
+
+    assert_equal "ai", @scene.reload.media_check
+    assert_equal [ { jpeg: "jpeg", narration: "A small gym with a broken heater.", period: "Philadelphia, 1975." } ], check.calls
+    assert_equal BigDecimal("0.0005"), @project.api_usages.find_by!(operation: "ai_image_check").cost_usd
+  end
+
+  test "a picture that fails the check is made once more, told what to avoid" do
+    generator = FakeGenerator.new
+    run_job(generator, check: FakeCheck.new("a modern assault rifle", ""))
+
+    assert_equal [ "Old gym with a broken heater", "Old gym with a broken heater Avoid: a modern assault rifle." ], generator.prompts
+    assert_equal "ai", @scene.reload.media_check
+    assert_equal 1, @scene.images.where(provider: "ai").count
+    assert_equal 2, @project.api_usages.where(operation: "ai_image").count
+  end
+
+  test "a picture that fails twice is kept, flagged for the user, and not refunded" do
+    run_job(FakeGenerator.new, check: FakeCheck.new("writing on the wall"))
+
+    @scene.reload
+    assert_equal "ai_flagged", @scene.media_check
+    assert_match "writing on the wall", @scene.media_note
+    assert @scene.selected_image.ai?
+    assert_equal 0, @user.reload.credits_balance
   end
 
   test "stores the AI image, selects it, and records its cost" do

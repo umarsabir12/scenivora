@@ -30,6 +30,22 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
     Ai::ImageGenerator.new(provider: "openai", model: "gpt-image-1-mini", client: FakeClient.new(images))
   end
 
+  test "realistic looks go to REALISTIC_IMAGE_PROVIDER when set, else with the rest to IMAGE_PROVIDER" do
+    previous = ENV.to_h.slice("IMAGE_PROVIDER", "REALISTIC_IMAGE_PROVIDER")
+    ENV["IMAGE_PROVIDER"] = "runware"
+    ENV.delete("REALISTIC_IMAGE_PROVIDER")
+
+    provider = ->(style) { Ai::ImageGenerator.for_style(style).instance_variable_get(:@provider).class::NAME }
+    assert_equal %w[runware runware runware], %w[photo cinematic vintage].map(&provider)
+    assert_equal %w[runware runware runware], %w[stickman watercolor custom].map(&provider)
+
+    ENV["REALISTIC_IMAGE_PROVIDER"] = "openai"
+    assert_equal "openai", provider.call("photo")
+    assert_equal "runware", provider.call("stickman")
+  ensure
+    %w[IMAGE_PROVIDER REALISTIC_IMAGE_PROVIDER].each { |key| previous.key?(key) ? ENV[key] = previous[key] : ENV.delete(key) }
+  end
+
   test "returns the decoded image and the cost from the token usage" do
     result = generator_with(FakeImages.new(response: response)).call(prompt: "An empty boxing gym at dawn")
 

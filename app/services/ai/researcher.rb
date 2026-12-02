@@ -120,10 +120,14 @@ module Ai
       NO_CHECK = Data.define(:total_tokens, :cost_usd).new(total_tokens: 0, cost_usd: 0)
 
       # Facts as { "fact", "sources" }, or plain strings (no sources).
+      # Notes about the source the model sometimes tacks on, such as "(accessed 1 Dec 2026)" or
+      # "(synthesis from sources, accessed ...)": project 44's script then opened "on a yoga mat in 2026".
+      SOURCE_NOTE = /\s*\((?:[^()]*;\s*|[^()]*,\s*)?accessed\b[^()]*\)|\s*\((?:synthesis|reporting|article discussion)[^()]*\)/i
+
       def facts_from(list)
         Array(list).filter_map do |item|
           text, sources = item.is_a?(Hash) ? [ item["fact"], item["sources"] ] : [ item, [] ]
-          text = text.to_s.squish
+          text = text.to_s.gsub(SOURCE_NOTE, "").squish
           Fact.new(text: text, sources: Array(sources).map(&:to_s)) if text.present?
         end.uniq(&:text).first(MAX_FACTS)
       end

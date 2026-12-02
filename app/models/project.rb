@@ -119,47 +119,51 @@ class Project < ApplicationRecord
 
   MAX_LOOK_NOTES = 300
 
+  # How the story's period looks, written from the research for the AI pictures (Ai::PeriodLook).
+  def period_look
+    settings["period_look"].presence
+  end
+
   # The looks this video's AI images can use, as { key => label }: every look, plus its own style.
   def look_options
     custom_look ? Ai::ImageGenerator::LOOKS.merge(Ai::ImageGenerator::CUSTOM_LOOK => "Your own style") : Ai::ImageGenerator::LOOKS
   end
 
-  # Extras picked on the new-video form, each paid in credits when it's made (AI images aren't an
-  # option: every scene with no fitting real picture gets one while credits last):
-  #   ai_hook:        a Video studio engine key for a short AI clip as scene 1, or nil for none
-  #   ai_hook_look:   that clip's look; a painted one by default, so it doesn't pass as real footage
-  #   ai_thumbnail:   whether to make an AI thumbnail; now asked for on Publish, once the title is written
+  # Paid in credits when made (AI images aren't an option: every scene with no fitting real picture
+  # gets one while credits last):
+  #   the opening clip: every video, long or Short, opens on a HOOK_MAX_SECONDS AI clip made on
+  #     HOOK_ENGINE_KEY, in a look the app picks (ai_hook_look). A choice on the form until 2026-12-01.
+  #   ai_thumbnail:   whether to make an AI thumbnail; asked for on Publish, once the title is written
   HOOK_LOOK = "illustration".freeze
   HOOK_MAX_SECONDS = 10
+  # Balanced (Wan 3.0), the engine Video studio and films start on.
+  HOOK_ENGINE_KEY = Film::DEFAULT_MODEL_KEY
   # Scenes run about 10 seconds, so a video has about 6 a minute. The estimate's most AI images:
   # one for every scene, if no real picture fits any of them.
   SCENES_PER_MINUTE = 6
 
-  def self.most_ai_images(minutes)
-    minutes.to_i * SCENES_PER_MINUTE
+  def self.most_ai_images(minutes, short: false)
+    short ? SHORT_SCENES : minutes.to_i * SCENES_PER_MINUTE
   end
 
   # What an AI image for every scene costs at this length, when the video has no real pictures.
   # A balance below it would leave scenes with no picture, and a storyboard that can't be approved.
   def all_ai_credits
-    image_mode == "ai_all" ? self.class.most_ai_images(target_length_minutes) * CreditPricing.ai_image : 0
+    image_mode == "ai_all" ? self.class.most_ai_images(target_length_minutes, short: short?) * CreditPricing.ai_image : 0
   end
 
-  # The Video studio engine for the hook, or nil when the video has none.
+  # The Video studio engine for the opening clip (every video has one).
   def ai_hook
-    CreationModels.find("video", settings["ai_hook"].to_s)
+    CreationModels.find("video", HOOK_ENGINE_KEY)
   end
 
-  def ai_hook=(key)
-    self.settings = settings.merge("ai_hook" => CreationModels.find("video", key.to_s)&.key)
-  end
-
+  # The opening clip's look, picked by the app: a drawn video's own look; a painted look when scene 1
+  # is about a real person, so the clip can't pass as real footage of them; else a cinematic one.
   def ai_hook_look
-    settings["ai_hook_look"].presence_in(Ai::ImageGenerator::LOOKS.keys) || HOOK_LOOK
-  end
+    return ai_look if Ai::ImageGenerator::DRAWN_LOOKS.include?(ai_look)
+    return HOOK_LOOK if scenes.first&.real_person?
 
-  def ai_hook_look=(look)
-    self.settings = settings.merge("ai_hook_look" => look.presence_in(Ai::ImageGenerator::LOOKS.keys) || HOOK_LOOK)
+    "cinematic"
   end
 
   def ai_thumbnail?
@@ -179,21 +183,21 @@ class Project < ApplicationRecord
     [ seconds, quality, seconds * engine.credits_per_second.to_h.fetch(quality, 0) ]
   end
 
-  # Charges for and queues the AI video hook for scene 1 (the storyboard shows its progress from
-  # settings["hook"]). Returns a note when it was skipped, else nil. A scene about a revered
-  # religious figure gets no clip.
+  # Charges for and queues the opening clip for scene 1, HOOK_MAX_SECONDS long (the storyboard shows its
+  # progress from settings["hook"]). Returns a note when it was skipped, else nil. A scene about a
+  # revered religious figure gets no clip.
   def start_ai_hook!
     engine = ai_hook or return
     first = scenes.first or return
-    return "No AI video hook: the opening scene involves a revered figure." unless first.depiction == "normal"
+    return "No opening clip: the opening scene involves a revered figure." unless first.depiction == "normal"
 
-    seconds, quality, credits = self.class.hook_format(engine, (first.duration_ms / 1000.0).ceil)
+    seconds, quality, credits = self.class.hook_format(engine)
     user.charge_credits!(credits, reason: "ai_hook", project: self)
     merge_settings!({ "hook" => { "status" => "generating", "credits" => credits } })
     GenerateHookJob.perform_later(self, engine.key, seconds, quality, credits)
     nil
   rescue User::InsufficientCredits
-    "No AI video hook: not enough credits."
+    "No opening clip: not enough credits."
   end
 
   # Charges for and queues the AI thumbnail (progress in settings["thumbnail"]). Returns a note when
@@ -354,14 +358,19 @@ class Project < ApplicationRecord
   end
 
   def target_word_count
-    short? ? (SHORT_SECONDS / 60.0 * words_per_minute).round : target_length_minutes * words_per_minute
+    short? ? (SHORT_MAX_SECONDS / 60.0 * words_per_minute).round : target_length_minutes * words_per_minute
   end
 
-  # A Short: a vertical 9:16 video of about SHORT_SECONDS, under YouTube's 60. Picked on New project as
+  # A Short: a vertical 9:16 video whose script decides its length, up to SHORT_MAX_SECONDS, under
+  # YouTube's 3 minutes (Shorts were limited to 60 seconds before October 2024, and here to 50 until
+  # 2026-12-01). target_word_count is then its most, not its aim. Picked on New project as
   # the video format ("short" or "long"; the length "short" works too), and kept as settings["format"]
   # with target_length_minutes 1.
   SHORT = "short".freeze
-  SHORT_SECONDS = 50
+  SHORT_MAX_SECONDS = 170
+  # A Short changes picture about every 6 seconds (StoryboardScenes::SHORT_WORDS_PER_PIECE), not 10:
+  # viewers swipe away from a slow one. The estimate's most AI images for a Short of the longest length.
+  SHORT_SCENES = 30
 
   def short?
     settings["format"] == SHORT

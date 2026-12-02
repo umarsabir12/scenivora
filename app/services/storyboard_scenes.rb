@@ -6,13 +6,18 @@ class StoryboardScenes
   SENTENCE_BOUNDARY = /(?<=[.!?])\s+/
   MAX_WORDS = 45
   WORDS_PER_PIECE = 30
+  # A Short changes picture about every 6 seconds: its paragraphs split at about 15 words.
+  SHORT_MAX_WORDS = 20
+  SHORT_WORDS_PER_PIECE = 15
   MIN_DURATION_MS = 2_000
 
   Scene = Data.define(:position, :text, :start_ms, :duration_ms)
 
-  def initialize(text, words_per_minute: Project::WORDS_PER_MINUTE)
+  # short: a Short's faster pace (SHORT_MAX_WORDS, SHORT_WORDS_PER_PIECE).
+  def initialize(text, words_per_minute: Project::WORDS_PER_MINUTE, short: false)
     @text = text.to_s
     @words_per_minute = words_per_minute
+    @max_words, @words_per_piece = short ? [ SHORT_MAX_WORDS, SHORT_WORDS_PER_PIECE ] : [ MAX_WORDS, WORDS_PER_PIECE ]
   end
 
   def scenes
@@ -37,10 +42,10 @@ class StoryboardScenes
 
   private
     def pieces(paragraph)
-      return [ paragraph ] if paragraph.split.size <= MAX_WORDS
+      return [ paragraph ] if paragraph.split.size <= @max_words
 
       paragraph.split(SENTENCE_BOUNDARY).each_with_object([ +"" ]) do |sentence, groups|
-        groups << +"" if groups.last.split.size + sentence.split.size > WORDS_PER_PIECE && groups.last.present?
+        groups << +"" if groups.last.split.size + sentence.split.size > @words_per_piece && groups.last.present?
         groups.last << " " if groups.last.present?
         groups.last << sentence
       end

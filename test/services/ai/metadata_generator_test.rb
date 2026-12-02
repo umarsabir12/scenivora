@@ -30,6 +30,18 @@ class Ai::MetadataGeneratorTest < ActiveSupport::TestCase
     assert_equal 900, result.total_tokens
   end
 
+  test "the research's uncertain claims go in, never to be stated as fact" do
+    generator = FakeGenerator.new({ title: "t", description: "d", tags: [], category: "Education" }.to_json)
+    Ai::MetadataGenerator.new(generator: generator).call(topic: "Simo Häyhä", tone: "documentary", script: "He waited.",
+                                                         uncertain: [ "Exact kill total: about 500, from his own reports." ])
+
+    assert_includes generator.args[:user_prompt], "Uncertain claims (never state them as fact):\n- Exact kill total: about 500"
+    assert_includes generator.args[:system_prompt], "never as fact"
+
+    _, plain = generate(title: "t", description: "d", tags: [], category: "Education")
+    assert_not_includes plain.args[:user_prompt], "Uncertain claims"
+  end
+
   test "cleans tags, caps the title, and falls back to a known category" do
     result, = generate(title: "x" * 150, description: "d", tags: [ "#tides", "Tides", "a" * 40, "moon, sun", "" ],
                        category: "Space Lasers")

@@ -37,10 +37,9 @@ module CreditsHelper
   # What costs credits, as [action, where, price] rows, from CreditPricing and
   # config/creation_models.yml. The Credits and Pricing pages both show this list.
   def credit_prices
-    low, high = hook_credit_range
     rows = [ [ "AI image for a scene", "Storyboard", "#{pluralize(CreditPricing.ai_image, "credit")} per image" ],
-             [ "AI video hook", "New video or Short", "#{low}–#{high} credits per clip, by engine" ],
-             [ "AI thumbnail", "New video or Short", "#{pluralize(CreditPricing.ai_image, "credit")} per thumbnail" ] ]
+             [ "Opening clip", "Every video and Short", "#{hook_credits} credits per #{Project::HOOK_MAX_SECONDS}-second clip" ],
+             [ "AI thumbnail", "Publish", "#{pluralize(CreditPricing.ai_image, "credit")} per thumbnail" ] ]
     CreationModels::KINDS.each do |kind|
       CreationModels.for(kind).each { |model| rows << [ model.name, CreationsController::TITLES.fetch(kind), model.credit_label ] }
     end
@@ -51,10 +50,9 @@ module CreditsHelper
   # [name, product or nil, note or nil, [[credits, unit], ...]], one rate per quality for video.
   def credit_price_groups
     image = CreditPricing.ai_image
-    low, high = hook_credit_range
     groups = { "Videos & Shorts" => [
       [ "AI image", nil, "For any scene no real picture fits", [ [ image, "per image" ] ] ],
-      [ "AI video hook", nil, "An opening clip of up to #{Project::HOOK_MAX_SECONDS} s, if you turn it on", [ [ "#{low}–#{high}", "per clip, by engine" ] ] ],
+      [ "Opening clip", nil, "The #{Project::HOOK_MAX_SECONDS}-second AI clip every video opens on", [ [ hook_credits, "per clip" ] ] ],
       [ "AI thumbnail", nil, "A 1280 × 720 cover in your video's look", [ [ image, "per thumbnail" ] ] ]
     ] }
     CreationModels::KINDS.each do |kind|
@@ -88,8 +86,9 @@ module CreditsHelper
 
   private
 
-  # The cheapest and dearest AI video hook across the Video studio engines.
-  def hook_credit_range
-    CreationModels.for("video").map { |engine| Project.hook_format(engine).last }.minmax
+  # What the opening clip every video has costs, on its engine.
+  def hook_credits
+    engine = CreationModels.find("video", Project::HOOK_ENGINE_KEY)
+    engine ? Project.hook_format(engine).last : 0
   end
 end

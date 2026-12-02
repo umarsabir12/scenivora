@@ -1,33 +1,28 @@
 import { Controller } from "@hotwired/stimulus"
 
 // The new-video form's estimate: the most the run can charge (an AI image for every scene of the
-// chosen length, if no real picture fits any; the AI video hook on its engine),
-// against the user's balance. It also shows the hook's look only when a hook engine is picked, with
-// a sample of that look, and warns when it's realistic enough to need YouTube's synthetic-content label.
+// chosen length, if no real picture fits any, a Short counted at its longest; and the opening clip
+// every video has), against the user's balance.
 export default class extends Controller {
-  static targets = ["images", "imagesLabel", "hook", "total", "balance", "note", "hookLook", "hookWarning", "hookOptions", "hookSample", "submit"]
-  static values = { image: Number, balance: Number, hooks: Object, scenesPerMinute: Number }
-
-  static PHOTO_LOOKS = ["photo", "cinematic", "vintage"]
+  static targets = ["images", "imagesLabel", "total", "balance", "note", "submit"]
+  static values = { image: Number, balance: Number, hook: Number, scenesPerMinute: Number, shortScenes: Number }
 
   connect() {
     this.update()
   }
 
   update() {
-    // A Short runs under a minute: count it as one.
+    // A Short decides its own length, up to 3 minutes: count it at its longest.
     const isShort = this.element.querySelector("input[name='project[video_format]']")?.value === "short"
-    const limit = (isShort ? 1 : Number(this.checked("target_length_minutes") || 0)) * this.scenesPerMinuteValue
-    const hookKey = this.checked("ai_hook") || ""
+    const limit = isShort ? this.shortScenesValue : Number(this.checked("target_length_minutes") || 0) * this.scenesPerMinuteValue
 
     const images = limit * this.imageValue
-    const hook = this.hooksValue[hookKey] || 0
+    const hook = this.hookValue
     const total = images + hook
 
     const everyScene = this.checked("image_mode") === "ai_all"
     this.imagesLabelTarget.textContent = everyScene ? `AI images, every scene (~${limit})` : `AI images, only for gaps (≤ ${limit})`
     this.imagesTarget.textContent = images || "—"
-    this.hookTarget.textContent = hook || "—"
     this.totalTarget.textContent = total
 
     const short = total > this.balanceValue
@@ -49,11 +44,6 @@ export default class extends Controller {
       this.noteTarget.textContent = "Charged only for what's made: AI images only for scenes with no fitting real picture, usually far fewer than all. Failed items are refunded."
     }
 
-    this.hookOptionsTarget.hidden = !hookKey
-    this.hookLookTarget.disabled = !hookKey
-    this.hookWarningTarget.hidden = !this.constructor.PHOTO_LOOKS.includes(this.hookLookTarget.value)
-    const sample = JSON.parse(this.hookLookTarget.dataset.samples || "{}")[this.hookLookTarget.value]
-    if (sample) this.hookSampleTarget.src = sample
   }
 
   checked(field) {

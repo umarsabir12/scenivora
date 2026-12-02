@@ -48,13 +48,17 @@ class ScriptWriter
       disproving it, and do not fill the length with unrelated background.
   PROMPT
 
-  # Added for a Short: a vertical video under a minute, watched on a phone and swiped past in a second.
+  # Added for a Short: a vertical video of up to 3 minutes, watched on a phone and swiped past in a
+  # second. Its script decides its length (Project::SHORT_MAX_SECONDS at most).
   SHORT_RULES = <<~PROMPT.freeze
 
-    This is a YouTube Short: a vertical video under 60 seconds, watched on a phone.
+    This is a YouTube Short: a vertical video watched on a phone, of up to 3 minutes.
+    - Make it as long as the idea needs and not a sentence longer: a single striking fact can be 40
+      seconds, a story with a turn two minutes. Never pad it to fill time.
     - The first sentence is the hook, said at once: no greeting, no "today we'll", no setup.
-    - One idea only. Keep the structure above in miniature: for a countdown, 3 items; for a story,
-      the single most striking moment.
+    - One idea only. Keep the structure above in miniature: for a countdown, 3 to 5 items; for a
+      story, its most striking moments.
+    - Paragraphs of 10 to 18 words: each is one shot, and the picture changes every few seconds.
     - Short, punchy sentences. The last line lands a twist, a punchline or a surprising fact that makes
       people want to watch it again. No call to subscribe.
   PROMPT
@@ -103,7 +107,7 @@ class ScriptWriter
       results = [ writer.call(instructions: system_prompt_for(project) + RESEARCH_RULES, input: research_prompt_for(project, research),
                               effort: "low") ]
       text = results.first.text
-      if text.split.size > project.target_word_count * MAX_LENGTH_RATIO
+      if text.split.size > longest(project)
         results << writer.call(instructions: CUT_PROMPT, effort: "low", input: cut_input(project, text))
         text = cut_paragraphs(text, results.last.text, project.target_word_count)
       end
@@ -114,6 +118,18 @@ class ScriptWriter
     rescue Ai::Error => e
       Rails.logger.warn("Script from research failed for project #{project.id}: #{e.message}; writing from the brief")
       nil
+    end
+
+    # A long video may run 10% over its target before it's cut. A Short's word count is its most, as it
+    # must stay under YouTube's 3 minutes.
+    def longest(project)
+      project.short? ? project.target_word_count : project.target_word_count * MAX_LENGTH_RATIO
+    end
+
+    def length_line(project)
+      return "Length: a YouTube Short, as long as the idea needs, at most #{Project::SHORT_MAX_SECONDS} seconds (#{project.target_word_count} words)" if project.short?
+
+      "Target length: #{project.target_length_minutes} minutes (about #{project.target_word_count} words)"
     end
 
     def system_prompt_for(project)
@@ -189,8 +205,7 @@ class ScriptWriter
 
     def user_prompt_for(project)
       lines = [ "Video type: #{project.video_type.name}", "Brief: #{project.prompt}", "Tone: #{project.tone}",
-                "Target length: #{project.short? ? "a YouTube Short, under 60 seconds" : "#{project.target_length_minutes} minutes"} " \
-                "(about #{project.target_word_count} words)" ]
+                length_line(project) ]
       lines << "The creator's instructions: #{project.instructions}" if project.instructions.present?
       lines.join("\n")
     end
@@ -200,8 +215,12 @@ class ScriptWriter
         "- #{subject["name"]} (#{[ subject["kind"], subject["year"] ].compact.join(", ")})"
       end
       words = project.target_word_count
-      lines = [ user_prompt_for(project), "Word count: between #{(words * 0.9).round} and #{(words * 1.1).round} words, " \
-                                          "in about #{(words / WORDS_PER_PARAGRAPH.to_f).round} paragraphs." ]
+      count = if project.short?
+        "Word count: at most #{words} words, as few as the idea needs, in paragraphs of 10 to 18 words."
+      else
+        "Word count: between #{(words * 0.9).round} and #{(words * 1.1).round} words, in about #{(words / WORDS_PER_PARAGRAPH.to_f).round} paragraphs."
+      end
+      lines = [ user_prompt_for(project), count ]
       lines << "\nResearch facts:\n#{Array(research["facts"]).map { |fact| "- #{fact}" }.join("\n")}"
       lines << "\nVisual subjects:\n#{subjects.join("\n")}"
       check = research["story_check"]

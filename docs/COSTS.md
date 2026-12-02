@@ -87,6 +87,18 @@ length, or several hundred scripts with no voice-over.
 
 ## AI scene images
 
+- **On 2026-12-01 realistic looks (photo, cinematic, vintage) moved to `gpt-image-1-mini` ($0.0131 an
+  image measured, 17 s), but OpenAI shut that model down the same day, so they are back on FLUX klein
+  ($0.0011) until its replacement, `gpt-image-2.6-flare` (about $0.02–0.04 a medium image by third-party
+  estimates, unconfirmed), is tested.** Three runs of prompt fixes
+  on klein gave 0 of 6 usable period pictures (modern parkas and camouflage); gpt-image-1-mini passed
+  2 of 2. About 8 AI pictures in a 4-minute video: about $0.10 with checks, against $0.02 before.
+
+- **Period look and AI picture check (since 2026-12-01):** one `period_look` call per video
+  (gpt-4o-mini, $0.0001–0.0002 measured) and one `ai_image_check` per AI picture (a 512px preview at
+  high detail, $0.0013–0.0014 measured). A picture that fails is made once more, so a failure costs
+  one more image ($0.013 realistic, $0.0011 drawn) and check. Checks come to about $0.01–0.03 a video.
+
 - **Measured cost: $0.0127 per image** (`gpt-image-1-mini`, medium, 1536x1024; 4 images measured).
   A 5-minute video with every scene as AI costs about $0.38; with real photos first, typically
   10–20 suggested scenes, about $0.13–0.25.
@@ -229,6 +241,8 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-11-24 | Length tests on the stored Mystery script (775 words, target 600) | $0.0598 | Rewrite-shorter call $0.0369: 765 words. Pick-paragraphs-to-cut call $0.0229: 586 words, reads cleanly |
 | 2026-11-30 | Full video, project 40 (Tandey and Hitler, 3:57, 10 s Kling 2.6 Pro opening clip) | $0.9033 | Opening clip $0.70, script $0.056, voice $0.054, picture checks and scout $0.05, research $0.028, 7 AI images and thumbnail $0.009. 11 min end to end. Research wrote Tandey's birth, enlistment and death from memory (1877, 1895, aged 100; really 1891, 1910, 86) |
 | 2026-11-30 | Research with the new fact check, project 40's brief (research not saved) | $0.0390 | Research $0.0291 (2 searches, 46 s), article text free (3.5 s), fact check $0.0099 (16k tokens, 42 s); 93 s in all, against 25 s before. All three wrong facts now right; 11 confirmed, 3 true facts wrongly demoted (each joined 3+ sentences; quotes allowed raised from 2 to 4 after) |
+| 2026-12-01 | Picture fixes on project 43 (copy of 42): new picture step, then 3 runs of AI pictures with the period look and check on FLUX klein, then 2 on gpt-image-1-mini | $0.1849 | Picture step $0.080 (planner $0.003, 25 checks $0.052, scout $0.025): 17 real photos, 7 left for AI (was 11). Klein, 35 images $0.039 and checks $0.034: 0 of 6 scenes usable in the last two runs (modern parkas, AK-style rifles), all caught by the check. gpt-image-1-mini: 2 images $0.026, both period-correct, checks $0.003 |
+| 2026-12-01 | Home page showcase: 4 look samples animated in Video studio (Draft, MiniMax H3 Lite, 768p, 5 s, from the picture; creations 23–26) | $0.40 | $0.10 each, as the fox clip; watercolour street, clay baker, pixel castle, anime rooftop, all usable first time. The Thermopylae shots and the hero loop were free (existing clips, ffmpeg) |
 |            |                                   |              |                                |
 
 ## Revision history

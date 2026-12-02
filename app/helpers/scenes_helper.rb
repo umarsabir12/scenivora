@@ -14,16 +14,17 @@ module ScenesHelper
     "chosen" => [ "Your choice", "bg-zinc-700 text-zinc-200" ],
     "ai_suggested" => [ "AI image suggested", "bg-violet-500/15 text-violet-300" ],
     "filler" => [ "Filler", "bg-zinc-700 text-zinc-200" ],
-    "unchecked" => [ "Not checked", "bg-amber-400/15 text-amber-300" ]
+    "unchecked" => [ "Not checked", "bg-amber-400/15 text-amber-300" ],
+    "ai_flagged" => [ "Check this AI picture", "bg-amber-400/15 text-amber-300" ]
   }.freeze
 
   # Whether the scene's picture passed the AI check, was picked by the user, or still needs attention.
   # None for an AI picture or clip: its "AI" source badge says it all, and the check it replaced
-  # (a filler, a suggestion) no longer applies.
+  # (a filler, a suggestion) no longer applies; unless the AI picture check flagged it.
   def media_check_badge(scene)
     key = scene.media_check
     image = scene.selected_image
-    return if image&.ai?
+    return if image&.ai? && key != "ai_flagged"
     key = "unchecked" if key.nil? && image && !image.stored_file?
     label, classes = CHECK_BADGES[key]
     tag.span(label, class: "rounded-md px-1.5 py-0.5 font-medium #{classes}", title: scene.media_note) if label

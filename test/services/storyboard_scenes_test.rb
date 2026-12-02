@@ -19,6 +19,18 @@ class StoryboardScenesTest < ActiveSupport::TestCase
     assert_equal [ 20, 30 ], scenes.map { |scene| scene.text.split.size }
   end
 
+  test "a Short changes picture every few seconds: its paragraphs split at about 15 words" do
+    paragraph = "The rain came at dawn over the hills. Every road turned to mud by noon. " \
+                "The carts stopped at the river. Nobody crossed before night fell on the camp."
+    long = StoryboardScenes.new(paragraph).scenes
+    short = StoryboardScenes.new(paragraph, short: true).scenes
+
+    assert_equal 1, long.size
+    assert_operator short.size, :>=, 2
+    assert short.all? { |scene| scene.text.split.size <= StoryboardScenes::SHORT_WORDS_PER_PIECE + 8 }
+    assert_equal paragraph, short.map(&:text).join(" ")
+  end
+
   test "a very short paragraph still gets a couple of seconds" do
     assert_equal StoryboardScenes::MIN_DURATION_MS, StoryboardScenes.new("Calypso.").scenes.first.duration_ms
   end

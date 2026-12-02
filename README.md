@@ -96,7 +96,8 @@ from the real environment. `.env.example` lists every setting.
 | `OPENAI_SPEECH_MODEL`| No       | `tts-1`       | Model used for narration and voice samples           |
 | `OPENAI_DIRECTOR_MODEL` | No    | `gpt-5.5`     | The research before the script, and the Director that plans projects without research; `off` turns both off |
 | `OPENAI_SCOUT_MODEL` | No    | `gpt-5-mini`  | The picture scout, a small search agent for scenes still without a picture |
-| `IMAGE_PROVIDER`     | No       | `openai`           | Who makes AI scene images (`Ai::ImageGenerator::PROVIDERS`); Studio models name their own in `config/creation_models.yml` |
+| `IMAGE_PROVIDER`     | No       | `openai`           | Who makes AI scene images in drawn looks (`Ai::ImageGenerator::PROVIDERS`); Studio models name their own in `config/creation_models.yml` |
+| `REALISTIC_IMAGE_PROVIDER` | No | `IMAGE_PROVIDER`  | Who makes AI scene images and thumbnails in realistic looks (photo, cinematic, vintage), `Ai::ImageGenerator.for_style`. It was OpenAI's gpt-image-1-mini (period clothing right where FLUX klein drew modern parkas), but OpenAI shut that model down on 2026-12-01; back on `IMAGE_PROVIDER` until gpt-image-2.6 is priced and tested |
 | `OPENAI_IMAGE_MODEL` | No       | `gpt-image-1-mini` | Model used for AI scene images when the provider is `openai` |
 | `RUNWARE_API_KEY`    | For `runware` | none          | Authenticates Runware requests (prepaid account)     |
 | `RUNWARE_IMAGE_MODEL` | No      | `runware:400@4`    | Model used for AI scene images when the provider is `runware` (FLUX.2 klein 4B, Apache 2.0) |
@@ -125,7 +126,7 @@ the page shows "Generating..." or "Starting..." until it starts.
 
 ## Using the app
 
-1. **Sign up or sign in.** Signed-out visitors to `/` see the landing page, with **Get started**
+1. **Sign up or sign in.** Signed-out visitors to `/` see the home page (and `/youtube` the YouTube page), with **Get started**
    (sign up) and **Sign in**; signed-in users get their projects there. Password reset emails are not sent through a mail service in
    development. Open `log/development.log` and copy the reset link from the email.
 2. **New project** (sidebar: Projects, `/projects/new`), with **Video** and **Short** tabs. Pick the **type of video**
@@ -154,7 +155,7 @@ the page shows "Generating..." or "Starting..." until it starts.
    "Cold and wintry, pale light", added to every AI image, opening clip and thumbnail prompt by
    `Scene#suggested_ai_prompt`, never to the research or narration; project 40's look note for its
    opening became the script's first words). The **Video | Short** tabs at the
-   top of the form pick the format: Video is 16:9, 3 to 10 minutes; Short is 9:16, under a minute.
+   top of the form pick the format: Video is 16:9, 3 to 10 minutes; Short is 9:16, up to 3 minutes, as long as its script needs.
    Switching (`video_type_controller.js#format`) sets the hidden `video_format` field, shows only what
    that format has (`data-format-only`: the headline word, the intro, the Length row) and updates
    the run panel and estimate, keeping everything typed and picked. It also updates the address, so
@@ -163,10 +164,8 @@ the page shows "Generating..." or "Starting..." until it starts.
    pictures come from) and opening its cards when clicked (one at a time). **Extras** are rows
    the same way: the narrator ("Match the type" or any voice, `settings["voice_name"]`, `Project#narrator`, which
    Voice and Finish my video use and the script is sized for; its ▶ plays the voice's shipped sample,
-   `voice_preview_controller.js`, free), the animated opening (engines listed
-   cheapest first, any over 100 credits marked "pricey"; the AI video
-   hook, by engine name and tagline, as **Opening**). The AI thumbnail is made on Publish, from the
-   video's title. The run panel follows the choices (the
+   `voice_preview_controller.js`, free). The opening clip isn't a choice: every video has one (below),
+   shown in the estimate. The AI thumbnail is made on Publish, from the video's title. The run panel follows the choices (the
    type, the number of scenes, the pictures, the narrator), then **Create video**. The **Look** row
    groups the looks into Photo & painting and Drawn & animated (Stickman,
    Whiteboard sketch, 2D cartoon, Anime style, Comic book, 3D animated, Clay animation, Pixel art;
@@ -177,9 +176,13 @@ the page shows "Generating..." or "Starting..." until it starts.
    Picking a drawn look or your own style picks AI for every scene, and a photo or painted look real
    pictures first (`video_type_controller.js`); the user can change it, and the estimate follows.
    **Shorts** (`Project#short?`, picked as the video format, stored as `settings["format"]` with
-   `target_length_minutes` 1; project cards and step headers say "Short" instead of the minutes): the script is about 50 seconds of words (`Project::SHORT_SECONDS`) with
-   `ScriptWriter::SHORT_RULES` (hook in the first sentence, one idea, a punchline at the end; a
-   countdown has 3 items); AI pictures are portrait (1024×1536) and the animated opening is made
+   `target_length_minutes` 1; project cards and step headers say "Short" instead of the minutes): the script
+   decides its length, up to 170 seconds of words (`Project::SHORT_MAX_SECONDS`, under YouTube's 3 minutes;
+   until 2026-12-01 a Short was about 50 seconds), cut back only past that, never 10% over, with
+   `ScriptWriter::SHORT_RULES` (as long as the idea needs and no longer, hook in the first sentence, one
+   idea, a punchline at the end, paragraphs of 10 to 18 words); its scenes split at about 15 words
+   (`StoryboardScenes::SHORT_WORDS_PER_PIECE`), so the picture changes about every 6 seconds rather than
+   10, and the estimate counts up to 30 AI images (`Project::SHORT_SCENES`); AI pictures are portrait (1024×1536) and the animated opening is made
    portrait; the render is 1080×1920 (`Project#frame_size`, `Media::Ffmpeg.new(width:, height:)`),
    where pictures near 9:16 fill the frame and wide archive photos show whole over a blurred copy;
    captions are bigger and sit about a quarter up, with the hook title lower from the top, clear of
@@ -187,13 +190,17 @@ the page shows "Generating..." or "Starting..." until it starts.
    Extras (settings on the project, each paid in credits when made):
    - AI images aren't an option: every scene with no fitting real picture gets one while the
      user's credits last (no cap; about $0.001 each on Runware).
-   - **AI video hook:** off, or a Video studio engine (`ai_hook`) for a moving opening shot that
-     replaces scene 1's picture, in a painted look by default (`ai_hook_look`). `GenerateHookJob`
-     turns the scene's plan into a shot with AI Enhance and makes a clip long enough for the scene
-     (up to 10 s, at 720p or the engine's nearest), never by animating a real photo; a revered
-     figure's scene (Islamic topics) gets no hook. The storyboard shows
-     it while it's made; the render plays the stored clip. A realistic look shows a reminder about
-     YouTube's synthetic-content label.
+   - **Opening clip** (every video, long or Short, since 2026-12-01; a choice on the form before): a
+     10-second AI clip on Balanced (Wan 3.0, 720p, `Project::HOOK_ENGINE_KEY`, 200 credits) that replaces
+     scene 1's picture, in a look the app picks (`Project#ai_hook_look`): a drawn video's own look,
+     painted when scene 1 is about a real person (so it can't pass as real footage of them), else
+     cinematic. `GenerateHookJob` turns the scene's plan into a shot with AI Enhance and makes the clip,
+     never by animating a real photo, then shows a frame from its middle to the AI picture check
+     (`Media::Ffmpeg#frame_at`, `Ai::AiPictureCheck`); a clip that fails isn't used, its credits come
+     back and scene 1 keeps its picture. A revered figure's scene (Islamic topics) gets no clip. When the
+     clip can't be paid for, scene 1 gets its AI image instead. The storyboard shows it while it's made;
+     the render plays the stored clip. A realistic clip shows a reminder about YouTube's
+     synthetic-content label.
    - **AI thumbnail:** one 16:9 image (1280 × 720, no text) in the video's look (or the Islamic
      depiction rule) (`GenerateThumbnailJob`, `ai_thumbnail_image`), made from Publish with
      **Make AI thumbnail** once the YouTube title exists (it's in the prompt), and downloadable there.
@@ -303,7 +310,7 @@ the providers, downloads and ffmpeg are replaced with fakes.
   the YouTube details (`yt_title`, `yt_description`, `yt_tags`, `yt_category`).
 - `CreditTransaction`: every change to a user's credit balance.
 - `ApiUsage`: one row per paid API call batch (provider, operation, units, estimated cost).
-  Operations: `research`, `fact_check`, `script`, `voice`, `director_plan`, `scene_plan`, `image_check`, `picture_scout`, `ai_image`, `metadata`
+  Operations: `research`, `fact_check`, `script`, `voice`, `director_plan`, `scene_plan`, `image_check`, `picture_scout`, `period_look`, `ai_image`, `ai_image_check`, `metadata`
   (older projects may also have `candidate_rank`, from a relevance check that was replaced by scoring in code).
 
 ### Create video
@@ -486,7 +493,19 @@ filler footage until the AI image is made, so it doesn't hold approval up.
 **AI images.** The swap panel's **AI generate** tab lets you describe an image and generate it for
 credits (`CreditPricing.ai_image`, a placeholder of 5 until pricing is decided). Credits are charged
 when you click **Generate**, and refunded automatically if generation fails. The prompt starts from
-the planner's description of the scene, and safety rules are always added (made-up people may show
+the planner's description of the scene, then the story's period (`Project#period_look`: one line on the
+years, side, uniforms, weapons, season and what must never appear, written once per video from the research
+by `Ai::PeriodLook`, gpt-4o-mini, before the AI pictures; drawn looks skip it; the setting only, never
+soldiers or weapons, and a story about fighting adds "No guns in view", since FLUX klein draws any old rifle as
+an assault rifle), led by `Scene::SETTING_FIRST` (the place and the moment, not a group posing; faces may
+show), and the look notes. Every AI
+picture is then checked (`Ai::AiPictureCheck`, a small preview shown to gpt-4o-mini at high detail, about
+$0.0014) for hard problems only: in a story with a period, a later era or the wrong side (with none, the story
+is set today and modern is right); writing; wounds; malformed people or no clear subject. A loose or simple
+fit is never a reason (it threw away project 46's opening clip for not showing an X-ray). These fail it, and it is made once more told
+what to avoid; one that fails twice is kept and badged **Check this AI picture** (`ai_flagged`) with the
+reason. Project 42 got a modern assault rifle, American helmets and a book of gibberish unchecked. Safety
+rules are always added (made-up people may show
 their faces but must not look like anyone real; a scene about a real person may show them, faces
 included; no text or logos). Only Islamic topics hide faces: the Sahaba never with a face
 (`no_face`), the Prophet ﷺ never shown at all (`no_figure`). Each video has an **AI image look** (one of the looks under "Single
@@ -511,7 +530,7 @@ changes), what is free during early access, and the latest 50 ledger entries in 
 (`CreditsHelper::REASONS`). Below 50 credits (`CreditsHelper::LOW_BALANCE`) the balance there and
 in the sidebar turns red. The public **Pricing** page (`/pricing`, a tab in the landing page's
 top menu) explains credits to visitors with the same prices as a flat list
-(`CreditsHelper#credit_prices`, including the AI video hook and AI thumbnail) and says plans and
+(`CreditsHelper#credit_prices`, including the opening clip and AI thumbnail) and says plans and
 credit packs are coming soon.
 
 Commons uses `api.wikimedia.org` (search), `en.wikipedia.org` (metadata and license) and
@@ -587,9 +606,28 @@ image is used), image credits for every Commons image, and the music credit. The
 editable, **Copy all details** copies them as one block, and the MP4 and thumbnail download from
 the page.
 
-### Landing page
+### Landing pages
 
-`LandingController#show` is the public home page (`/` while signed out), with its own layout
+Two public pages for signed-out visitors share one layout, menu and stylesheet. The menu (`landing/_nav`) is
+**Home · Video · Image · Voice · Faceless YouTube · Pricing**, marking the page you're on; below 1000px it
+keeps YouTube, Pricing, Sign in and Get started (Pricing drops below 560px).
+
+**Home** (`LandingController#home`, `/` while signed out) shows everything Scenivora makes, for any feed
+(TikTok, Reels, Shorts, YouTube, posts): a hero over a dimmed 19-second loop of what Scenivora makes
+(`app/assets/videos/home-hero.mp4`, 2.4 MB: the four clips and the four animated looks cross-faded with
+ffmpeg, no sound; it plays only on screen, not below 760px and not with reduced
+motion), whose showcase switches between a Video studio clip, four
+looks, a voice to play and a YouTube brief with its script's opening (radio tabs styled with `:has`, no
+JavaScript), then Video studio (two clips, the engine count, clip lengths and top quality read from
+`config/creation_models.yml`, then four shots of a Thermopylae film, `LandingHelper::FILM_SHOTS`), Image
+studio (eight looks' samples, four of them animated from the picture in Video studio,
+`LandingHelper::ANIMATED_LOOKS`), Text to speech (every voice with its
+shipped sample to play, `voice-sample`), Faceless YouTube (the four steps and a link to the YouTube
+page; no promise of earnings: YouTube pays only channels in its Partner Programme), the three shapes,
+how it works, the house rules and a call to action. It uses only media already made and shows no prices.
+
+**YouTube** (`LandingController#show`, `/youtube` while signed out; signed in, `/youtube` is the user's
+channels) is the page that was the home page until 2026-12-01, unchanged, with its own layout
 (`layouts/landing`) and stylesheet (`landing.css`, nested under `body.landing` because
 `stylesheet_link_tag :app` loads it on every page). The hero is a 3D helix of storyboard frames
 drawn with three.js (`landing_stage_controller.js`); three.js is vendored through importmap with
@@ -777,14 +815,16 @@ step headings are in `StudioHelper`.
   prompt leaves out quoted text. The scene planner is told to avoid visuals that need writing, but
   still asked for them in 4 of 17 scenes, so a drawn look's prompt also drops such phrases in code
   (`Scene#without_writing`: "with the formula written on it" goes, "handwritten" becomes "blank", a
-  diagram becomes "a simple drawing"). In any look, a picture idea that is itself writing or an edited graphic (a timeline, graphic,
+  diagram becomes "a simple drawing"). In a drawn look, a picture idea it can't draw (writing, a graphic, a scan or X-ray, a "visual summary":
+  `Scene::DRAWN_CANNOT_SHOW`) becomes one person acting the moment out (`Scene::PERSON_MOMENT`) plus the
+  narration, since project 46's stickman got empty standing figures for "an MRI scan". In any other look, a picture idea that is itself writing or an edited graphic (a timeline, graphic,
   montage, comparison, question mark, title card, caption, map or "visual representation"; or a newspaper
   or headline, a telegram, petition, letter, document or poster: `Scene::TEXT_SUBJECT`) becomes "the
   people and place of this moment, with no writing in view" plus the narration, as a newspaper
   headline came out as a fake front page of garbled text. Books, diaries, notes and pages count as
   writing too. A picture idea with violence, wounds or the dead (`Scene::VIOLENT_SUBJECT`) becomes "a
   calm, wide view of the place and season of this moment" plus the narration, and a real person's AI
-  image is their moment, not a portrait (`Scene::NOT_A_PORTRAIT`): project 42 got "a soldier being hit
+  image is their moment, not a posed portrait, face visible (`Scene::NOT_A_PORTRAIT`): project 42 got "a soldier being hit
   in the face" and an AI "Simo Häyhä" who looked nothing like him. Image studio and Video
   studio share them; each adds its own style text to the prompt (`STYLE_RULES`, and the video
   versions in `Ai::VideoGenerator`). "Your own style" is for projects only.
@@ -849,7 +889,8 @@ can be swapped in one place:
 
 | Method            | Path                           | What it does                              |
 | ----------------- | ------------------------------ | ----------------------------------------- |
-| GET               | `/`                            | Landing page (signed out), projects list (signed in) |
+| GET               | `/`                            | Home page (signed out), projects list (signed in) |
+| GET               | `/youtube`                     | YouTube page (signed out), YouTube channels (signed in) |
 | GET, POST         | `/projects`, `/projects/new`   | List and create projects (`generate=1` also starts the script) |
 | GET               | `/projects/:id`                | Project page: script, wizard, narration voice |
 | POST, PATCH       | `/projects/:id/script`         | Generate or rewrite; autosave             |

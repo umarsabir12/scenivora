@@ -43,6 +43,7 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     portrait = scene({ "visual_intent" => "A portrait of Simo Häyhä in uniform.", "ai_fallback_allowed" => false }).suggested_ai_prompt
     assert portrait.start_with?("Simo Häyhä in uniform. #{Scene::NOT_A_PORTRAIT}")
     assert_not_includes scene({ "visual_intent" => "Pack ice." }).suggested_ai_prompt, Scene::NOT_A_PORTRAIT
+    assert_no_match(/behind|small in the frame/, Scene::NOT_A_PORTRAIT, "real people may show their faces")
   end
 
   test "the project's look notes close every AI prompt, and never reach the narration" do
@@ -51,6 +52,29 @@ class SceneAiPromptTest < ActiveSupport::TestCase
 
     assert prompt.end_with?("Look: Cold and wintry, pale light.")
     assert_equal "Focus on Kollaa.", @project.instructions
+  end
+
+  test "a drawn look shows a person acting out what it can't draw: scans, X-rays, infographics (project 46)" do
+    @project.update!(settings: @project.settings.merge("ai_look" => "stickman", "image_mode" => "ai_all"))
+    narration = "The danger sign is an MRI showing canal narrowing."
+    [ "A labeled cervical X-ray highlighting areas of wear.", "An MRI scan showing canal narrowing in the cervical spine.",
+      "An infographic explaining cervical spondylosis.", "A visual summary of a graded movement plan." ].each do |idea|
+      prompt = scene({ "visual_intent" => idea }, text: narration).suggested_ai_prompt
+
+      assert prompt.start_with?(Scene::PERSON_MOMENT), idea
+      assert_includes prompt, narration
+    end
+
+    @project.update!(settings: @project.settings.merge("ai_look" => "photo", "image_mode" => "real_first"))
+    assert scene({ "visual_intent" => "An MRI scan of the neck." }, text: narration).suggested_ai_prompt.start_with?("An MRI scan of the neck.")
+  end
+
+  test "with a period, the setting leads and faces may show" do
+    @project.update!(settings: @project.settings.merge("period_look" => "Finland, winter 1939-40."))
+    prompt = scene({ "visual_intent" => "Finnish soldiers in the snow." }).suggested_ai_prompt
+
+    assert_includes prompt, "#{Scene::SETTING_FIRST} Period: Finland, winter 1939-40."
+    assert_includes Scene::SETTING_FIRST, "faces visible"
   end
 
   test "with no description the narration is the prompt" do
@@ -67,7 +91,7 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     assert_not_includes prompt, "emu war", "quoted words stay out"
 
     @project.update!(settings: @project.settings.merge("ai_look" => "stickman", "image_mode" => "ai_all"))
-    assert scene({ "visual_intent" => "A telegram from the front" }).suggested_ai_prompt.start_with?(Scene::TEXT_FREE_MOMENT)
+    assert scene({ "visual_intent" => "A telegram from the front" }).suggested_ai_prompt.start_with?(Scene::PERSON_MOMENT)
   end
 
   test "graphics, timelines, montages and comparisons show the moment instead (project 37's garbled pictures)" do

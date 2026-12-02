@@ -1,10 +1,12 @@
 # Filler clips: mood footage for scenes with no specific subject ("the years passed", "a storm was
 # coming"), and for scenes waiting for an AI image. Each was checked by eye and is public domain or
-# under a licence the app accepts. era: "old" suits historical videos, "modern" is kept out of them.
+# under a licence the app accepts. era: "old" suits historical videos, "modern" is kept out of them: city
+# skylines and harbours, and the US desert parks (Joshua Tree, the Grand Canyon), which read as today's
+# America and showed up in a Finnish Winter War video (project 42). mood "snow" is for winter stories.
 # Taken from Wikimedia Commons; regenerate the URLs only by checking each clip again.
 ---
 - mood: night_sky
-  era: any
+  era: modern
   title: Stars and Clouds Over Headstone Rock (30230087163)
   video_url: https://upload.wikimedia.org/wikipedia/commons/transcoded/1/12/Stars_and_Clouds_Over_Headstone_Rock_%2830230087163%29.webm/Stars_and_Clouds_Over_Headstone_Rock_%2830230087163%29.webm.480p.vp9.webm
   poster_url: https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Stars_and_Clouds_Over_Headstone_Rock_%2830230087163%29.webm/960px--Stars_and_Clouds_Over_Headstone_Rock_%2830230087163%29.webm.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo
@@ -40,7 +42,7 @@
   license: CC0
   duration_ms: 30000
 - mood: clouds
-  era: any
+  era: modern
   title: Timelapse Joshua Tree Clouds and Sunset Near West Entrance
   video_url: https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c7/Timelapse_Joshua_Tree_Clouds_and_Sunset_Near_West_Entrance.webm/Timelapse_Joshua_Tree_Clouds_and_Sunset_Near_West_Entrance.webm.480p.vp9.webm
   poster_url: https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Timelapse_Joshua_Tree_Clouds_and_Sunset_Near_West_Entrance.webm/960px--Timelapse_Joshua_Tree_Clouds_and_Sunset_Near_West_Entrance.webm.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo
@@ -49,7 +51,7 @@
   license: Public domain
   duration_ms: 15055
 - mood: landscape
-  era: any
+  era: modern
   title: Grand Canyon Nat Park- Time-lapse Video from Yaki Point (8931531533)
   video_url: https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a8/Grand_Canyon_Nat_Park-_Time-lapse_Video_from_Yaki_Point_%288931531533%29.webm/Grand_Canyon_Nat_Park-_Time-lapse_Video_from_Yaki_Point_%288931531533%29.webm.480p.vp9.webm
   poster_url: https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Grand_Canyon_Nat_Park-_Time-lapse_Video_from_Yaki_Point_%288931531533%29.webm/960px--Grand_Canyon_Nat_Park-_Time-lapse_Video_from_Yaki_Point_%288931531533%29.webm.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo
@@ -130,3 +132,21 @@
   credit: Syrio
   license: CC BY-SA 4.0
   duration_ms: 23540
+- mood: snow
+  era: any
+  title: Snow falling in Tuntorp
+  video_url: https://upload.wikimedia.org/wikipedia/commons/transcoded/f/f3/Snow_falling_in_Tuntorp.webm/Snow_falling_in_Tuntorp.webm.480p.vp9.webm
+  poster_url: https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Snow_falling_in_Tuntorp.webm/960px-Snow_falling_in_Tuntorp.webm.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo
+  page_url: https://commons.wikimedia.org/wiki/File:Snow_falling_in_Tuntorp.webm
+  credit: W.carter
+  license: CC BY-SA 4.0
+  duration_ms: 17000
+- mood: snow
+  era: any
+  title: KLO Creek gurgles during an early winter snowfall
+  video_url: https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c7/KLO_Creek_gurgles_during_an_early_winter_snowfall.webm/KLO_Creek_gurgles_during_an_early_winter_snowfall.webm.480p.vp9.webm
+  poster_url: https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/KLO_Creek_gurgles_during_an_early_winter_snowfall.webm/960px-KLO_Creek_gurgles_during_an_early_winter_snowfall.webm.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo
+  page_url: https://commons.wikimedia.org/wiki/File:KLO_Creek_gurgles_during_an_early_winter_snowfall.webm
+  credit: Extemporalist
+  license: CC0
+  duration_ms: 20027

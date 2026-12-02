@@ -17,6 +17,7 @@ module Media
       "fire" => %w[war battl fire flame burn burne destr rage revol confl attac siege blaze explo],
       "rain" => %w[rain grief sorro mourn tears loss sad funer death died grave],
       "forest" => %w[fores natur peace quiet villa garde child home woods trees],
+      "snow" => %w[snow snowy winte frost froze ice icy blizz arcti],
       "city" => %w[city crowd fame moder today world globa busin money succe milli]
     }.freeze
     # Without a telling word, one of these calm moods is used.
@@ -25,6 +26,9 @@ module Media
     # would show them as the past, so a video naming an earlier year keeps them out.
     MODERN_BEFORE = 2000
     YEAR = /(?<!\d)(1[5-9]\d\d|20[0-3]\d)(?!\d)/
+    # A winter story (the Winter War, a polar expedition) gets snow before any other mood: project 42's
+    # waiting scenes showed blue summer skies and an autumn wood in a Finnish winter.
+    WINTER = /\b(?:winter|wintry|snow\w*|frozen|frost\w*|blizzards?|arctic|antarctic|polar|icy)\b/i
 
     def self.clips
       @clips ||= YAML.load_file(Rails.root.join("config/fillers.yml")).map { |row| Clip.new(**row.symbolize_keys) }
@@ -41,8 +45,8 @@ module Media
     end
 
     # The best clip for a scene, as a VideoResult. used_urls: clips already in this video, picked
-    # again only when every fitting clip is used. historical: no modern footage.
-    def pick(text, used_urls: [], historical: false)
+    # again only when every fitting clip is used. historical: no modern footage. winter: snow first.
+    def pick(text, used_urls: [], historical: false, winter: false)
       words = text.to_s.downcase.scan(/[[:alpha:]]+/).map { |word| word.first(5) }.to_set
       allowed = @clips.reject { |clip| historical && clip.era == "modern" }
       return if allowed.empty?
@@ -50,11 +54,17 @@ module Media
       wanted = MOODS.select { |_, stems| stems.any? { |stem| words.include?(stem) } }
                     .max_by { |_, stems| stems.count { |stem| words.include?(stem) } }&.first
       moods = wanted ? [ wanted, *NEUTRAL ] : NEUTRAL
+      moods = [ "snow", *moods ].uniq if winter
       fitting = allowed.select { |clip| moods.include?(clip.mood) }.sort_by { |clip| moods.index(clip.mood) }
       fitting = allowed if fitting.empty?
       clip = fitting.find { |candidate| !used_urls.include?(candidate.video_url) } ||
              allowed.find { |candidate| !used_urls.include?(candidate.video_url) } || fitting.first
       to_result(clip)
+    end
+
+    # Whether a video's story happens in winter, from its brief, look notes or research facts.
+    def self.winter?(*texts)
+      texts.join(" ").match?(WINTER)
     end
 
     # Whether a video is about a time before modern footage would fit, from the years it names.

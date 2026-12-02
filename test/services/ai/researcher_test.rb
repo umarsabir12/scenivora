@@ -198,6 +198,17 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
     assert_raises(Ai::OutOfCredits) { sourced_research(FakeChecker.new(error: Ai::OutOfCredits.new("no credit"))) }
   end
 
+  test "source notes such as access dates are taken off the facts, so the script can't narrate them" do
+    answer = { facts: [ "Tight hamstrings can pull on the pelvis (accessed 1 Dec 2026).",
+                        "Short daily movement helps (reporting & clinical guidance synthesis, accessed 1 Dec 2026).",
+                        "Breathing engages the core (National Geographic & Core stability, accessed 1 Dec 2026).",
+                        "Sitting folds the hips (article discussion & reporting, accessed 1 Dec 2026)." ] }.to_json
+    result = Ai::Researcher.new(generator: FakeGenerator.new(answer), titles: FakeTitles.new({}), texts: FakeTexts.new({})).call(@project)
+
+    assert_equal [ "Tight hamstrings can pull on the pelvis.", "Short daily movement helps.", "Breathing engages the core.",
+                   "Sitting folds the hips." ], result.facts
+  end
+
   test "an answer without facts is an error" do
     researcher = Ai::Researcher.new(generator: FakeGenerator.new("{\"articles\": []}"), titles: FakeTitles.new({}), texts: FakeTexts.new({}))
 
