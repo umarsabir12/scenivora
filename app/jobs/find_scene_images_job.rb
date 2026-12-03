@@ -303,6 +303,8 @@ class FindSceneImagesJob < ApplicationJob
       raise out_of_credits.error if out_of_credits
 
       answers = checking.zip(outcomes).to_h
+      # The picture each scene shows, to keep twin files of one picture out of a second scene (twin?).
+      @shown = all_scenes.filter_map { |scene| [ scene.position, scene.selected_image ] if used_key?(scene) }.to_h
 
       scenes.each do |scene|
         used.each_value { |positions| positions.delete(scene.position) }
@@ -317,6 +319,10 @@ class FindSceneImagesJob < ApplicationJob
       end
     end
 
+    def used_key?(scene)
+      scene.selected_image && scene.media_check.in?(%w[verified chosen])
+    end
+
     # used: { picture_key => positions of the scenes showing it }.
     def check_candidates(scene, used)
       scene.images.reject { |media| media.stored_file? || taken?(media, scene, used) }
@@ -329,6 +335,27 @@ class FindSceneImagesJob < ApplicationJob
       return true unless scene.plan["subject_type"] == "real_person"
 
       others.any? { |position| (position - scene.position).abs < PERSON_REUSE_GAP }
+    end
+
+    # Whether another scene already shows this picture under another file name and caption (its
+    # fingerprint, Media::ImageFingerprint), within the same reach as taken?: a real person's photo may
+    # come back PERSON_REUSE_GAP scenes later.
+    def twin?(media, scene)
+      others = (@shown || {}).reject { |position, _| position == scene.position }
+      others = others.select { |position, _| (position - scene.position).abs < PERSON_REUSE_GAP } if scene.plan["subject_type"] == "real_person"
+      return false if others.empty?
+
+      print = fingerprint(media) or return false
+      others.any? { |_, other| print_key(other) != print_key(media) && Media::ImageFingerprint.same?(print, fingerprint(other)) }
+    end
+
+    def fingerprint(media)
+      (@fingerprints ||= {})[print_key(media)] ||= (@fingerprinter ||= Media::ImageFingerprint.new).call(media)
+    end
+
+    # An upload or AI picture has no address, only its stored file.
+    def print_key(media)
+      media.image_url.presence || "stored-#{media.id}"
     end
 
     # One photograph can be on Commons twice under different names (project 43 showed Simo Häyhä's
@@ -358,8 +385,8 @@ class FindSceneImagesJob < ApplicationJob
                                  units: result.total_tokens, cost_usd: result.cost_usd)
 
       chosen = candidates.find { |media| media.id == result.choice_id }
-      if chosen && taken?(chosen, scene, used)
-        rest = check_candidates(scene, used)
+      if chosen && (taken?(chosen, scene, used) || twin?(chosen, scene))
+        rest = check_candidates(scene, used) - [ chosen ]
         return rest.any? ? check_scene(project, scene, rest, Ai::ImageVerifier.new) : suggest_ai(scene, "No free picture fits this scene.") && nil
       end
       # A scene about a revered figure never shows a face, whatever else the check thought of the picture.
@@ -371,6 +398,7 @@ class FindSceneImagesJob < ApplicationJob
       if chosen
         chosen.select!
         scene.update!(media_check: "verified", media_note: result.reason, search_error: nil)
+        (@shown ||= {})[scene.position] = chosen
         chosen
       elsif mood_scene?(scene)
         use_filler(project, scene, FILLER_NOTE)

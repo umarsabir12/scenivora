@@ -480,7 +480,9 @@ skipped). Each step's time is recorded
 If the AI provider's account runs out of credit, the run stops (`Ai::OutOfCredits`) instead of
 keeping unchecked pictures, and **Create video** says so.
 
-A picture is used once per video, whichever source it came from, except that a scene about a real
+A picture is used once per video, whichever source it came from, and two files of one picture count as one: by
+caption, or by a free visual fingerprint of the preview (`Media::ImageFingerprint`, 256 bits, the same picture
+within 24; project 48 showed the abdication document twice, as two files with different names and captions), except that a scene about a real
 person may show one of their photos again 5 or more scenes away (`FindSceneImagesJob::PERSON_REUSE_GAP`):
 their real photo twice beats an AI stranger with their name. The picture check (`Ai::ImageVerifier`)
 judges a picture by the narration and treats the planner's description as a suggestion: a real period
@@ -523,7 +525,9 @@ many people), and code drops ideas no model can draw ("symbolizing his reign", "
 of", `Scene::VAGUE_CLAUSE`). For a story set in the past an era tag follows (`Project#period_look`, at most
 20 words from `Ai::PeriodLook`: the country and years and what anyone in view wears, then "Nothing modern.",
 and "No guns in view" for a story about fighting); for one set today, the narration as context; drawn looks
-get neither; then the look notes. Until 2026-12-03 a long period description (the place, season, light and
+get neither; then the look notes. A shot with nobody in it (an object, a building) says "No people in
+view" and drops the era's clothes (`Scene#without_people`): told what "anyone in view" wears, FLUX klein put
+people round a microphone, a church and a villa (project 48). Until 2026-12-03 a long period description (the place, season, light and
 people in suits) and a "setting first" line went into every prompt, and all 16 pictures of project 47
 became the same crowd on a castle lawn. Every AI
 picture is then checked (`Ai::AiPictureCheck`, a small preview shown to gpt-4o-mini at high detail, about

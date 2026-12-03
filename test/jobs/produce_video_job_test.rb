@@ -75,7 +75,7 @@ class ProduceVideoJobTest < ActiveJob::TestCase
       @calls += 1
       raise @error if @error
 
-      Ai::PeriodLook::Result.new(text: "Greece, December 1922; naval officers in dark blue. Never: modern ships.",
+      Ai::PeriodLook::Result.new(text: "Greece, December 1922. Anyone in view wears naval dark blue. Nothing modern.",
                                  total_tokens: 600, cost_usd: BigDecimal("0.0002"))
     end
   end
@@ -86,9 +86,9 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     with_stubbed_new(Ai::PeriodLook, looks) { produce }
 
     @project.reload
-    assert_equal "Greece, December 1922; naval officers in dark blue. Never: modern ships.", @project.period_look
+    assert_equal "Greece, December 1922. Anyone in view wears naval dark blue. Nothing modern.", @project.period_look
     assert_equal BigDecimal("0.0002"), @project.api_usages.find_by!(operation: "period_look").cost_usd
-    assert_equal "Shot 2 Greece, December 1922; naval officers in dark blue. Never: modern ships.",
+    assert_equal "Shot 2 Greece, December 1922. No people in view. Nothing modern.",
                  @project.scenes.find_by(position: 2).suggested_ai_prompt
 
     with_stubbed_new(Ai::PeriodLook, looks) { ProduceVideoJob.new.send(:write_period_look, @project) }

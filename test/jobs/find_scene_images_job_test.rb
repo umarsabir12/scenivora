@@ -205,13 +205,13 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
 
   def run_job(commons: FakeSearch.new, pixabay: nil, planner: FakePlanner.new, videos: FakeVideoSearch.new,
               verifier: FakeVerifier.new, scout: FakeScout.new, articles: FakeArticles.new, director: nil,
-              categories: FakeCategories.new, pixabay_key: nil, pixabay_videos: FakeVideoSearch.new)
+              categories: FakeCategories.new, pixabay_key: nil, pixabay_videos: FakeVideoSearch.new, fingerprint: FakeFingerprint.new)
     with_pixabay_key(pixabay_key) do
       with_stubbed_method(Ai::Director, :enabled?, -> { !director.nil? }) do
         with_stubbed_new(Ai::Director, director) do
           with_stubbed_new(Media::CommonsCategoryImages, categories) do
             with_stubbed_new(Media::PixabayVideoSearch, pixabay_videos) do
-              run_services(commons:, pixabay:, planner:, videos:, verifier:, scout:, articles:)
+              run_services(commons:, pixabay:, planner:, videos:, verifier:, scout:, articles:, fingerprint:)
             end
           end
         end
@@ -228,7 +228,22 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
     ENV["PIXABAY_API_KEY"] = original
   end
 
-  def run_services(commons:, pixabay:, planner:, videos:, verifier:, scout:, articles:)
+  # Stands in for Media::ImageFingerprint: each picture looks different unless twins maps its URL to
+  # another's ({ url => same_as_url }).
+  class FakeFingerprint
+    def initialize(twins = {})
+      @twins = twins
+    end
+
+    # 256 bits, like the real fingerprint: different pictures land about 128 bits apart.
+    def call(media)
+      key = media.image_url.presence || "stored-#{media.id}"
+      Digest::SHA256.hexdigest(@twins[key] || key).to_i(16)
+    end
+  end
+
+  def run_services(commons:, pixabay:, planner:, videos:, verifier:, scout:, articles:, fingerprint: FakeFingerprint.new)
+    with_stubbed_new(Media::ImageFingerprint, fingerprint) do
     with_stubbed_new(Media::CommonsSearch, commons) do
       with_stubbed_new(Media::WikipediaArticleImages, articles) do
         with_stubbed_new(Media::CommonsVideoSearch, videos) do
@@ -243,6 +258,7 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
           end
         end
       end
+    end
     end
   end
 
@@ -813,6 +829,23 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
     selected = @project.reload.scenes.filter_map(&:selected_image).reject(&:filler?).map(&:image_url)
     assert_equal [ "https://img.example/same.jpg" ], selected
     assert @project.scenes.drop(1).all?(&:ai_suggested?)
+  end
+
+  test "the same picture under two file names and captions is used once (project 48's abdication document)" do
+    two_copies = Class.new do
+      def search(query, limit: 3)
+        number = query[/\d+/]
+        [ Media::ImageResult.new(provider: "wikimedia_commons", image_url: "https://img.example/copy-#{number}.jpg",
+                                 page_url: FindSceneImagesJobTest.file_page("copy-#{number}"), credit: "Archive", license: "CC0",
+                                 description: "Scan #{number} of a document") ]
+      end
+    end.new
+    twins = (2..10).to_h { |n| [ "https://img.example/copy-#{n}.jpg", "https://img.example/copy-1.jpg" ] }
+
+    run_job(commons: two_copies, planner: FakePlanner.new(subject_type: "historical_event"), fingerprint: FakeFingerprint.new(twins))
+
+    shown = @project.reload.scenes.filter_map(&:selected_image).reject(&:filler?)
+    assert_equal 1, shown.size
   end
 
   test "the same photograph uploaded twice, with the same caption, counts as one picture" do

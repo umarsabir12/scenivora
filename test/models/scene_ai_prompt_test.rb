@@ -34,6 +34,9 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     prompt = scene({ "visual_intent" => "An open book with pages showing handwritten notes about the Winter War." }).suggested_ai_prompt
 
     assert prompt.start_with?(Scene::TEXT_FREE_MOMENT)
+    assert scene({ "visual_intent" => "Close-up of the parliamentary record cover of the Act." }).suggested_ai_prompt
+      .start_with?(Scene::TEXT_FREE_MOMENT), "a cover has a title on it (project 48)"
+    assert_not scene({ "visual_intent" => "Snow-covered pine forest at dawn." }).suggested_ai_prompt.start_with?(Scene::TEXT_FREE_MOMENT)
   end
 
   test "a real person's picture is their moment, not an invented portrait" do
@@ -70,11 +73,23 @@ class SceneAiPromptTest < ActiveSupport::TestCase
   end
 
   test "the shot leads; a story set in the past adds only its short era tag, not the narration (project 47)" do
-    @project.update!(settings: @project.settings.merge("period_look" => "England, 1936: men in dark suits. Nothing modern."))
+    @project.update!(settings: @project.settings.merge("period_look" => "England, 1936. Anyone in view wears dark suits. Nothing modern."))
     prompt = scene({ "visual_intent" => "Show a vintage radio setup, symbolizing Edward's broadcast." },
                    text: "In his radio broadcast, Edward said “the woman I love.”").suggested_ai_prompt
 
-    assert_equal "A vintage radio setup. England, 1936: men in dark suits. Nothing modern.", prompt
+    assert_equal "A vintage radio setup. England, 1936. No people in view. Nothing modern.", prompt
+  end
+
+  test "a shot of an object or a place keeps people out; a shot of people keeps the era's clothes (project 48)" do
+    @project.update!(settings: @project.settings.merge(
+      "period_look" => "United Kingdom, 1936. Anyone in view wears tailored suits and cloche hats. Nothing modern."))
+
+    microphone = scene({ "visual_intent" => "Close-up of a vintage BBC microphone on a desk." }).suggested_ai_prompt
+    assert_equal "Close-up of a vintage BBC microphone on a desk. United Kingdom, 1936. No people in view. Nothing modern.", microphone
+
+    king = scene({ "visual_intent" => "Medium shot of a man speaking into a microphone." }).suggested_ai_prompt
+    assert_includes king, "Anyone in view wears tailored suits and cloche hats."
+    assert_not_includes king, "No people in view"
   end
 
   test "a story set today has no era tag, and the narration follows the shot as context" do

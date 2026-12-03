@@ -137,7 +137,7 @@ class Scene < ApplicationRecord
                     question\s+marks?|comparisons?|side[-\s]by[-\s]side|split[-\s]screen|title\s+cards?|
                     captions?|visual\s+(?:representation|metaphor)|alongside\s+(?:historical\s+)?accounts|
                     (?:service|military|war)\s+records?|citations?|certificates?|maps?|books?|notebooks?|
-                    diar(?:y|ies)|memoirs?|journals?|notes|pages?)\b/ix
+                    diar(?:y|ies)|memoirs?|journals?|notes|pages?|covers?|records?\s+of|acts?\s+of\s+parliament)\b/ix
     TEXT_FREE_MOMENT = "The people and place of this moment, with no newspapers, letters, signs or any writing in view:".freeze
 
     # What a drawn look can't show: writing and graphics (TEXT_SUBJECT), scans and X-rays. Project 46's
@@ -195,15 +195,27 @@ class Scene < ApplicationRecord
     end
 
     # The era tag after the shot for a story set in the past; for one set today, the narration (it names
-    # the place and time); a drawn look gets neither.
+    # the place and time); a drawn look gets neither. A shot with nobody in it (an object, a building)
+    # says "No people in view" and drops the era's clothes: told what "anyone in view" wears, FLUX klein
+    # put people in suits and hats around a microphone, a church and a villa (project 48).
     def with_context(prompt, narration: false)
       return prompt if drawn_look?
 
+      empty = !real_person? && !prompt.match?(Ai::ImageGenerator::PEOPLE_WORDS)
       period = project.period_look
-      return "#{prompt} #{period}" if period
-      return "#{prompt} Context: #{without_quotes(text)}" if narration
+      return "#{prompt} #{empty ? without_people(period) : period}" if period
+      return "#{prompt}#{" No people in view." if empty} Context: #{without_quotes(text)}" if narration
 
       prompt
+    end
+
+    # The era tag without its sentence on what people wear, then "No people in view." before the rest.
+    WEAR = /\b(?:anyone|wears?|wearing|dressed|clothes|clothing)\b/i
+
+    def without_people(period)
+      sentences = period.split(/(?<=\.)\s+/)
+      era, *rest = sentences.reject { |sentence| sentence.match?(WEAR) && !sentence.match?(/\ANothing modern/i) }
+      [ era, "No people in view.", *rest ].compact.join(" ")
     end
 
     def without_quotes(narration)

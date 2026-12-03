@@ -243,6 +243,14 @@ module Media
       output_path
     end
 
+    # A picture's middle 80%, evened out in brightness and shrunk to width × height grey pixels, one byte
+    # each, for Media::ImageFingerprint: a rescan with other margins or tint gives about the same pixels.
+    def grey_pixels(input_path, output_path, width:, height:)
+      ffmpeg!("-i", input_path, "-frames:v", "1", "-vf", "crop=iw*0.8:ih*0.8,format=gray,histeq,scale=#{width}:#{height}:flags=area",
+              "-f", "rawvideo", output_path)
+      File.binread(output_path)
+    end
+
     # One frame of a clip, `seconds` in, as a small JPEG: what the AI picture check looks at.
     def frame_at(video_path, output_path, seconds:, width: 512)
       ffmpeg!("-ss", format("%.2f", seconds), "-i", video_path, "-frames:v", "1", "-vf", "scale=#{width}:-2", "-q:v", "4", output_path)
