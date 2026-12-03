@@ -170,6 +170,14 @@ class Project < ApplicationRecord
   # Scene 1's narration ends this much before the clip does, so the voice never outlasts it and the
   # render never holds its last frame (StoryboardScenes splits a longer first paragraph).
   HOOK_MARGIN_MS = 500
+  # A Short's opening clip is 5 seconds (about $0.10): its first scene is kept under 4.5 s of narration,
+  # a quick hook, where a long video's may run to 9.5 s on a 10-second clip.
+  SHORT_HOOK_SECONDS = 5
+
+  # The longest scene 1's narration may run, so it fits the opening clip with HOOK_MARGIN_MS to spare.
+  def first_scene_max_ms
+    (short? ? SHORT_HOOK_SECONDS : HOOK_MAX_SECONDS) * 1000 - HOOK_MARGIN_MS
+  end
   # Draft (MiniMax H3 Lite, 768p): about $0.02 a second against Wan 3.0's $0.10, which made every
   # opening clip cost $1.00 once Runware's Wan discount ended (projects 44 to 48).
   HOOK_ENGINE_KEY = "runware-minimax-h3-lite".freeze

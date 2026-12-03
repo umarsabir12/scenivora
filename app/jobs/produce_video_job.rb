@@ -69,9 +69,8 @@ class ProduceVideoJob < ApplicationJob
     def build_storyboard(project)
       Scene.transaction do
         project.scenes.destroy_all
-        first_max_ms = Project::HOOK_MAX_SECONDS * 1000 - Project::HOOK_MARGIN_MS
         StoryboardScenes.new(project.latest_script.body, words_per_minute: project.words_per_minute, short: project.short?,
-                                                         first_max_ms: first_max_ms).scenes.each do |scene|
+                                                         first_max_ms: project.first_scene_max_ms).scenes.each do |scene|
           project.scenes.create!(position: scene.position, text: scene.text, start_ms: scene.start_ms,
                                  duration_ms: scene.duration_ms, search_query: Scene.query_for(scene.text))
         end

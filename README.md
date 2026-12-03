@@ -194,7 +194,7 @@ the page shows "Generating..." or "Starting..." until it starts.
      AI clip on Draft (MiniMax H3 Lite, 768p, `Project::HOOK_ENGINE_KEY`, about $0.02 a second; it was Wan 3.0
      at $1.00 a clip until 2026-12-03) that replaces scene 1's picture, 5 or 10 seconds: the shortest that
      covers scene 1's narration with half a second to spare (`Project::HOOK_MARGIN_MS`). Scene 1 is kept
-     under 9.5 seconds of narration: a longer first paragraph is split at a sentence, else a comma, else a
+     under 9.5 seconds of narration (4.5 in a Short, whose clip is 5 seconds, `Project#first_scene_max_ms`): a longer first paragraph is split at a sentence, else a comma, else a
      word (`StoryboardScenes` `first_max_ms`), so the voice never outlasts the clip. If the measured voice
      still runs longer, the render slows the clip to fill the scene, up to 1.6×, instead of freezing its
      last frame (`Media::Ffmpeg#video_clip` `stretch:`). The clip is in a look the app picks (`Project#ai_hook_look`): a drawn video's own look,

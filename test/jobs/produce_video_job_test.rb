@@ -275,6 +275,21 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     assert_equal "generating", @project.settings.dig("thumbnail", "status")
   end
 
+  test "a Short's scene 1 is kept under 4.5 seconds, so its opening clip is 5 seconds" do
+    @project.update!(target_length_minutes: "short")
+    opening = "In December 1936 a king gave up the throne of an empire, and he did it on the radio."
+    writer = FakeWriter.new
+    writer.define_singleton_method(:write) { |project| project.scripts.create!(body: "#{opening}\n\nThe crown passed on.", version: 1) }
+    @user.update!(credits_balance: 1_000)
+
+    produce(writer: writer, needs_ai: [])
+
+    first = @project.reload.scenes.first
+    assert_operator first.duration_ms, :<=, 4_500
+    assert_enqueued_with(job: GenerateHookJob, args: [ @project, Project::HOOK_ENGINE_KEY, 5, "768p",
+                                                       Project.hook_format(CreationModels.find("video", Project::HOOK_ENGINE_KEY), 5).last ])
+  end
+
   test "a long first paragraph is split so scene 1's narration fits the opening clip" do
     long_opening = "In December 1936 a king gave up the throne of an empire, and he did it on the radio. " \
                    "He spoke for less than seven minutes, and Britain listened in silence across every city and village. " \
