@@ -197,6 +197,67 @@ image:
     model: gpt-image-2.6-flare
     price: "$5 / $8 / $30 per million text-in / image-in / image-out tokens; measured $0.0285 for a 1536x864 thumbnail"
     credits_per_image: 10
+    tags: [Best at text, Thumbnails, Follows long prompts]
+    speed: 10
+  # Runware image models, tested 2026-12-04 with one thumbnail each (same prompt, a quoted title: all
+  # six spelled it right). Partner models: Runware's terms allow commercial use of their outputs. Prices
+  # are Runware's reported cost for that call; credits are about one per $0.003 (placeholder).
+  # sizes: [width, height] per shape; Nano Banana takes only fixed sizes.
+  - key: runware-nano-banana-2-1
+    name: All-rounder
+    product: Nano Banana 2.1 (Google)
+    tagline: Strong, natural photos and poster-like designs
+    provider: runware
+    model: "google:nano-banana@2.1"
+    price: "measured $0.0337 for a 1376x768 image"
+    credits_per_image: 12
+    tags: [Photoreal, Good with text]
+    speed: 10
+    sizes: { landscape: [ 1264, 848 ], portrait: [ 848, 1264 ], square: [ 1024, 1024 ], thumbnail: [ 1376, 768 ] }
+  - key: runware-flux-3-1
+    name: Photoreal
+    product: FLUX 3.1 Image (Black Forest Labs)
+    tagline: Rich, photographic detail for little
+    provider: runware
+    model: "bfl:flux@3.1-image"
+    price: "measured $0.015 for a 1344x768 image (Runware's 50% offer)"
+    credits_per_image: 5
+    tags: [Photoreal, Good value]
+    speed: 10
+    sizes: { landscape: [ 1344, 768 ], portrait: [ 768, 1344 ], square: [ 1024, 1024 ], thumbnail: [ 1344, 768 ] }
+  - key: runware-seedream-5-5
+    name: Vivid
+    product: Seedream 5.5 (ByteDance)
+    tagline: Vivid colour and fine detail
+    provider: runware
+    model: "bytedance:seedream@5.5"
+    price: "measured $0.02 for a 1344x768 image"
+    credits_per_image: 7
+    tags: [Vivid, Illustration]
+    speed: 19
+    sizes: { landscape: [ 1344, 768 ], portrait: [ 768, 1344 ], square: [ 1024, 1024 ], thumbnail: [ 1344, 768 ] }
+  - key: runware-ideogram-4-6
+    name: Design
+    product: Ideogram 4.6
+    tagline: Clean layouts, posters and logos with text
+    provider: runware
+    model: "ideogram:4.6@0"
+    price: "measured $0.06 for a 1344x768 image (its list price says $0.008)"
+    credits_per_image: 20
+    tags: [Best at text, Posters, Logos]
+    speed: 16
+    sizes: { landscape: [ 1344, 768 ], portrait: [ 768, 1344 ], square: [ 1024, 1024 ], thumbnail: [ 1344, 768 ] }
+  - key: runware-flux-3-klein
+    name: Fast
+    product: FLUX 3 Klein (Black Forest Labs)
+    tagline: Quick drafts for almost nothing
+    provider: runware
+    model: "bfl:flux@3-image-klein"
+    price: "measured $0.0024 for a 1344x768 image"
+    credits_per_image: 1
+    tags: [Fastest, Cheapest]
+    speed: 7
+    sizes: { landscape: [ 1344, 768 ], portrait: [ 768, 1344 ], square: [ 1024, 1024 ], thumbnail: [ 1344, 768 ] }
 
 speech:
   - key: openai-tts-1

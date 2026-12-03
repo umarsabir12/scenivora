@@ -20,6 +20,8 @@ module Ai
       # signature" in the prompt, so this much is cut off every edge (the marks seen sat in the
       # bottom 6%). Renders zoom in further than this anyway.
       BORDER_TRIM = 0.07
+      # Only FLUX.2 klein 4B leaves those marks; trimming other models would cut into a thumbnail's title.
+      TRIMMED_MODELS = [ DEFAULT_MODEL ].freeze
       # Tries when Runware is busy, waiting about 5, then 10, then 15 seconds between them (plus up to
       # 5 at random, so images started together don't all come back at once).
       MAX_ATTEMPTS = 4
@@ -29,9 +31,11 @@ module Ai
       attr_reader :model
 
       # client: anything with post(tasks) returning [HTTP status, parsed body] (tests).
-      # ffmpeg: what trims the border (tests). wait: how to wait between tries (tests).
-      def initialize(model: nil, client: nil, ffmpeg: Media::Ffmpeg.new, wait: ->(seconds) { sleep(seconds) })
+      # ffmpeg: what trims the border (tests). wait: how to wait between tries (tests). sizes: the
+      # model's own [width, height] per shape (config/creation_models.yml), else SIZES.
+      def initialize(model: nil, client: nil, ffmpeg: Media::Ffmpeg.new, wait: ->(seconds) { sleep(seconds) }, sizes: nil)
         @model = model.presence || ENV.fetch("RUNWARE_IMAGE_MODEL", DEFAULT_MODEL)
+        @sizes = sizes ? sizes.to_h { |shape, size| [ shape.to_sym, size ] } : SIZES
         @client = client
         @ffmpeg = ffmpeg
         @wait = wait
@@ -39,7 +43,7 @@ module Ai
 
       # Returns [image bytes, content type, cost in USD].
       def generate(prompt:, shape:)
-        width, height = SIZES.fetch(shape)
+        width, height = @sizes.fetch(shape) { SIZES.fetch(shape) }
         body = post_until_free(
           taskType: "imageInference", model: model, positivePrompt: prompt, width: width, height: height,
           outputType: "base64Data", outputFormat: "JPG", includeCost: true, numberResults: 1
@@ -49,7 +53,8 @@ module Ai
         item = Array(body["data"]).first || {}
         raise Ai::Error, "Provider returned no image" if item["imageBase64Data"].blank?
 
-        [ trim_border(Base64.decode64(item["imageBase64Data"])), "image/jpeg", item["cost"].to_d.round(6) ]
+        image = Base64.decode64(item["imageBase64Data"])
+        [ TRIMMED_MODELS.include?(model) ? trim_border(image) : image, "image/jpeg", item["cost"].to_d.round(6) ]
       end
 
       private

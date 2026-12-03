@@ -101,11 +101,14 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     steps = css_select("form p.studio-mono").map(&:text).grep(/\A0\d —/).map(&:squish)
     assert_equal [ "01 — Describe the picture", "02 — Look", "03 — Shape", "04 — Engine the AI model that makes it" ], steps
     assert_select "details summary [data-image-studio-target=lookName]", "Documentary photo"
+    assert_select "[data-image-studio-target=engineCard]", CreationModels.for("image").size
     assert_select "[data-key=openai-gpt-image-1-mini]" do
       assert_select "input[type=radio][name=?][checked]", "creation[model_key]"
-      assert_select "span", text: /Standard image · GPT Image 2\.6 Flare/
+      assert_select "span", text: "GPT Image 2.6 Flare"
+      assert_select "span", text: "Best at text"
       assert_select "span", text: "10"
     end
+    assert_select "[data-key=runware-flux-3-klein] span", text: "FLUX 3 Klein (Black Forest Labs)"
     assert_select "#history-heading", "Your images"
     assert_select "[data-image-studio-target=total]", text: "10"
     assert_select "input[type=radio][name=?][value='1536x864']", "creation[options][size]"

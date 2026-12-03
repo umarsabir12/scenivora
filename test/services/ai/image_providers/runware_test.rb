@@ -168,4 +168,23 @@ class Ai::ImageProviders::RunwareTest < ActiveSupport::TestCase
     assert_equal "runware:400@2", http.tasks.sole[:model]
     assert_equal "runware:400@2", result.model
   end
+
+  test "a Studio model uses its own sizes, and only FLUX.2 klein 4B is trimmed" do
+    http = FakeHttp.new(image_body)
+    sizes = { "thumbnail" => [ 1376, 768 ], "square" => [ 1024, 1024 ] }
+
+    result = Ai::ImageGenerator.new(provider: "runware", model: "google:nano-banana@2.1", client: http, ffmpeg: FakeFfmpeg.new,
+                                    sizes: sizes).call(prompt: "x", size: Ai::ImageGenerator::THUMBNAIL_SIZE)
+
+    assert_equal [ 1376, 768 ], http.tasks.sole.values_at(:width, :height)
+    assert_equal JPG, result.image, "no border cut off: it would cut into a thumbnail's title"
+  end
+
+  test "the six Image studio models are listed, each with a Runware or OpenAI model and a credit price" do
+    models = CreationModels.for("image")
+
+    assert_equal 6, models.size
+    assert models.all? { |model| model.credits_per_image.to_i.positive? && model.tags.present? && model.speed }
+    assert models.select { |model| model.provider == "runware" }.all? { |model| model.sizes.keys.sort == %w[landscape portrait square thumbnail] }
+  end
 end

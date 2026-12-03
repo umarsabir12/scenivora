@@ -96,7 +96,7 @@
               <%= studio_change_tag %>
             </summary>
             <div class="<%= StudioHelper::STUDIO_ROW_BODY %>" data-action="change->image-studio#closeRow">
-              <div class="grid grid-cols-2 gap-2 xl:grid-cols-4">
+              <div class="grid grid-cols-2 gap-2 xl:grid-cols-3">
               <% @models.each do |entry| %>
                 <label class="flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]"
                        data-image-studio-target="engineCard" data-key="<%= entry.key %>" data-label="<%= [ entry.name, entry.product ].compact.join(" · ") %>">
@@ -104,9 +104,15 @@
                   <span class="studio-mono text-[10px] uppercase tracking-[.2em] text-[#f4b545]"><%= entry.name %></span>
                   <% if entry.product %><span class="text-sm font-semibold text-zinc-100"><%= entry.product %></span><% end %>
                   <% if entry.tagline %><span class="text-xs leading-snug text-zinc-500"><%= entry.tagline %></span><% end %>
-                  <span class="mt-auto border-t border-white/5 pt-2">
-                    <span class="studio-display text-2xl font-extrabold leading-none text-white"><%= entry.credits_per_image %></span>
-                    <span class="text-xs text-zinc-400">credits per image</span>
+                  <% if entry.tags.present? %>
+                    <span class="flex flex-wrap gap-1">
+                      <% entry.tags.each do |tag| %><span class="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-zinc-300"><%= tag %></span><% end %>
+                    </span>
+                  <% end %>
+                  <span class="mt-auto flex items-end justify-between gap-2 border-t border-white/5 pt-2">
+                    <span><span class="studio-display text-2xl font-extrabold leading-none text-white"><%= entry.credits_per_image %></span>
+                      <span class="text-xs text-zinc-400"><%= "credit".pluralize(entry.credits_per_image) %> per image</span></span>
+                    <% if entry.speed %><span class="studio-mono text-[10px] text-zinc-500">~<%= entry.speed %> s</span><% end %>
                   </span>
                 </label>
               <% end %>

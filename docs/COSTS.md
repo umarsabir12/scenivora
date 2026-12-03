@@ -91,6 +91,10 @@ length, or several hundred scripts with no voice-over.
   2026-12-01): $5 / $8 / $30 per million text-in / image-in / image-out tokens. **Measured $0.0285** for one
   1536×864 YouTube thumbnail with a title, cinematic look, in 10 seconds (2026-12-04). The title came out
   crisp and correctly spelled.
+- **Runware engines, one test thumbnail each (2026-12-04, same prompt with a quoted title, $0.131 in all):**
+  FLUX 3 Klein $0.0024 (7 s), FLUX 3.1 Image $0.015 (10 s, Runware's 50% offer), Seedream 5.5 $0.02 (19 s),
+  Nano Banana 2.1 $0.0337 at 1376×768 (10 s), Ideogram 4.6 $0.06 (16 s; Runware lists $0.008). All spelled
+  the title right; Seedream's subject covered part of it.
 
 ## Opening clip
 

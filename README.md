@@ -735,9 +735,13 @@ step headings are in `StudioHelper`.
     row), a speed slider, then the engine; the
     monitor's waveform moves while a sample plays, and it shows the voice, speed, characters,
     estimated length (about 150 words a minute) and cost. Results are cards with the player.
-  - **Image studio:** OpenAI `gpt-image-2.6-flare` (since 2026-12-04; `gpt-image-1-mini` until OpenAI shut it
-    down on 2026-12-01), shown as "Standard image · GPT Image 2.6 Flare", 10 credits per image (placeholder;
-    measured $0.0285). One of the looks (below), size landscape, portrait, square or **YouTube thumbnail**
+  - **Image studio:** six engines to pick from (since 2026-12-04), as cards with "best for" tags, speed and
+    credits (`config/creation_models.yml`): GPT Image 2.6 Flare (OpenAI direct, `gpt-image-1-mini` until OpenAI
+    shut it down on 2026-12-01; best at text, 10 credits), and through Runware Nano Banana 2.1 (Google, 12),
+    FLUX 3.1 Image (5), Seedream 5.5 (ByteDance, 7), Ideogram 4.6 (20) and FLUX 3 Klein (1). Each was tested with
+    one thumbnail; all six spelled the title right. Runware's terms allow commercial use of these partner
+    models' images. A Runware model sends its own sizes per shape (Nano Banana takes only fixed sizes, 1376×768
+    for 16:9), and only the old FLUX.2 klein 4B has its border trimmed. One of the looks (below), size landscape, portrait, square or **YouTube thumbnail**
     (1536×864, 16:9): the one shape that may carry words, a short title the user puts in quotes, drawn big and
     bold (`Ai::ImageGenerator::THUMBNAIL_RULES`). A description up to 1,000 characters. The page is a studio like
     Video studio's (`creations/_image_studio`, `image_studio_controller.js`): describe the picture,

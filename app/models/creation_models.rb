@@ -4,7 +4,7 @@ module CreationModels
 
   Model = Data.define(:key, :name, :provider, :model, :price, :credits_per_1000_characters, :credits_per_image,
                       :credits_per_second, :credits_per_second_with_sound, :durations, :sizes, :audio, :sound_setting,
-                      :settings, :picture_sets_size, :picture_drops_size, :product, :tagline) do
+                      :settings, :picture_sets_size, :picture_drops_size, :product, :tagline, :tags, :speed) do
     # Video models: the qualities offered, e.g. ["720p", "1080p"].
     def qualities = sizes.to_h.keys
 
