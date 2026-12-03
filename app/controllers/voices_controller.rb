@@ -27,6 +27,9 @@ class VoicesController < ApplicationController
     track.error = nil
     track.confirmed_at = nil
     track.save!
+    # The voice made here is the video's narrator, so Finish my video keeps it instead of making
+    # (and paying for) it again in the storyboard pop-up's voice.
+    @project.update!(voice_name: track.voice_name)
 
     GenerateVoiceJob.perform_later(track)
     redirect_to project_voice_path(@project)

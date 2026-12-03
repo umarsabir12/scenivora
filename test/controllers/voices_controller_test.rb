@@ -73,6 +73,14 @@ class VoicesControllerTest < ActionDispatch::IntegrationTest
     assert track.pending?
   end
 
+  test "the voice made here becomes the video's narrator, so Finish keeps it" do
+    @project.update!(voice_name: "onyx")
+
+    post project_voice_url(@project), params: { audio_track: { voice_name: "nova", speed: "1.0" } }, as: :turbo_stream
+
+    assert_equal "nova", @project.reload.narrator
+  end
+
   test "retry and regenerate reuse the stored voice when no settings are sent" do
     @project.create_voice_track!(kind: "voice", voice_name: "onyx", speed: 0.95, status: "failed", error: "boom")
 
