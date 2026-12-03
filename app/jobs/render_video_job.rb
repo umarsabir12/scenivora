@@ -39,7 +39,7 @@ class RenderVideoJob < ApplicationJob
             path = File.join(dir, format("video-%03d", video_sources.size + 1))
             media.stored_file? ? write_blob(media.file, path) : Media::Download.to_file(media.image_url, path, max_bytes: MAX_VIDEO_BYTES)
           end
-          ffmpeg.video_clip(source, media.clip_start_ms.to_i, frames_for(scene), clip_path, fps: FPS)
+          ffmpeg.video_clip(source, media.clip_start_ms.to_i, frames_for(scene), clip_path, fps: FPS, stretch: media.ai?)
         else
           image_path = fetch_image(media, File.join(dir, format("image-%03d", index + 1)))
           ffmpeg.still_clip(image_path, frames_for(scene), clip_path, fps: FPS, zoom_in: index.even?)

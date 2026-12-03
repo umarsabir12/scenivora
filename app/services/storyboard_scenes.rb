@@ -13,15 +13,18 @@ class StoryboardScenes
 
   Scene = Data.define(:position, :text, :start_ms, :duration_ms)
 
-  # short: a Short's faster pace (SHORT_MAX_WORDS, SHORT_WORDS_PER_PIECE).
-  def initialize(text, words_per_minute: Project::WORDS_PER_MINUTE, short: false)
+  # short: a Short's faster pace (SHORT_MAX_WORDS, SHORT_WORDS_PER_PIECE). first_max_ms: the longest the
+  # first scene may run, so its narration fits the opening clip; a longer one is split.
+  def initialize(text, words_per_minute: Project::WORDS_PER_MINUTE, short: false, first_max_ms: nil)
     @text = text.to_s
     @words_per_minute = words_per_minute
+    @first_max_words = first_max_ms && (first_max_ms * words_per_minute / 60_000.0).floor
     @max_words, @words_per_piece = short ? [ SHORT_MAX_WORDS, SHORT_WORDS_PER_PIECE ] : [ MAX_WORDS, WORDS_PER_PIECE ]
   end
 
   def scenes
     texts = @text.split(PARAGRAPH_BREAK).map(&:squish).reject(&:empty?).flat_map { |paragraph| pieces(paragraph) }
+    texts = fit_first(texts.first) + texts.drop(1) if @first_max_words && texts.any?
     start_ms = 0
     texts.each_with_index.map do |text, index|
       duration = self.class.estimated_ms(text, words_per_minute: @words_per_minute)
@@ -41,6 +44,29 @@ class StoryboardScenes
   end
 
   private
+    # The first scene cut to @first_max_words: whole sentences while they fit, else up to the last comma
+    # that fits, else whole words. The rest becomes the next scene.
+    def fit_first(text)
+      words = text.split
+      return [ text ] if words.size <= @first_max_words
+
+      sentences = text.split(SENTENCE_BOUNDARY)
+      kept = sentences.each_with_object([]) do |sentence, taken|
+        break taken if (taken + [ sentence ]).join(" ").split.size > @first_max_words
+
+        taken << sentence
+      end
+      head = if kept.any?
+        kept.join(" ")
+      else
+        limit = words.first(@first_max_words).join(" ")
+        comma = limit.rindex(",")
+        comma && comma > limit.length / 3 ? limit[0..comma] : limit
+      end
+      rest = text.delete_prefix(head).squish
+      rest.empty? ? [ head ] : [ head, *pieces(rest) ]
+    end
+
     def pieces(paragraph)
       return [ paragraph ] if paragraph.split.size <= @max_words
 

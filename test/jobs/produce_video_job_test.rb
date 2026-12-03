@@ -56,8 +56,10 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     assert_equal "In December 1922 HMS Calypso reached Corfu.", scenes.first.text
     assert_equal [ 0, 2_710 ], scenes.first(2).map(&:start_ms)
     assert_equal [ 2, 4 ], scenes.select(&:ai_generating?).map(&:position)
-    assert_equal 100 - 2 * CreditPricing.ai_image, @user.reload.credits_balance
+    clip_credits = Project.hook_format(CreationModels.find("video", Project::HOOK_ENGINE_KEY), 5).last
+    assert_equal 100 - 2 * CreditPricing.ai_image - clip_credits, @user.reload.credits_balance
     assert_enqueued_jobs 2, only: GenerateSceneImageJob
+    assert_enqueued_jobs 1, only: GenerateHookJob
   end
 
   # Stands in for Ai::PeriodLook, counting its calls.
@@ -190,9 +192,19 @@ class ProduceVideoJobTest < ActiveJob::TestCase
 
     produce(writer: writer, needs_ai: (1..count).to_a)
 
-    # Scene 1 waits for the opening clip; when that can't be paid for, it gets its AI image after all.
+    # Scene 1 waits for the opening clip; every other scene gets its AI image.
     generating = @project.reload.scenes.select(&:ai_generating?).map(&:position)
-    assert_equal (1..count).to_a, generating
+    assert_equal (2..count).to_a, generating
+    assert_nil @project.settings.dig("production", "note")
+    assert_enqueued_jobs 1, only: GenerateHookJob
+  end
+
+  test "when the opening clip can't be paid for, scene 1 gets its AI image after all" do
+    @user.update!(credits_balance: 2 * CreditPricing.ai_image)
+
+    produce(needs_ai: [ 1, 2 ])
+
+    assert_equal [ 1, 2 ], @project.reload.scenes.select(&:ai_generating?).map(&:position)
     assert_equal "No opening clip: not enough credits.", @project.settings.dig("production", "note")
   end
 
@@ -243,20 +255,38 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     assert @project.producing?
   end
 
-  test "every video gets a 10-second opening clip on its engine, charged and queued; scene 1 gets no AI image" do
+  test "every video gets an opening clip on MiniMax, as long as scene 1's narration, charged and queued" do
     @user.update!(credits_balance: 1_000)
     @project.update!(ai_thumbnail: "1")
 
     produce(needs_ai: [ 1, 2 ])
 
     @project.reload
+    assert_equal "runware-minimax-h3-lite", Project::HOOK_ENGINE_KEY
     assert_equal [ 2 ], @project.scenes.select(&:ai_generating?).map(&:position)
-    seconds, quality, hook_credits = Project.hook_format(CreationModels.find("video", Project::HOOK_ENGINE_KEY))
-    assert_equal [ 10, "720p" ], [ seconds, quality ]
+    first = @project.scenes.first
+    assert_operator first.duration_ms, :<=, 5_000, "a short first scene"
+    seconds, quality, hook_credits = Project.hook_format(CreationModels.find("video", Project::HOOK_ENGINE_KEY), 5)
+    assert_equal [ 5, "768p" ], [ seconds, quality ]
     assert_equal 1_000 - CreditPricing.ai_image * 2 - hook_credits, @user.reload.credits_balance
-    assert_enqueued_with(job: GenerateHookJob, args: [ @project, Project::HOOK_ENGINE_KEY, 10, "720p", hook_credits ])
+    assert_enqueued_with(job: GenerateHookJob, args: [ @project, Project::HOOK_ENGINE_KEY, 5, "768p", hook_credits ])
     assert_enqueued_jobs 1, only: GenerateThumbnailJob
     assert_equal "generating", @project.settings.dig("hook", "status")
     assert_equal "generating", @project.settings.dig("thumbnail", "status")
+  end
+
+  test "a long first paragraph is split so scene 1's narration fits the opening clip" do
+    long_opening = "In December 1936 a king gave up the throne of an empire, and he did it on the radio. " \
+                   "He spoke for less than seven minutes, and Britain listened in silence across every city and village. " \
+                   "Then he left the country that same night."
+    writer = FakeWriter.new
+    writer.define_singleton_method(:write) { |project| project.scripts.create!(body: "#{long_opening}\n\nThe crown passed to his brother.", version: 1) }
+
+    produce(writer: writer, needs_ai: [])
+
+    first = @project.reload.scenes.first
+    assert_operator first.duration_ms, :<=, Project::HOOK_MAX_SECONDS * 1000 - Project::HOOK_MARGIN_MS
+    assert first.text.start_with?("In December 1936")
+    assert_equal "#{long_opening} The crown passed to his brother.", @project.scenes.map(&:text).join(" ")
   end
 end

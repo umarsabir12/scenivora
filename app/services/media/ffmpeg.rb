@@ -23,6 +23,8 @@ module Media
     CROP_FROM_TOP = 0.35
     # Video is trimmed by this fraction on every edge, which cuts most corner logos and timecodes.
     VIDEO_EDGE_TRIM = 0.05
+    # The most an AI clip is slowed to fill its scene; past it, its last frame holds for the rest.
+    MAX_STRETCH = 1.6
     # A scene longer than MAX_SHOT_SECONDS is cut into shots of MIN_SHOT_SECONDS to MAX_SHOT_SECONDS:
     # a picture holding for 10 seconds feels slow. A still cuts between a wide view, a close-up and a
     # pan; footage cuts to a later part of the clip.
@@ -156,7 +158,16 @@ module Media
     # channel banners sit, and most corner logos. If the source runs out first, its last frame is held.
     # The clip is silent: the narration is added in the final pass.
     # A long scene cuts forward through the footage between shots, when the source runs long enough.
-    def video_clip(source, start_ms, frames, output_path, fps:)
+    # stretch: for an AI clip (the opening clip) that runs shorter than its scene, slow it down to fill
+    # the scene, up to MAX_STRETCH, instead of holding its last frame while the narration goes on.
+    def video_clip(source, start_ms, frames, output_path, fps:, stretch: false)
+      if stretch
+        available_ms = duration_ms(source) - start_ms
+        needed_ms = frames * 1000.0 / fps
+        factor = (needed_ms / available_ms).clamp(1.0, MAX_STRETCH) if available_ms.positive?
+        return video_shot(source, start_ms, frames, output_path, fps: fps, slow: factor || 1.0)
+      end
+
       lengths = self.class.shot_frames(frames, fps)
       jump_ms = lengths.one? ? 0 : footage_jump_ms(source, start_ms, frames, fps, lengths.size)
       return video_shot(source, start_ms, frames, output_path, fps: fps) if jump_ms.zero?
@@ -338,10 +349,10 @@ module Media
         jump_ms >= MIN_JUMP_MS ? jump_ms : 0
       end
 
-      def video_shot(source, start_ms, frames, output_path, fps:)
+      def video_shot(source, start_ms, frames, output_path, fps:, slow: 1.0)
         keep = 1 - 2 * VIDEO_EDGE_TRIM
         seconds = format("%.3f", frames.to_f / fps)
-        filter = "fps=#{fps},crop=iw*#{keep}:ih*#{keep}," \
+        filter = "#{"setpts=#{format("%.4f", slow)}*PTS," if slow > 1.0}fps=#{fps},crop=iw*#{keep}:ih*#{keep}," \
                  "scale=#{@width}:#{@height}:force_original_aspect_ratio=increase:flags=lanczos," \
                  "crop=#{@width}:#{@height},setsar=1,eq=contrast=1.05:saturation=0.92," \
                  "tpad=stop_mode=clone:stop_duration=#{seconds},format=yuv420p"

@@ -85,6 +85,13 @@ length, or several hundred scripts with no voice-over.
 - **Measured on a 10-scene project (Panama Canal):** the whole fetch, including planner, relevance
   check, picture checks and second chance, cost $0.0145 and took about 3.5 minutes.
 
+## Opening clip
+
+- **Since 2026-12-03 on Draft (MiniMax H3 Lite, 768p): about $0.10 for 5 seconds, $0.20 for 10** (measured
+  $0.10 per 5 s on four Video studio clips, with Runware's 50% promotion). It was Wan 3.0 at 720p: $1.00 per
+  10-second clip once the Wan discount ended, about 85% of every video's cost (projects 44 to 48, $6.40 of
+  $9.95 spent from 28 Nov to 2 Dec). The clip is now as long as scene 1's narration, usually 5 seconds.
+
 ## AI scene images
 
 - **On 2026-12-01 realistic looks (photo, cinematic, vintage) moved to `gpt-image-1-mini` ($0.0131 an

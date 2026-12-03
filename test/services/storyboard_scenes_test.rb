@@ -31,6 +31,21 @@ class StoryboardScenesTest < ActiveSupport::TestCase
     assert_equal paragraph, short.map(&:text).join(" ")
   end
 
+  test "a first scene longer than the opening clip is cut to fit, at a sentence, else a comma, else a word" do
+    two = "The king spoke on the radio that night. Britain listened in silence."
+    assert_equal [ "The king spoke on the radio that night.", "Britain listened in silence." ],
+                 StoryboardScenes.new(two, first_max_ms: 4_000).scenes.map(&:text)
+
+    one = "In a broadcast heard across the whole empire on a cold December night in 1936, the former king explained " \
+          "slowly and carefully why he could not carry the heavy burden of the crown without the woman he loved"
+    parts = StoryboardScenes.new(one, first_max_ms: 9_500).scenes.map(&:text)
+    assert_equal "In a broadcast heard across the whole empire on a cold December night in 1936,", parts.first
+    assert_equal one, parts.join(" ")
+    assert_operator StoryboardScenes.estimated_ms(parts.first), :<=, 9_500
+
+    assert_equal [ two ], StoryboardScenes.new(two, first_max_ms: 9_500).scenes.map(&:text), "a first scene that fits stays whole"
+  end
+
   test "a very short paragraph still gets a couple of seconds" do
     assert_equal StoryboardScenes::MIN_DURATION_MS, StoryboardScenes.new("Calypso.").scenes.first.duration_ms
   end

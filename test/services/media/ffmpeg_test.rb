@@ -42,6 +42,21 @@ class Media::FfmpegTest < ActiveSupport::TestCase
     end
   end
 
+  test "an AI clip shorter than its scene is slowed to fill it, not frozen on its last frame" do
+    ffmpeg = Media::Ffmpeg.new(width: 320, height: 180)
+    Dir.mktmpdir do |dir|
+      clip = File.join(dir, "clip.mp4")
+      ffmpeg.send(:ffmpeg!, "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24:duration=2", "-pix_fmt", "yuv420p", clip)
+
+      out = ffmpeg.video_clip(clip, 0, 60, File.join(dir, "out.mp4"), fps: 24, stretch: true)
+      assert_in_delta 2_500, ffmpeg.duration_ms(out), 100
+
+      last = ffmpeg.frame_at(out, File.join(dir, "a.jpg"), seconds: 2.35)
+      before = ffmpeg.frame_at(out, File.join(dir, "b.jpg"), seconds: 2.05)
+      assert_not_equal File.binread(last), File.binread(before), "still moving at the end"
+    end
+  end
+
   test "a picture fills the frame when its shape is close to the frame's, landscape or vertical" do
     wide = Media::Ffmpeg.new
     tall = Media::Ffmpeg.new(width: 1080, height: 1920)

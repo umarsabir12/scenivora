@@ -161,13 +161,18 @@ class Project < ApplicationRecord
 
   # Paid in credits when made (AI images aren't an option: every scene with no fitting real picture
   # gets one while credits last):
-  #   the opening clip: every video, long or Short, opens on a HOOK_MAX_SECONDS AI clip made on
-  #     HOOK_ENGINE_KEY, in a look the app picks (ai_hook_look). A choice on the form until 2026-12-01.
+  #   the opening clip: every video, long or Short, opens on an AI clip made on HOOK_ENGINE_KEY, as long
+  #     as scene 1's narration (5 or 10 s), in a look the app picks (ai_hook_look). A choice on the form
+  #     until 2026-12-01.
   #   ai_thumbnail:   whether to make an AI thumbnail; asked for on Publish, once the title is written
   HOOK_LOOK = "illustration".freeze
   HOOK_MAX_SECONDS = 10
-  # Balanced (Wan 3.0), the engine Video studio and films start on.
-  HOOK_ENGINE_KEY = Film::DEFAULT_MODEL_KEY
+  # Scene 1's narration ends this much before the clip does, so the voice never outlasts it and the
+  # render never holds its last frame (StoryboardScenes splits a longer first paragraph).
+  HOOK_MARGIN_MS = 500
+  # Draft (MiniMax H3 Lite, 768p): about $0.02 a second against Wan 3.0's $0.10, which made every
+  # opening clip cost $1.00 once Runware's Wan discount ended (projects 44 to 48).
+  HOOK_ENGINE_KEY = "runware-minimax-h3-lite".freeze
   # Scenes run about 10 seconds, so a video has about 6 a minute. The estimate's most AI images:
   # one for every scene, if no real picture fits any of them.
   SCENES_PER_MINUTE = 6
@@ -213,7 +218,8 @@ class Project < ApplicationRecord
     [ seconds, quality, seconds * engine.credits_per_second.to_h.fetch(quality, 0) ]
   end
 
-  # Charges for and queues the opening clip for scene 1, HOOK_MAX_SECONDS long (the storyboard shows its
+  # Charges for and queues the opening clip for scene 1, the engine's shortest length that covers the
+  # scene's narration with HOOK_MARGIN_MS to spare, at most HOOK_MAX_SECONDS (the storyboard shows its
   # progress from settings["hook"]). Returns a note when it was skipped, else nil. A scene about a
   # revered religious figure gets no clip.
   def start_ai_hook!
@@ -221,7 +227,7 @@ class Project < ApplicationRecord
     first = scenes.first or return
     return "No opening clip: the opening scene involves a revered figure." unless first.depiction == "normal"
 
-    seconds, quality, credits = self.class.hook_format(engine)
+    seconds, quality, credits = self.class.hook_format(engine, ((first.duration_ms + HOOK_MARGIN_MS) / 1000.0).ceil)
     user.charge_credits!(credits, reason: "ai_hook", project: self)
     merge_settings!({ "hook" => { "status" => "generating", "credits" => credits } })
     GenerateHookJob.perform_later(self, engine.key, seconds, quality, credits)

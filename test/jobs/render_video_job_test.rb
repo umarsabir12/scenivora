@@ -23,10 +23,10 @@ class RenderVideoJobTest < ActiveJob::TestCase
       output_path
     end
 
-    def video_clip(source, start_ms, frames, output_path, fps:)
+    def video_clip(source, start_ms, frames, output_path, fps:, stretch: false)
       raise @error if @error
 
-      @clips << { video: source, content: File.binread(source), start_ms: start_ms, frames: frames, fps: fps }
+      @clips << { video: source, content: File.binread(source), start_ms: start_ms, frames: frames, fps: fps, stretch: stretch }
       File.binwrite(output_path, "clip")
       output_path
     end
@@ -185,6 +185,7 @@ class RenderVideoJobTest < ActiveJob::TestCase
     first = ffmpeg.clips.first
     assert_equal "hook mp4", first[:content]
     assert_equal 0, first[:start_ms]
+    assert first[:stretch], "an AI clip shorter than its scene is slowed to fill it"
     assert_empty @downloads.grep(/hook/)
     assert @project.reload.rendered?
   end
