@@ -109,6 +109,9 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
       assert_select "span", text: "10"
     end
     assert_select "[data-key=runware-flux-3-klein] span", text: "FLUX 3 Klein (Black Forest Labs)"
+    # The console and the monitor sit side by side: the monitor is the form's own second column (an
+    # extra </div> in the engine cards once pushed it under the console).
+    assert_select "form#creation_form > aside", 1
     assert_select "#history-heading", "Your images"
     assert_select "[data-image-studio-target=total]", text: "10"
     assert_select "input[type=radio][name=?][value='1536x864']", "creation[options][size]"
