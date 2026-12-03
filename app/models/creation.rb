@@ -7,7 +7,8 @@ class Creation < ApplicationRecord
   # Styles the image and video tools offer; the generators add their safety rules (made-up people
   # only, no text or logos).
   IMAGE_STYLES = Ai::ImageGenerator::LOOKS
-  IMAGE_SIZES = { "1536x1024" => "Landscape", "1024x1536" => "Portrait", "1024x1024" => "Square" }.freeze
+  IMAGE_SIZES = { "1536x1024" => "Landscape", "1024x1536" => "Portrait", "1024x1024" => "Square",
+                  Ai::ImageGenerator::THUMBNAIL_SIZE => "YouTube thumbnail" }.freeze
   MAX_VIDEO_PROMPT = 1_000
   VIDEO_SHAPES = { "landscape" => "Landscape", "portrait" => "Portrait", "square" => "Square" }.freeze
   START_IMAGE_TYPES = %w[image/jpeg image/png image/webp].freeze

@@ -14,7 +14,7 @@ module Ai
       DEFAULT_MODEL = "runware:400@4".freeze # FLUX.2 [klein] 4B
       URL = "https://api.runware.ai/v1".freeze
       # Klein takes multiples of 16; 1344x768 is the nearest to 16:9 at about one megapixel.
-      SIZES = { landscape: [ 1344, 768 ], portrait: [ 768, 1344 ], square: [ 1024, 1024 ] }.freeze
+      SIZES = { landscape: [ 1344, 768 ], portrait: [ 768, 1344 ], square: [ 1024, 1024 ], thumbnail: [ 1344, 768 ] }.freeze
       OUT_OF_CREDITS = "insufficientCredits".freeze
       # Klein copies painters' signatures and faint watermarks into the corners, and ignores "no
       # signature" in the prompt, so this much is cut off every edge (the marks seen sat in the

@@ -110,7 +110,7 @@ class GenerateCreationJobTest < ActiveJob::TestCase
   end
 
   def image_creation
-    @user.update!(credits_balance: 10)
+    @user.update!(credits_balance: 20)
     Creation.start!(@user, kind: "image", model_key: "openai-gpt-image-1-mini", prompt: "A lighthouse at dawn",
                            options: { "style" => "illustration", "size" => "1024x1536" })
   end
@@ -130,7 +130,7 @@ class GenerateCreationJobTest < ActiveJob::TestCase
 
   test "a failed image refunds its credits" do
     creation = image_creation
-    assert_equal 5, @user.reload.credits_balance
+    assert_equal 10, @user.reload.credits_balance
 
     with_stubbed_new(Ai::ImageGenerator, FakeImages.new(error: Ai::Error.new("Rejected by the safety system."))) do
       GenerateCreationJob.perform_now(creation)
@@ -138,7 +138,7 @@ class GenerateCreationJobTest < ActiveJob::TestCase
 
     assert creation.reload.failed?
     assert_equal "Rejected by the safety system.", creation.error
-    assert_equal 10, @user.reload.credits_balance
+    assert_equal 20, @user.reload.credits_balance
   end
 
   class FakeVideos

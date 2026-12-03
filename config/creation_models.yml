@@ -187,14 +187,16 @@ video:
       1080p: 28
 
 image:
+  # The key keeps its first model's name because creations store it; the model is OpenAI's replacement
+  # for gpt-image-1-mini, which it shut down on 2026-12-01 (developers.openai.com/api/docs/deprecations).
   - key: openai-gpt-image-1-mini
     name: Standard image
-    product: GPT Image 1 Mini
-    tagline: Follows detailed descriptions closely
+    product: GPT Image 2.6 Flare
+    tagline: Follows detailed descriptions closely, and can write a short title
     provider: openai
-    model: gpt-image-1-mini
-    price: "about $0.013 per image (medium quality)"
-    credits_per_image: 5
+    model: gpt-image-2.6-flare
+    price: "$5 / $8 / $30 per million text-in / image-in / image-out tokens; measured $0.0285 for a 1536x864 thumbnail"
+    credits_per_image: 10
 
 speech:
   - key: openai-tts-1

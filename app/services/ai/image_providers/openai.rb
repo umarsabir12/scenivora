@@ -2,17 +2,20 @@ require "base64"
 
 module Ai
   module ImageProviders
-    # OpenAI's image API (gpt-image-1-mini). Called through Ai::ImageGenerator, which adds the style
+    # OpenAI's image API (gpt-image-2.6-flare; gpt-image-1-mini until OpenAI shut it down on 2026-12-01). Called through Ai::ImageGenerator, which adds the style
     # rules; this class only makes the image and works out its cost.
     class Openai
       NAME = "openai".freeze
-      DEFAULT_MODEL = "gpt-image-1-mini".freeze
-      # The sizes gpt-image-1-mini makes, by shape.
-      SIZES = { landscape: "1536x1024", portrait: "1024x1536", square: "1024x1024" }.freeze
+      DEFAULT_MODEL = "gpt-image-2.6-flare".freeze
+      # The sizes made for each shape. 2.6 takes custom sizes in multiples of 16, so a thumbnail is a
+      # true 16:9.
+      SIZES = { landscape: "1536x1024", portrait: "1024x1536", square: "1024x1024", thumbnail: "1536x864" }.freeze
       QUALITY = "medium".freeze
 
-      # USD per one million tokens, from OpenAI's pricing page (checked 2026-10-26).
+      # USD per one million tokens, from OpenAI's pricing page (2.6 checked 2026-12-04).
       PRICING_PER_MILLION = {
+        "gpt-image-2.6-flare" => { text_input: 5.00, image_input: 8.00, image_output: 30.00 },
+        "gpt-image-2.6-sunburst" => { text_input: 5.00, image_input: 8.00, image_output: 30.00 },
         "gpt-image-1-mini" => { text_input: 2.00, image_input: 2.50, image_output: 8.00 }
       }.freeze
 

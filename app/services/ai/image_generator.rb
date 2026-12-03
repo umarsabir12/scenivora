@@ -13,8 +13,17 @@ module Ai
 
     # The sizes callers ask for (OpenAI's names, kept since creations store them), by shape. Each
     # provider makes its own nearest size for the shape.
-    SIZES = { "1536x1024" => :landscape, "1024x1536" => :portrait, "1024x1024" => :square }.freeze
+    SIZES = { "1536x1024" => :landscape, "1024x1536" => :portrait, "1024x1024" => :square, "1536x864" => :thumbnail }.freeze
     SIZE = "1536x1024".freeze # landscape, closest to 16:9
+    # Image studio's YouTube thumbnail: 16:9, made to be read small, and the one shape that may carry
+    # words: a short title the user puts in quotes (THUMBNAIL_RULES).
+    THUMBNAIL_SIZE = "1536x864".freeze
+    THUMBNAIL_RULES = "A YouTube thumbnail: one bold, clear focal subject large in the frame, strong contrast and " \
+                      "saturated colour, uncluttered, still readable when shown small on a phone. If the description " \
+                      "puts words in quotes, show exactly those words once as a big, bold, clean title in at most five " \
+                      "words; otherwise no text. No logos, watermarks or signatures.".freeze
+    # The sentences of the style rules that forbid all writing, dropped for a thumbnail.
+    NO_WRITING = /(?:Never draw words[^.]*\.|No text, captions[^.]*\.|any note,[^.]*\.)/
 
     # The looks a user can pick, for Image studio and for a video's AI images. Keys are stored on
     # creations and projects, so don't rename one. "illustration" is the oil painting.
@@ -143,9 +152,12 @@ module Ai
         end
       rules = "#{ANONYMOUS_RULE} #{rules}" if FACE_RULE_STYLES.include?(style) && prompt.match?(PEOPLE_WORDS) && !real_person
       shape = SIZES.fetch(size) { raise ArgumentError, "Unknown image size: #{size}" }
+      thumbnail = shape == :thumbnail
+      rules = "#{rules.gsub(NO_WRITING, "").squish} #{THUMBNAIL_RULES}" if thumbnail
 
       lead = STYLE_LEADS[style] || ("Illustration in the style described below:" if style == CUSTOM_LOOK)
-      subject = [ (lead && "#{WORDLESS_LEAD} #{lead[0].downcase}#{lead[1..]}"), prompt.strip ].compact.join(" ")
+      lead = "#{WORDLESS_LEAD} #{lead[0].downcase}#{lead[1..]}" if lead && !thumbnail
+      subject = [ lead, prompt.strip ].compact.join(" ")
       image, content_type, cost_usd = @provider.generate(prompt: "#{subject}\n\n#{rules}", shape: shape)
       Result.new(image: image, content_type: content_type, provider: @provider.class::NAME, model: @provider.model,
                  cost_usd: cost_usd)

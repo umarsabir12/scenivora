@@ -12,7 +12,8 @@ export default class extends Controller {
   static SHAPES = {
     "1536x1024": { ratio: "3 / 2", width: "100%", label: "Landscape · 3:2" },
     "1024x1536": { ratio: "2 / 3", width: "46%", label: "Portrait · 2:3" },
-    "1024x1024": { ratio: "1 / 1", width: "68%", label: "Square · 1:1" }
+    "1024x1024": { ratio: "1 / 1", width: "68%", label: "Square · 1:1" },
+    "1536x864": { ratio: "16 / 9", width: "100%", label: "YouTube thumbnail · 16:9" }
   }
 
   connect() {

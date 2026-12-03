@@ -85,6 +85,13 @@ length, or several hundred scripts with no voice-over.
 - **Measured on a 10-scene project (Panama Canal):** the whole fetch, including planner, relevance
   check, picture checks and second chance, cost $0.0145 and took about 3.5 minutes.
 
+## Image studio
+
+- **Since 2026-12-04 on OpenAI `gpt-image-2.6-flare`** (its replacement for `gpt-image-1-mini`, shut down
+  2026-12-01): $5 / $8 / $30 per million text-in / image-in / image-out tokens. **Measured $0.0285** for one
+  1536×864 YouTube thumbnail with a title, cinematic look, in 10 seconds (2026-12-04). The title came out
+  crisp and correctly spelled.
+
 ## Opening clip
 
 - **Since 2026-12-03 on Draft (MiniMax H3 Lite, 768p): about $0.10 for 5 seconds, $0.20 for 10** (measured

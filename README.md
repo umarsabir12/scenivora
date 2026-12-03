@@ -97,8 +97,8 @@ from the real environment. `.env.example` lists every setting.
 | `OPENAI_DIRECTOR_MODEL` | No    | `gpt-5.5`     | The research before the script, and the Director that plans projects without research; `off` turns both off |
 | `OPENAI_SCOUT_MODEL` | No    | `gpt-5-mini`  | The picture scout, a small search agent for scenes still without a picture |
 | `IMAGE_PROVIDER`     | No       | `openai`           | Who makes AI scene images in drawn looks (`Ai::ImageGenerator::PROVIDERS`); Studio models name their own in `config/creation_models.yml` |
-| `REALISTIC_IMAGE_PROVIDER` | No | `IMAGE_PROVIDER`  | Who makes AI scene images and thumbnails in realistic looks (photo, cinematic, vintage), `Ai::ImageGenerator.for_style`. It was OpenAI's gpt-image-1-mini (period clothing right where FLUX klein drew modern parkas), but OpenAI shut that model down on 2026-12-01; back on `IMAGE_PROVIDER` until gpt-image-2.6 is priced and tested |
-| `OPENAI_IMAGE_MODEL` | No       | `gpt-image-1-mini` | Model used for AI scene images when the provider is `openai` |
+| `REALISTIC_IMAGE_PROVIDER` | No | `IMAGE_PROVIDER`  | Who makes AI scene images and thumbnails in realistic looks (photo, cinematic, vintage), `Ai::ImageGenerator.for_style`. It was OpenAI's gpt-image-1-mini (period clothing right where FLUX klein drew modern parkas), but OpenAI shut that model down on 2026-12-01; back on `IMAGE_PROVIDER` until gpt-image-2.6-flare is tested on scene pictures (Image studio uses it since 2026-12-04, $0.0285 an image) |
+| `OPENAI_IMAGE_MODEL` | No       | `gpt-image-2.6-flare` | Model used for AI images when the provider is `openai` |
 | `RUNWARE_API_KEY`    | For `runware` | none          | Authenticates Runware requests (prepaid account)     |
 | `RUNWARE_IMAGE_MODEL` | No      | `runware:400@4`    | Model used for AI scene images when the provider is `runware` (FLUX.2 klein 4B, Apache 2.0) |
 | `CREDITS_PER_AI_IMAGE` | No     | `5` (placeholder) | Credits charged per AI image                     |
@@ -735,9 +735,11 @@ step headings are in `StudioHelper`.
     row), a speed slider, then the engine; the
     monitor's waveform moves while a sample plays, and it shows the voice, speed, characters,
     estimated length (about 150 words a minute) and cost. Results are cards with the player.
-  - **Image studio:** OpenAI `gpt-image-1-mini` (medium quality), shown as "Standard image ·
-    GPT Image 1 Mini", 5 credits per image (placeholder). One of five looks (below), size
-    landscape, portrait or square, a description up to 1,000 characters. The page is a studio like
+  - **Image studio:** OpenAI `gpt-image-2.6-flare` (since 2026-12-04; `gpt-image-1-mini` until OpenAI shut it
+    down on 2026-12-01), shown as "Standard image · GPT Image 2.6 Flare", 10 credits per image (placeholder;
+    measured $0.0285). One of the looks (below), size landscape, portrait, square or **YouTube thumbnail**
+    (1536×864, 16:9): the one shape that may carry words, a short title the user puts in quotes, drawn big and
+    bold (`Ai::ImageGenerator::THUMBNAIL_RULES`). A description up to 1,000 characters. The page is a studio like
     Video studio's (`creations/_image_studio`, `image_studio_controller.js`): describe the picture,
     the **Look** row, the shape, then the engine on the left; a monitor that previews the shape and look, reads the
     settings back and shows the cost on the right. `Ai::ImageGenerator`'s safety rules apply: made-up people

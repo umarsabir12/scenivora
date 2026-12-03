@@ -30,6 +30,32 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
     Ai::ImageGenerator.new(provider: "openai", model: "gpt-image-1-mini", client: FakeClient.new(images))
   end
 
+  test "OpenAI images are made on gpt-image-2.6-flare, priced from its token rates" do
+    images = FakeImages.new(response: response)
+    result = Ai::ImageGenerator.new(provider: "openai", client: FakeClient.new(images)).call(prompt: "A lighthouse")
+
+    assert_equal "gpt-image-2.6-flare", images.parameters[:model]
+    # 100 text tokens at $5/M + 1,000 image tokens out at $30/M
+    assert_equal BigDecimal("0.0305"), result.cost_usd
+  end
+
+  test "a YouTube thumbnail is 16:9 and may carry the quoted title, in any look" do
+    images = FakeImages.new(response: response)
+    generator_with(images).call(prompt: 'A king at a radio microphone, "He Gave Up a Throne"', style: "cinematic",
+                                size: Ai::ImageGenerator::THUMBNAIL_SIZE)
+
+    sent = images.parameters
+    assert_equal "1536x864", sent[:size]
+    assert_includes sent[:prompt], Ai::ImageGenerator::THUMBNAIL_RULES
+    assert_includes sent[:prompt], "\"He Gave Up a Throne\""
+    assert_not_includes sent[:prompt], "No text, captions"
+
+    images = FakeImages.new(response: response)
+    generator_with(images).call(prompt: "A happy dog", style: "cartoon", size: Ai::ImageGenerator::THUMBNAIL_SIZE)
+    assert_not_includes images.parameters[:prompt], "Never draw words"
+    assert_not images.parameters[:prompt].start_with?(Ai::ImageGenerator::WORDLESS_LEAD)
+  end
+
   test "realistic looks go to REALISTIC_IMAGE_PROVIDER when set, else with the rest to IMAGE_PROVIDER" do
     previous = ENV.to_h.slice("IMAGE_PROVIDER", "REALISTIC_IMAGE_PROVIDER")
     ENV["IMAGE_PROVIDER"] = "runware"

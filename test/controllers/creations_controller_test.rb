@@ -103,20 +103,23 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "details summary [data-image-studio-target=lookName]", "Documentary photo"
     assert_select "[data-key=openai-gpt-image-1-mini]" do
       assert_select "input[type=radio][name=?][checked]", "creation[model_key]"
-      assert_select "span", text: "Standard image · GPT Image 1 Mini"
-      assert_select "span", text: "5"
+      assert_select "span", text: /Standard image · GPT Image 2\.6 Flare/
+      assert_select "span", text: "10"
     end
     assert_select "#history-heading", "Your images"
-    assert_select "[data-image-studio-target=total]", text: "5"
+    assert_select "[data-image-studio-target=total]", text: "10"
+    assert_select "input[type=radio][name=?][value='1536x864']", "creation[options][size]"
+    assert_select "span", text: "YouTube thumbnail"
     assert_select "input[type=radio][name=?]", "creation[options][style]", count: Creation::IMAGE_STYLES.size
     assert_select "input[type=radio][name=?]", "creation[options][size]", count: Creation::IMAGE_SIZES.size
   end
 
   test "an image costs its flat credit price" do
+    @user.update!(credits_balance: 20)
     assert_enqueued_with(job: GenerateCreationJob) { post creations_url("image"), params: image_params }
 
-    assert_equal 5, @user.creations.last.credits_charged
-    assert_equal 5, @user.reload.credits_balance
+    assert_equal 10, @user.creations.last.credits_charged
+    assert_equal 10, @user.reload.credits_balance
   end
 
   test "an unknown image size is refused before charging" do

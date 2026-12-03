@@ -7,7 +7,7 @@
                                         .to_h { |look| [ look, asset_path("looks/#{look}.jpg") ] } %>
 <% model = @models.find { |entry| entry.key == @creation.model_key } || @models.first %>
 <% shapes = { "1536x1024" => [ "3:2", "3 / 2", "100%", "h-2.5 w-4" ], "1024x1536" => [ "2:3", "2 / 3", "46%", "h-4 w-2.5" ],
-              "1024x1024" => [ "1:1", "1 / 1", "68%", "size-3.5" ] } %>
+              "1024x1024" => [ "1:1", "1 / 1", "68%", "size-3.5" ], "1536x864" => [ "16:9", "16 / 9", "100%", "h-2 w-4" ] } %>
 <% ratio_label, ratio, width, _box = shapes.fetch(@creation.size, shapes["1536x1024"]) %>
 <% chip = "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2 py-2 text-sm text-zinc-300 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10 has-[:checked]:text-white" %>
 
@@ -61,7 +61,7 @@
           <%= studio_step("03", "Shape") %>
           <fieldset>
             <legend class="sr-only">Shape</legend>
-            <div class="flex max-w-md gap-2">
+            <div class="grid max-w-md grid-cols-2 gap-2 sm:grid-cols-4">
               <% shapes.each do |value, (label, _ratio, _width, box)| %>
                 <label class="<%= chip %> flex-col gap-1 py-2.5">
                   <%= options.radio_button :size, value, checked: @creation.size == value, class: "sr-only" %>
@@ -71,6 +71,7 @@
                 </label>
               <% end %>
             </div>
+            <p class="mt-2 text-xs text-zinc-500">For a YouTube thumbnail, put a short title in quotes, e.g. A king at a radio microphone, "He Gave Up a Throne".</p>
           </fieldset>
         </section>
       <% end %>
