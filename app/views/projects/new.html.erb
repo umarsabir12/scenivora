@@ -234,44 +234,6 @@
         </details>
       </section>
 
-      <%# 03: extras, as rows like Setup's: each shows its choice (video-type#summarize) and opens its
-          settings. The AI thumbnail is made on Publish, once the title is written. %>
-      <section class="space-y-3">
-        <%= step.call("03", "Extras") %>
-
-        <details class="group" name="extras">
-          <summary class="<%= row_summary %>">
-            <span class="<%= row_label %>">Narrator</span>
-            <span class="min-w-0 flex-1">
-              <span class="block text-sm font-semibold text-zinc-100" data-video-type-target="narratorName"><%= @project.voice_name ? "#{@project.voice_name.capitalize}: #{Ai::SpeechGenerator::VOICES[@project.voice_name].downcase}" : "Match the type (#{type.voice.capitalize})" %></span>
-              <span class="block truncate text-xs text-zinc-500">Free · press ▶ to hear it; you can change it on the Voice step too</span>
-            </span>
-            <%= chevron %>
-          </summary>
-          <div class="<%= row_body %>">
-            <%= form.label :voice_name, "Narrator", class: "sr-only" %>
-            <%# ▶ plays the chosen voice's shipped sample (voice-preview), free. %>
-            <div class="flex max-w-md items-center gap-3"
-                 data-controller="voice-preview"
-                 data-voice-preview-samples-value="<%= Ai::SpeechGenerator::VOICES.keys.to_h { |name| [ name, VoiceSample.static_url(name) ] }.compact.to_json %>">
-              <div class="relative min-w-0 flex-1">
-                <%= form.select :voice_name,
-                      [ [ "Match the type (#{type.voice.capitalize})", "" ] ] + Ai::SpeechGenerator::VOICES.map { |name, description| [ "#{name.capitalize}: #{description.downcase}", name ] },
-                      { selected: @project.voice_name.to_s },
-                      class: "w-full cursor-pointer appearance-none rounded-lg border border-white/10 bg-[#0d0f15] py-2.5 pl-3 pr-9 text-sm text-zinc-100 transition hover:border-white/25 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10 [&>option]:bg-[#11131a]",
-                      data: { video_type_target: "voice", voice_preview_target: "select", action: "voice-preview#stop" } %>
-                <svg class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#f4b545]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
-              </div>
-              <button type="button" data-voice-preview-target="button" data-action="voice-preview#toggle"
-                      aria-pressed="false" aria-label="Play a sample of this narrator"
-                      class="group flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/30 text-zinc-200 transition hover:border-[#f4b545]/70 hover:text-[#f4b545] aria-pressed:border-[#f4b545] aria-pressed:bg-[#f4b545] aria-pressed:text-zinc-950">
-                <svg class="size-3.5 group-aria-pressed:hidden" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28A1 1 0 0 0 8 5.14Z"/></svg>
-                <svg class="hidden size-3.5 group-aria-pressed:block" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
-              </button>
-            </div>
-          </div>
-        </details>
-      </section>
     </div>
 
     <%# The run, following the choices (video-type#summarize), and its estimate (brief-estimate). %>
@@ -285,7 +247,7 @@
                [ "Script", "A #{type.name.downcase}, written only from the research", "runScript" ],
                [ "Storyboard", @project.short? ? "Vertical 9:16, up to 3 minutes, a new picture every few seconds" : "About #{most_images} scenes", "runScenes" ],
                [ "Pictures", pictures_text.call(@project.image_mode, look_label), "runPictures" ],
-               [ "You review, then Finish", "Narrated by #{@project.narrator.capitalize}, with music, rendered in 1080p", "runFinish" ] ].each_with_index do |(title, text, target), index| %>
+               [ "You review, then Finish", "You pick the narrator, then music and a 1080p render", "runFinish" ] ].each_with_index do |(title, text, target), index| %>
             <li class="relative flex gap-3 pb-4 last:pb-0">
               <span class="studio-mono z-10 flex size-6 shrink-0 items-center justify-center rounded-full border border-[#f4b545]/50 bg-[#0d0f15] text-[10px] text-[#f4b545]"><%= index + 1 %></span>
               <% unless index == 4 %><span class="absolute left-3 top-6 h-full w-px bg-white/10" aria-hidden="true"></span><% end %>

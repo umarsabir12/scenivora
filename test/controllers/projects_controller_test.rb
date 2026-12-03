@@ -83,8 +83,6 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-video-type-target=typeName]", text: "Documentary"
     assert_select "[data-video-type-target=lengthName]", text: "6 minutes"
     assert_select "[data-video-type-target=lookName]", text: "Documentary photo"
-    assert_select "select[name='project[voice_name]'] option[value='']", text: "Match the type (Onyx)"
-    assert_select "[data-video-type-target=runFinish]", text: /Narrated by Onyx/
     assert_select "label", text: /LTX-2\.3|Best value/, count: 0
   end
 
@@ -257,15 +255,14 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='project[ai_hook]']", count: 0
   end
 
-  test "the narrator can be heard on the form, from the shipped samples" do
+  test "the form doesn't ask for a voice: it's picked on the storyboard" do
     sign_in @user
 
     get new_project_url
 
-    assert_select "[data-controller=voice-preview] select[name='project[voice_name]'][data-voice-preview-target=select]"
-    assert_select "button[data-action='voice-preview#toggle']"
-    samples = JSON.parse(css_select("[data-controller=voice-preview]").first["data-voice-preview-samples-value"])
-    assert_equal "/voice_samples/onyx.mp3", samples["onyx"]
+    assert_select "select[name='project[voice_name]']", 0
+    assert_select "[data-controller=voice-preview]", 0
+    assert_select "[data-video-type-target=runFinish]", text: /pick the narrator/
     assert_select "textarea[name='project[look_notes]']"
     assert_select "label", text: "Story notes"
   end

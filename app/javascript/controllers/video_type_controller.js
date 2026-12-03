@@ -8,7 +8,7 @@ import { Controller } from "@hotwired/stimulus"
 // (summarize). The user can still change any of it; the page reads correctly without JavaScript.
 export default class extends Controller {
   static targets = ["prompt", "custom", "format", "formatTab", "typeName", "typeTagline", "lengthName", "lengthNote", "lookThumb", "lookName",
-                    "picturesNote", "voice", "narratorName", "runScript", "runScenes", "runPictures", "runFinish"]
+                    "picturesNote", "runScript", "runScenes", "runPictures", "runFinish"]
   static values = { types: Object, looks: Object, samples: Object, scenesPerMinute: Number }
 
   // Video or Short: the hidden format field, the tabs, the parts only one format has, and the address
@@ -61,15 +61,9 @@ export default class extends Controller {
     this.lookThumbTarget.hidden = !sample
     if (sample) this.lookThumbTarget.src = sample
 
-    const matching = this.voiceTarget.querySelector("option[value='']")
-    if (matching && type.voice) matching.textContent = `Match the type (${type.voice})`
-    const voice = this.voiceTarget.value ? this.voiceTarget.selectedOptions[0].textContent.split(":")[0] : type.voice
-    this.narratorNameTarget.textContent = this.voiceTarget.selectedOptions[0]?.textContent || ""
-
     this.runScriptTarget.textContent = `A ${(type.name || "video").toLowerCase()}, written only from the research`
     this.runScenesTarget.textContent = short ? "Vertical 9:16, up to 3 minutes, a new picture every few seconds" : `About ${scenes} scenes`
     this.runPicturesTarget.textContent = pictures
-    this.runFinishTarget.textContent = `Narrated by ${voice}, with music, rendered in 1080p`
   }
 
   checked(field) {

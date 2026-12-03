@@ -1,5 +1,5 @@
 <%# Progress of "Finish my video" (FinishVideoJob). The job refreshes the page at each step and when it's done. %>
-<% labels = { "voice" => "Making the narration in the #{project.voice_track&.voice_name&.capitalize || project.video_type.voice.capitalize} voice",
+<% labels = { "voice" => "Making the narration in the #{project.narrator.capitalize} voice",
               "music" => "Adding suggested background music", "render" => "Rendering the video (a few minutes)" } %>
 <% current = Project::FINISH_STEPS.index(project.settings.dig("finish", "step")) || 0 %>
 <section class="studio-glow space-y-4 rounded-2xl bg-[#0d0f15] p-6" role="status" aria-live="polite">

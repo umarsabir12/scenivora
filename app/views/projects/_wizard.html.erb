@@ -1,8 +1,9 @@
-<%# The four steps as a studio step bar: done steps get a check, the current one glows amber, and a
+<%# The steps as a studio step bar (three for a storyboard project, which picks its voice on the storyboard): done steps get a check, the current one glows amber, and a
     step that can't be opened yet is greyed out. %>
 <nav aria-label="Production steps">
-  <ol class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-    <% ProjectsHelper::WIZARD_STEPS.each.with_index(1) do |step, number| %>
+  <% steps = wizard_steps(project) %>
+  <ol class="grid gap-2 <%= steps.size == 3 ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4" %>">
+    <% steps.each.with_index(1) do |step, number| %>
       <% active = step == current %>
       <% done = wizard_step_done?(project, step) %>
       <% path = wizard_step_path(project, step) %>

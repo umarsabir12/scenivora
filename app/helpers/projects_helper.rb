@@ -19,6 +19,12 @@ module ProjectsHelper
   ].freeze
 
   WIZARD_STEPS = %w[Storyboard Voice Render Publish].freeze
+  # A storyboard project picks its voice in the storyboard's Voice pop-up, so it has no Voice step.
+  STORYBOARD_STEPS = %w[Storyboard Render Publish].freeze
+
+  def wizard_steps(project)
+    project.storyboard? ? STORYBOARD_STEPS : WIZARD_STEPS
+  end
 
   def status_badge(project, id: nil)
     tag.span(project.status.humanize, id: id,
@@ -76,8 +82,8 @@ module ProjectsHelper
   def project_progress(project)
     done = { "Storyboard" => project.storyboard_approved?, "Voice" => project.music_available?,
              "Render" => project.rendered?, "Publish" => project.rendered? && project.yt_title.present? }
-    current = WIZARD_STEPS.find { |step| !done[step] }
-    steps = WIZARD_STEPS.map { |step| [ step, done[step] ? :done : (step == current ? :current : :waiting) ] }
+    current = wizard_steps(project).find { |step| !done[step] }
+    steps = wizard_steps(project).map { |step| [ step, done[step] ? :done : (step == current ? :current : :waiting) ] }
 
     if project.producing?
       ProjectProgress.new(steps: steps, action: "Making the storyboard", path: project_scenes_path(project))

@@ -488,9 +488,10 @@ class Project < ApplicationRecord
     self.settings = settings.merge("voice_name" => name.presence_in(Ai::SpeechGenerator::VOICES.keys))
   end
 
-  # The voice that narrates: the one already generated, else the one picked, else the type's.
+  # The voice that narrates. The voice picked in the storyboard's Voice pop-up comes first, then an older project's track, then
+  # the video type's.
   def narrator
-    voice_track&.voice_name || voice_name || video_type.voice
+    voice_name || voice_track&.voice_name || video_type.voice
   end
 
   # Why Publish can't open yet: a video rendered before the storyboard changed is out of date.

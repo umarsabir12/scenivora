@@ -4,7 +4,7 @@ class ScenesController < ApplicationController
   before_action :set_project
   # Nothing that changes the storyboard or starts a run while the storyboard is made, the video
   # finished or rendered; Rewrite and Approve also wait for AI images and the opening clip.
-  before_action :refuse_while_working, only: %i[rewrite approve finish generate_suggested create]
+  before_action :refuse_while_working, only: %i[rewrite approve finish generate_suggested create narrator]
   before_action :refuse_while_busy, only: %i[rewrite approve]
 
   def show
@@ -54,6 +54,8 @@ class ScenesController < ApplicationController
       redirect_to project_scenes_path(@project, scene: problem.last), alert: problem.first
     elsif !@project.storyboard?
       redirect_to project_scenes_path(@project), alert: "Approve the scenes, then render from the Render step."
+    elsif @project.voice_name.nil?
+      redirect_to project_scenes_path(@project), alert: "Choose a voice first."
     elsif @project.scenes.any?(&:ai_generating?)
       redirect_to project_scenes_path(@project), alert: "Wait until the AI images still being made are ready."
     else
@@ -62,6 +64,16 @@ class ScenesController < ApplicationController
       FinishVideoJob.perform_later(@project)
       redirect_to project_scenes_path(@project), notice: "Finishing your video. This page updates as it goes."
     end
+  end
+
+  # The Voice pop-up's "Use this voice": the narrator Finish my video speaks with. It's picked here,
+  # once the storyboard is ready, not on the new-video form, and Finish waits for it.
+  def narrator
+    name = params[:voice_name].to_s
+    return redirect_to(project_scenes_path(@project), alert: "Choose one of the voices.") unless Ai::SpeechGenerator::VOICES.key?(name)
+
+    @project.update!(voice_name: name)
+    redirect_to project_scenes_path(@project), notice: "#{name.capitalize} will narrate your video."
   end
 
   # Writes a new script and storyboard for the same brief (the research is reused).

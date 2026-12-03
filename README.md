@@ -162,9 +162,7 @@ the page shows "Generating..." or "Starting..." until it starts.
    `/projects/new/short` (still a route) opens on the Short tab. **Setup** is three rows, Type, Length
    (Video only) and Look, each showing the current choice (the look with its sample picture and where the
    pictures come from) and opening its cards when clicked (one at a time). **Extras** are rows
-   the same way: the narrator ("Match the type" or any voice, `settings["voice_name"]`, `Project#narrator`, which
-   Voice and Finish my video use and the script is sized for; its ▶ plays the voice's shipped sample,
-   `voice_preview_controller.js`, free). The opening clip isn't a choice: every video has one (below),
+   the same way. The form doesn't ask for a voice (since 2026-12-03): it's picked on the storyboard. The opening clip isn't a choice: every video has one (below),
    shown in the estimate. The AI thumbnail is made on Publish, from the video's title. The run panel follows the choices (the
    type, the number of scenes, the pictures, the narrator), then **Create video**. The **Look** row
    groups the looks into Photo & painting and Drawn & animated (Stickman,
@@ -228,17 +226,19 @@ the page shows "Generating..." or "Starting..." until it starts.
    for its picture (tabs: Commons, Videos, AI generate). A scene showing an AI picture or clip
    carries only its AI badge. A bar pinned under the top bar as you scroll says whether every scene
    has a picture (its buttons are disabled until then) and holds:
-   - **Finish my video** (`ScenesController#finish`, `FinishVideoJob`): approves the storyboard,
-     makes the narration in the video type's voice (`VideoType#voice`: Onyx for Documentary and
-     Motivation, Coral for Explainer, Echo for Countdown, Fable for Mystery, Sage for Sleep story;
-     a ready voice from this script, or the one picked on Voice, is kept), confirms it, adds the
+   - **Choose a voice** (`scenes/_voice_picker`, `modal_controller.js`): a pop-up with all nine voices,
+     each with ▶ to hear its shipped sample (free) and **Use this voice** (`ScenesController#narrator`,
+     `settings["voice_name"]`). The button then shows "Voice: Coral". Storyboard projects have no Voice
+     step (Storyboard → Render → Publish, `ProjectsHelper#wizard_steps`).
+   - **Finish my video** (`ScenesController#finish`, `FinishVideoJob`), disabled until a voice is chosen:
+     approves the storyboard, makes the narration in the chosen voice (`Project#narrator`; a ready voice
+     from this script in that voice is kept, another voice is made again), confirms it, adds the
      first hand-picked music track for the tone (`config/music.yml`, `Media::MusicPicks`; Commons
      search only when there is none), renders, and writes the YouTube details when there are none
      yet (about $0.0003). The rest is free. The storyboard shows the three steps
      while it runs (Voice and Render refuse changes meanwhile), then "Your video is ready" with **Go
      to Publish**, or the reason it failed with **Try again**. It waits for AI images still being
      made. A note says when the video ended up with narration only.
-   - **Choose voice & music myself**: approves only, and opens Voice (the step-by-step way).
    - **Rewrite storyboard**, a quiet link (with a confirmation), which writes a new script and
      storyboard for the same brief (the research is reused).
    Scene times are estimated from the words until the voice is made.

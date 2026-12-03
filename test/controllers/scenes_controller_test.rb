@@ -24,28 +24,56 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     @project.scenes.create!(position: 1, text: "HMS Calypso reached Corfu.", start_ms: 0, duration_ms: 2_000)
   end
 
-  test "Finish my video approves the storyboard and starts finishing it, which the page then shows" do
+  test "Finish my video waits for a voice; the Voice pop-up lists every voice to hear and pick" do
     storyboard!.images.create!(provider: "wikimedia_commons", image_url: "https://img.example/a.jpg", credit: "Jane",
                                 license: "CC0", selected: true)
 
     get project_scenes_url(@project)
-    assert_select "form[action=?] button", finish_project_scenes_path(@project), text: /Finish my video/
-    assert_select "form[action=?] button", approve_project_scenes_path(@project), text: "Choose voice & music myself"
+    assert_select "form[action=?] button[disabled]", finish_project_scenes_path(@project), text: /Finish my video/
+    assert_select "button[data-action='modal#open']", text: /Choose a voice/
+    assert_select "dialog[data-modal-target=dialog]" do
+      assert_select "li", Ai::SpeechGenerator::VOICES.size
+      assert_select "button[data-src='/voice_samples/onyx.mp3']"
+      assert_select "form[action=?] input[name=voice_name][value=coral]", narrator_project_scenes_path(@project)
+    end
+    assert_select "form[action=?]", approve_project_scenes_path(@project), 0
+    assert_no_enqueued_jobs(only: FinishVideoJob) { post finish_project_scenes_url(@project) }
+    assert_equal "Choose a voice first.", flash[:alert]
+
+    patch narrator_project_scenes_url(@project), params: { voice_name: "coral" }
+    assert_redirected_to project_scenes_url(@project)
+    assert_equal "coral", @project.reload.voice_name
+    get project_scenes_url(@project)
+    assert_select "form[action=?] button:not([disabled])", finish_project_scenes_path(@project), text: /Finish my video/
+    assert_select "button[data-action='modal#open']", text: /Coral/
 
     assert_enqueued_with(job: FinishVideoJob) { post finish_project_scenes_url(@project) }
-    assert_redirected_to project_scenes_url(@project)
     @project.reload
     assert @project.scenes_ready?
     assert @project.finishing?
-
     get project_scenes_url(@project)
     assert_select "h2", text: "Finishing your video"
-    assert_select "li", text: /Making the narration in the Onyx voice \(current\)/
-    assert_select "textarea", count: 0
+    assert_select "li", text: /Making the narration in the Coral voice \(current\)/
+  end
 
-    get project_voice_url(@project)
-    post project_voice_url(@project)
-    assert_redirected_to project_scenes_url(@project)
+  test "a storyboard project's steps are Storyboard, Render and Publish, with no Voice step" do
+    storyboard!(step: "done")
+
+    get project_scenes_url(@project)
+
+    assert_select "nav[aria-label='Production steps'] li", 3
+    assert_select "nav[aria-label='Production steps'] li", text: /Voice/, count: 0
+  end
+
+  test "an unknown voice is refused, and the voice can't change while the video renders" do
+    storyboard!
+    patch narrator_project_scenes_url(@project), params: { voice_name: "robot" }
+    assert_equal "Choose one of the voices.", flash[:alert]
+    assert_nil @project.reload.voice_name
+
+    @project.rendering!
+    patch narrator_project_scenes_url(@project), params: { voice_name: "coral" }
+    assert_nil @project.reload.voice_name
   end
 
   test "Finish my video waits for every scene to have a picture" do

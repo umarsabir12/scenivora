@@ -25,7 +25,6 @@
       <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-5" role="alert">
         <p class="text-sm text-red-300"><%= finish["error"] %></p>
         <div class="flex flex-wrap items-center gap-3">
-          <%= link_to "Go to Voice", project_voice_path(@project), class: secondary_button_classes %>
           <%= button_to "Try again", finish_project_scenes_path(@project), method: :post, class: button_classes %>
         </div>
       </section>
@@ -121,7 +120,7 @@
             <%= ready ? "Every scene has a picture" : "#{pluralize(counts[:missing], "scene")} still #{counts[:missing] == 1 ? "needs" : "need"} an image." %>
           </p>
           <p class="mt-0.5 text-xs text-zinc-500">
-            <%= @project.storyboard? ? "Check the scenes below, then finish: voice, music and render are done for you, free." : "Approve to continue to the next step." %>
+            <%= @project.storyboard? ? "Check the scenes below, choose a voice, then finish: voice, music and render are done for you, free." : "Approve to continue to the next step." %>
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-4">
@@ -131,12 +130,12 @@
                   class: "cursor-pointer text-xs text-zinc-500 underline-offset-4 hover:text-zinc-300 hover:underline" %>
           <% end %>
           <% approve_classes = "studio-generate inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold uppercase tracking-[.12em] text-zinc-950 disabled:cursor-not-allowed disabled:opacity-40" %>
-          <%# A storyboard finishes in one click (FinishVideoJob); approving alone opens the Voice step
-              for choosing the voice and music by hand. %>
+          <%# A storyboard picks its narrator here (the Voice pop-up), then finishes in one click
+              (FinishVideoJob: voice, music, render). Finish waits for the voice. %>
           <% if @project.storyboard? %>
-            <%= button_to approve_label, approve_project_scenes_path(@project), method: :post, disabled: !ready,
-                  class: "cursor-pointer text-xs text-zinc-400 underline-offset-4 hover:text-zinc-200 hover:underline disabled:cursor-not-allowed disabled:opacity-40" %>
-            <%= button_to finish_project_scenes_path(@project), method: :post, disabled: !ready, class: approve_classes do %>
+            <%= render "scenes/voice_picker", project: @project %>
+            <%= button_to finish_project_scenes_path(@project), method: :post, disabled: !ready || @project.voice_name.nil?,
+                  title: (@project.voice_name.nil? ? "Choose a voice first" : nil), class: approve_classes do %>
               Finish my video <span aria-hidden="true">→</span>
             <% end %>
           <% elsif ready %>

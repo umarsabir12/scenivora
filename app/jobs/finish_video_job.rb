@@ -38,7 +38,8 @@ class FinishVideoJob < ApplicationJob
     # one the user already picked).
     def narrate(project)
       track = project.voice_track
-      unless track&.ready? && !track.stale_for?(project.latest_script)
+      # A ready voice is kept unless the script or the chosen narrator changed since it was made.
+      unless track&.ready? && !track.stale_for?(project.latest_script) && track.voice_name == project.narrator
         track ||= project.build_voice_track
         track.assign_attributes(voice_name: project.narrator, speed: track.speed || 1.0,
                                 status: :pending, error: nil, confirmed_at: nil)

@@ -82,6 +82,18 @@ class FinishVideoJobTest < ActiveJob::TestCase
     assert @project.rendered?
   end
 
+  test "a ready voice in another narrator is made again in the one now chosen" do
+    track = @project.create_voice_track!(kind: "voice", voice_name: "fable", speed: 1.0, duration_ms: 20_000,
+                                         script_digest: @project.latest_script.digest)
+    track.file.attach(io: StringIO.new("mp3"), filename: "n.mp3", content_type: "audio/mpeg")
+    track.update!(status: "ready")
+    @project.update!(voice_name: "coral")
+
+    finish
+
+    assert_equal [ "coral" ], @voiced
+  end
+
   test "with no hand-picked track it uses the first search result" do
     finish(picks: [])
 

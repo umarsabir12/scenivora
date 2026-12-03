@@ -66,6 +66,7 @@ Rails.application.routes.draw do
     resource :scenes, only: %i[show create] do
       post :approve
       post :finish
+      patch :narrator
       post :generate_suggested
       post :rewrite
     end
