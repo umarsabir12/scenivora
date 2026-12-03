@@ -27,7 +27,9 @@ class ProduceVideoJob < ApplicationJob
 
       advance(project, "ai_images")
       write_period_look(project)
-      note = [ story_note(project), start_ai_images(project), start_opening(project), project.start_ai_thumbnail! ].compact.join(" ").presence
+      # Each once per run: a run that goes on after a stop doesn't charge for the clip or thumbnail again.
+      note = [ story_note(project), start_ai_images(project), step(project, run, "opening") { start_opening(project) },
+               step(project, run, "thumbnail") { project.start_ai_thumbnail! } ].compact.join(" ").presence
 
       project.merge_settings!({ "production" => { "step" => "done", "note" => note }.compact }, status: :script_ready)
     end
@@ -45,11 +47,12 @@ class ProduceVideoJob < ApplicationJob
     end
 
     # Runs a step once per run: skipped when this run already finished it, recorded when it finishes.
+    # Returns the block's value (nil when skipped).
     def step(project, run, name)
       return if done?(project, run, name)
 
-      yield
-      return unless run
+      result = yield
+      return result unless run
 
       project.with_lock do
         current = project.settings["production_run"].to_h
@@ -57,6 +60,7 @@ class ProduceVideoJob < ApplicationJob
 
         project.update!(settings: project.settings.merge("production_run" => current.merge("done" => Array(current["done"]) | [ name ])))
       end
+      result
     end
 
     def advance(project, step)

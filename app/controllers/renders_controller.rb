@@ -35,6 +35,7 @@ class RendersController < ApplicationController
   private
     def set_project
       @project = current_user.projects.find(params[:project_id])
+      @project.recover_stopped_work!
     end
 
     def require_voice_confirmed

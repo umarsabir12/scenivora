@@ -78,7 +78,7 @@ class ScenesController < ApplicationController
 
   # Writes a new script and storyboard for the same brief (the research is reused).
   def rewrite
-    @project.start_production!
+    @project.start_production!(resume: true)
     redirect_to project_scenes_path(@project), notice: "Writing a new storyboard. This page updates as it goes."
   end
 
@@ -134,5 +134,6 @@ class ScenesController < ApplicationController
 
     def set_project
       @project = current_user.projects.find(params[:project_id])
+      @project.recover_stopped_work!
     end
 end

@@ -98,6 +98,18 @@ class Scene < ApplicationRecord
     started
   end
 
+  # Marks an AI image that will never come (its job stopped) failed and gives its credits back, only
+  # if the scene is still "generating" (see start_ai_image!).
+  def stop_ai_image!(error)
+    Scene.transaction do
+      lock!
+      next unless ai_generating?
+
+      project.user.grant_credits!(ai_credits, reason: "ai_image_refund", project: project) if ai_credits.positive?
+      update!(ai_status: "failed", ai_error: error, ai_credits: 0)
+    end
+  end
+
   def selected_image
     images.find(&:selected?)
   end

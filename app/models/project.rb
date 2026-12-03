@@ -129,22 +129,32 @@ class Project < ApplicationRecord
   # holds when the AI planner misses it or planning fails (FindSceneImagesJob then goes on with no
   # topic rule). "no_figure" when they name a prophet, "no_face" for the Sahaba and the Ahl al-Bayt,
   # else "normal". Scene#depiction takes the strictest rule; hiding too much is acceptable, showing a
-  # face that must be hidden is not. The names are full forms, so "Omar Sharif" or "Muhammad Ali" stay
-  # normal.
-  PROPHET = /ﷺ|\b(?:the\s+prophet|messenger\s+of\s+(?:allah|god)|rasul\s?ullah|pbuh|peace\s+be\s+upon\s+him|sallallahu|
-              alayhi\s+(?:wa\s+)?sallam|alayhis?\s+salam)\b|
-              \bprophet\s+(?:muhammad|mohammed|muhammed|isa|jesus|musa|moses|ibrahim|abraham|nuh|noah|yusuf|joseph|yunus|
-              jonah|sulayman|solomon|dawud|david|adam|idris|hud|salih|lut|ismail|ishmael|ishaq|isaac|yaqub|jacob|ayyub|job|
-              zakariya|yahya|ilyas|harun|aaron|shuayb)\b/ix
-  REVERED = /\b(?:sahab(?:a|ah|i)|companions?\s+of\s+the\s+prophet|ahl\s+al-?bayt|rashidun|rightly[-\s]guided\s+caliphs?|
-               (?:radiyallahu|radhiallahu|radi\s+allahu)\s+an(?:hu|ha|hum)|abu\s+bakr|umar\s+(?:ibn|bin)\s+al-?khattab|
-               umar\s+al-?faruq|caliph\s+umar|uthman\s+(?:ibn|bin)\s+affan|caliph\s+uthman|ali\s+(?:ibn|bin)\s+abi\s+talib|
-               caliph\s+ali|bilal\s+(?:ibn|bin)\s+rabah|khalid\s+(?:ibn|bin)\s+al-?walid|hamza\s+(?:ibn|bin)\s+abd\s+al-?muttalib|
-               khadijah?\s+bint\s+khuwaylid|aisha\s+bint\s+abi\s+bakr|fatimah?\s+(?:al-?zahra|bint\s+muhammad)|
-               hasan\s+(?:ibn|bin)\s+ali|hus(?:a|ay)i?n\s+(?:ibn|bin)\s+ali|salman\s+al-?farsi|abu\s+hurayr?a|
-               sa['’]?d\s+(?:ibn|bin)\s+abi\s+waqqas|zubayr\s+(?:ibn|bin)\s+al-?awwam|talha\s+(?:ibn|bin)\s+ubaydullah|
-               abu\s+ubaydah?|abdullah\s+(?:ibn|bin)\s+mas['’]?ud|mu['’]?adh\s+(?:ibn|bin)\s+jabal|ammar\s+(?:ibn|bin)\s+yasir|
-               mus['’]?ab\s+(?:ibn|bin)\s+umayr|zayd\s+(?:ibn|bin)\s+harithah?|abu\s+dharr)\b/ix
+  # face that must be hidden is not. The names are full forms (or carry an honorific such as Hazrat),
+  # so "Omar Sharif" or "Muhammad Ali" stay normal. Spellings vary a lot ("Khalid Bin Walid", "Khalid
+  # ibn al-Walid", "Hamza ibn Abdul-Muttalib"), so NAME_LINK takes any of ibn, bin and al- between names.
+  PROPHET_NAMES = 'muhammad|mohammed|muhammed|mohammad|isa|jesus|musa|moses|ibrahim|abraham|nuh|noah|yusuf|joseph|yunus|
+                   jonah|sulayman|sulaiman|solomon|dawud|daud|david|adam|idris|hud|salih|lut|ismail|ishmael|ishaq|isaac|
+                   yaqub|jacob|ayyub|job|zakariya|zakariyya|yahya|ilyas|harun|aaron|shuayb|shoaib'.freeze
+  NAME_LINK = '(?:[\s-]+(?:ibnu?l?|bin|b\.)?[\s-]*(?:a[lrsz]|el|ul)?[\s-]?)'.freeze
+  PROPHET = /ﷺ|\(\s*(?:s\.?\s?a\.?\s?w\.?\s?s?\.?|p\.?\s?b\.?\s?u\.?\s?h\.?|a\.?\s?s\.?)\s*\)|
+             \b(?:the\s+prophet|messenger\s+of\s+(?:allah|god)|rasul\s?ullah|pbuh|peace\s+be\s+upon\s+him|sallallahu|
+             alayhi\s+(?:wa\s+)?sallam|alayhis?\s+salam)\b|
+             \b(?:prophet|nabi|hazrat|hadrat|sayyiduna|sayyidina)\s+(?:#{PROPHET_NAMES})\b/ix
+  REVERED = /\(\s*r\.?\s?a\.?\s*\)|
+             \b(?:sahab(?:a|ah|i)|companions?\s+of\s+the\s+prophet|ahl\s+al-?bayt|rashidun|rightly[-\s]guided\s+caliphs?|
+             hazrat|hadrat|sayyiduna|sayyidina|sayyidatuna|
+             (?:radiyallahu|radhiyallahu|radhiallahu|radiallahu|radi\s+allahu|razi\s+allahu)\s*an(?:hu|ha|hum)|
+             may\s+allah\s+be\s+pleased\s+with|
+             abu[\s-]?bakr|abubakar|(?:umar|omar)#{NAME_LINK}khattab|(?:umar|omar)#{NAME_LINK}fa?r(?:u+|o+)q|(?:caliph|khalifa)\s+(?:umar|omar)|
+             (?:uthman|usman|osman)#{NAME_LINK}affan|(?:caliph|khalifa)\s+(?:uthman|usman|osman)|ali#{NAME_LINK}ab[iu]\s+talib|
+             (?:caliph|khalifa|imam)\s+ali|bilal#{NAME_LINK}rabah|bilal\s+al-?habashi|first\s+muezzin|khalid#{NAME_LINK}walid|
+             hamzah?#{NAME_LINK}abd(?:ul|[\s-]*al)?[\s-]*muttalib|
+             khadijah?\s+bint\s+khuwa[iy]lid|a[iy][e]?shah?\s+bint\s+ab[iu]\s+bakr|fatimah?\s+(?:al-?|az-?)?zahra|fatimah?\s+bint\s+muhammad|
+             (?:hass?an|hus+(?:a|ay|ai|ey|e)i?n)\s+(?:ibn|bin)\s+ali|imam\s+(?:hass?an|hus+(?:a|ay|ai|ey|e)i?n)|
+             salman#{NAME_LINK}fa?risi?|abu\s+hura[iy]rah?|
+             sa['’]?a?d#{NAME_LINK}ab[iu]\s+waqq?as|zuba[iy]r#{NAME_LINK}awwam|talhah?#{NAME_LINK}uba[iy]dullah|
+             abu\s+uba[iy]dah?|abdullah#{NAME_LINK}mas['’]?u+d|mu['’]?a(?:dh|z)#{NAME_LINK}jabal|ammar#{NAME_LINK}yasir|
+             mus['’]?ab#{NAME_LINK}umai?y?r|za[iy]d#{NAME_LINK}harithah?|abu\s+(?:dharr?|zarr?))\b/ix
 
   def required_depiction
     text = [ prompt, instructions, *Array(settings.dig("research", "facts")) ].join(" ")
@@ -233,6 +243,7 @@ class Project < ApplicationRecord
   def start_ai_hook!
     engine = ai_hook or return
     first = scenes.first or return
+    return if settings.dig("hook", "status") == "generating"
     return "No opening clip: the opening scene involves a revered figure." unless first.depiction == "normal"
 
     seconds, quality, credits = self.class.hook_format(engine, ((first.duration_ms + HOOK_MARGIN_MS) / 1000.0).ceil)
@@ -373,16 +384,45 @@ class Project < ApplicationRecord
   end
 
   # Starts "Create video" (or a rewrite of the whole storyboard). No-op while a run is in progress. The
-  # check is under a row lock: a double click on Create video once started two runs.
-  def start_production!
+  # check is under a row lock: a double click on Create video once started two runs. resume: true after
+  # a failed run goes on with that run, so the steps it finished (the script) aren't made and paid again.
+  def start_production!(resume: false)
     started = with_lock do
       next false if producing?
 
-      run = SecureRandom.hex(8)
-      update!(status: :draft, settings: settings.merge("production" => { "step" => "writing" }, "production_run" => { "id" => run }))
-      run
+      previous = settings["production_run"].to_h
+      current = resume && production_step == "failed" && previous["id"] ? previous : { "id" => SecureRandom.hex(8) }
+      update!(status: :draft, settings: settings.merge("production" => { "step" => "writing" }, "production_run" => current))
+      current["id"]
     end
     ProduceVideoJob.perform_later(self, started) if started
+  end
+
+  STOPPED_AFTER = 2.minutes
+  STOPPED = "The work stopped part-way (the app was restarted). Try again: what was done is kept.".freeze
+
+  # A worker that dies mid-job (a restart, a crash) leaves its job failed, never run again, so its step
+  # would show as running for ever and the busy guards would lock the project. Called by the pages:
+  # each step with no live job (JobQueue) and no change for STOPPED_AFTER gets the failure its job would
+  # have written, credits for AI work given back once, so the page offers Try again.
+  def recover_stopped_work!
+    scenes.select(&:ai_generating?).each do |scene|
+      scene.stop_ai_image!(STOPPED) if scene.updated_at < STOPPED_AFTER.ago && !JobQueue.live_for?(scene)
+    end
+    return unless (working? || settings.dig("hook", "status") == "generating") && updated_at < STOPPED_AFTER.ago
+    return if JobQueue.live_for?(self)
+
+    with_lock do
+      changes = {}
+      changes["production"] = { "step" => "failed", "error" => STOPPED } if producing?
+      changes["finish"] = { "step" => "failed", "error" => STOPPED } if finishing?
+      if settings.dig("hook", "status") == "generating"
+        user.grant_credits!(settings.dig("hook", "credits").to_i, reason: "ai_hook_refund", project: self) if settings.dig("hook", "credits").to_i.positive?
+        changes["hook"] = { "status" => "failed", "error" => "it stopped part-way" }
+      end
+      attributes = rendering? ? { status: video.attached? ? :rendered : :media_ready, render_error: STOPPED } : {}
+      update!(settings: settings.merge(changes), **attributes)
+    end
   end
 
   # True while the app is making or changing the video itself (Create video, Finish my video, a

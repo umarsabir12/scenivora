@@ -18,17 +18,29 @@ class ProjectDepictionTest < ActiveSupport::TestCase
     end
   end
 
+  test "other spellings and honorifics hide faces too" do
+    [ "Khalid Bin Walid: the Sword of Allah", "Hazrat Umar and the widow", "Bilal: the first muezzin",
+      "Hamza ibn Abdul-Muttalib at Uhud", "Hamza ibn Abd al-Muttalib", "Omar bin Khattab's justice", "Umar Farooq",
+      "Usman bin Affan's generosity", "Ali ibn Abu Talib", "Hussain ibn Ali", "Imam Hussain at Karbala",
+      "Saad bin Abi Waqas in Persia", "Abu Huraira and the cat", "Muadh bin Jabal in Yemen", "Zaid bin Haritha",
+      "Khalid (RA) at Yarmouk", "The story of Sayyiduna Bilal", "Abu Bakr radi allahu anhu" ].each do |prompt|
+      assert_equal "no_face", project(prompt).required_depiction, prompt
+    end
+  end
+
   test "a prophet is never shown" do
     [ "The life of the Prophet Muhammad ﷺ", "The Hijra of Muhammad ﷺ to Medina", "Prophet Yusuf in Egypt",
       "The Prophet's last sermon", "The Messenger of Allah in Ta'if", "Prophet Musa and Pharaoh",
-      "A Companion of the Prophet who freed slaves" ].each do |prompt|
+      "A Companion of the Prophet who freed slaves", "Hazrat Musa and the sea", "Muhammad (SAW) in Medina",
+      "Nabi Isa", "Sayyiduna Ibrahim and the fire" ].each do |prompt|
       assert_equal "no_figure", project(prompt).required_depiction, prompt
     end
   end
 
   test "ordinary people who share a name stay normal" do
     [ "Omar Sharif: Hollywood's Egyptian star", "Muhammad Ali's greatest fight", "Muhammad Ali Jinnah and the Lahore Resolution",
-      "Ali Khan's cricket career", "The Hasan family restaurant", "Simo Häyhä: the White Death" ].each do |prompt|
+      "Ali Khan's cricket career", "The Hasan family restaurant", "Simo Häyhä: the White Death",
+      "Hasan Ali's best spell", "Bilal Hassan's startup", "Khalid Khan at the Olympics", "Moses Malone's MVP season" ].each do |prompt|
       assert_equal "normal", project(prompt).required_depiction, prompt
     end
   end
