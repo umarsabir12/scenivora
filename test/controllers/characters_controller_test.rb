@@ -86,6 +86,57 @@ class CharactersControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, @user.reload.credits_balance
   end
 
+  class FakeDescriber
+    attr_reader :options
+
+    def initialize(error: nil)
+      @error = error
+    end
+
+    def call(**options)
+      raise @error if @error
+
+      @options = options
+      Ai::CharacterDescriber::Result.new(description: "A weathered sea captain, white beard, navy peacoat.", provider: "openai",
+                                         model: "gpt-4o-mini", cost_usd: BigDecimal("0.0001"))
+    end
+  end
+
+  test "Suggest with AI writes the description from the name, free to the user, recording the cost" do
+    get characters_url
+    assert_select "form#draw_character[data-character-suggest-url-value=?] button", suggest_characters_path, text: /Suggest with AI/
+
+    describer = FakeDescriber.new
+    with_stubbed_new(Ai::CharacterDescriber, describer) do
+      post suggest_characters_url, params: { name: "Old Captain", description: "" }, as: :json
+    end
+
+    assert_response :success
+    assert_equal "A weathered sea captain, white beard, navy peacoat.", response.parsed_body["description"]
+    assert_equal({ name: "Old Captain", notes: "" }, describer.options)
+    usage = @user.api_usages.sole
+    assert_equal [ "suggest_character", BigDecimal("0.0001") ], [ usage.operation, usage.cost_usd ]
+    assert_equal 20, @user.reload.credits_balance
+  end
+
+  test "Suggest with AI needs a name, refuses sacred figures, and says so when the provider fails" do
+    post suggest_characters_url, params: { name: " ", description: "" }, as: :json
+    assert_response :unprocessable_content
+    assert_equal "Type a name first.", response.parsed_body["error"]
+
+    with_stubbed_new(Ai::CharacterDescriber, FakeDescriber.new(error: Ai::CharacterDescriber::Refused.new("no"))) do
+      post suggest_characters_url, params: { name: "Abu Bakr" }, as: :json
+    end
+    assert_response :unprocessable_content
+    assert_match(/never drawn/, response.parsed_body["error"])
+
+    with_stubbed_new(Ai::CharacterDescriber, FakeDescriber.new(error: Ai::Error.new("Text generation failed: busy"))) do
+      post suggest_characters_url, params: { name: "Old Captain" }, as: :json
+    end
+    assert_response :bad_gateway
+    assert_equal 0, @user.api_usages.count
+  end
+
   test "an image can be saved as a character" do
     image = @user.creations.create!(kind: "image", model_key: "runware-flux-3-1", prompt: "An old fisherman", status: "ready",
                                     options: { "style" => "photo", "size" => "1536x1024" })

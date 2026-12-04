@@ -758,7 +758,9 @@ step headings are in `StudioHelper`.
     is drawn from a name, a description and a look (`Character.draw!`: a waist-up portrait facing the
     camera on a plain background, made as an Image studio creation on the first engine that takes
     characters and charged like an image; the job copies the picture in when it's ready; a failed one has
-    Try again), uploaded (JPEG, PNG or WebP, under 10 MB, free), or saved from an image with the viewer's
+    Try again; **Suggest with AI** writes the description from the name and any notes, `Ai::CharacterDescriber`,
+    one gpt-4o-mini call free to the user, and never for the Prophet ﷺ or his Companions), uploaded (JPEG, PNG
+    or WebP, under 10 MB, free), or saved from an image with the viewer's
     **Save as character**. Up to 24 a user. Each has **Use in Image studio** and Remove (images made with
     it stay). Portraits aren't listed in Image studio's results. Once the user has a character, Image
     studio shows a **Character** step; the picked one's picture goes along as a reference picture (Runware

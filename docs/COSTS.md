@@ -99,6 +99,8 @@ length, or several hundred scripts with no voice-over.
   at 1344×768 in 9 seconds (2026-12-04), the same as without one. Runware's pages hint at extra charges per
   reference picture on Seedream 5.5 (about $0.008) and Nano Banana 2.1, and a higher image-to-image price on
   Ideogram 4.6; unconfirmed, so those engines don't take characters yet.
+- **Suggest with AI (character description):** one gpt-4o-mini call per click, about $0.0002 (estimated
+  from AI Enhance, same model and size); free to the user, recorded as `suggest_character`.
 
 ## Opening clip
 

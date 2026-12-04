@@ -44,6 +44,7 @@ Rails.application.routes.draw do
   scope "create" do
     resources :characters, only: %i[index create destroy] do
       post :retry, on: :member
+      post :suggest, on: :collection
     end
   end
 

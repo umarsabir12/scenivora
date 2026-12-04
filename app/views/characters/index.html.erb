@@ -24,17 +24,33 @@
     <%# Make a character %>
     <div class="space-y-5 lg:sticky lg:top-20 lg:self-start">
       <% if @model %>
-        <%= form_with url: characters_path, id: "draw_character", class: "studio-grid space-y-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5" do |form| %>
+        <%= form_with url: characters_path, id: "draw_character", class: "studio-grid space-y-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5",
+              data: { controller: "character-suggest", character_suggest_url_value: suggest_characters_path } do |form| %>
           <%= studio_step("01", "Create a character") %>
           <div class="space-y-1.5">
             <%= form.label :name, "Name", for: "draw_name", class: "text-xs font-medium text-zinc-300" %>
-            <%= form.text_field :name, id: "draw_name", required: true, maxlength: Character::MAX_NAME, placeholder: "e.g. Old Captain", class: field %>
+            <%= form.text_field :name, id: "draw_name", required: true, maxlength: Character::MAX_NAME, placeholder: "e.g. Old Captain", class: field,
+                  data: { character_suggest_target: "name" } %>
           </div>
           <div class="space-y-1.5">
-            <%= form.label :description, "Describe the person", class: "text-xs font-medium text-zinc-300" %>
+            <div class="flex items-center justify-between gap-3">
+              <%= form.label :description, "Describe the person", class: "text-xs font-medium text-zinc-300" %>
+              <div class="flex items-center gap-3">
+                <button type="button" hidden class="studio-mono text-[11px] uppercase tracking-wider text-zinc-400 hover:text-zinc-100"
+                        data-character-suggest-target="undo" data-action="character-suggest#undo">Undo</button>
+                <button type="button" class="inline-flex items-center gap-1.5 rounded-full border border-[#c9a7ff]/40 bg-gradient-to-r from-[#f4b545]/15 to-[#8b7cf6]/20 px-3 py-1 text-xs font-semibold text-zinc-100 shadow-[0_0_20px_-6px_rgba(139,124,246,.7)] transition hover:from-[#f4b545]/25 hover:to-[#8b7cf6]/35 disabled:cursor-wait disabled:opacity-60"
+                        data-character-suggest-target="button" data-action="character-suggest#suggest">
+                  <span aria-hidden="true">&#10024;</span> Suggest with AI
+                </button>
+              </div>
+            </div>
             <%= form.text_area :description, rows: 4, required: true, maxlength: Character::MAX_DESCRIPTION, class: "#{field} resize-y",
-                  placeholder: "e.g. A weathered fisherman in his seventies, grey beard, round glasses, brown flat cap and an old tweed jacket." %>
-            <p class="text-xs text-zinc-500">Age, face, hair, build and clothes. A made-up person, not a real one.</p>
+                  placeholder: "e.g. A weathered fisherman in his seventies, grey beard, round glasses, brown flat cap and an old tweed jacket.",
+                  data: { character_suggest_target: "input" } %>
+            <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+              <p class="text-xs text-zinc-500">Age, face, hair, build and clothes. A made-up person, not a real one. Or type a name and press Suggest with AI.</p>
+              <p class="studio-mono min-h-4 text-[11px] text-[#c9a7ff]" role="status" data-character-suggest-target="status"></p>
+            </div>
           </div>
           <div class="space-y-1.5">
             <%= form.label :style, "Look", class: "text-xs font-medium text-zinc-300" %>

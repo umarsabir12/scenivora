@@ -3,6 +3,9 @@
 # saved from one of the user's images ("Save as character" in Image studio's viewer). Removing one
 # keeps the images made with it.
 class CharactersController < ApplicationController
+  rate_limit to: 10, within: 1.minute, only: :suggest,
+             with: -> { render json: { error: "Too many tries. Wait a minute and try again." }, status: :too_many_requests }
+
   def index
     @characters = current_user.characters.recent.includes(:portrait).with_attached_picture
     @model = CreationModels.with_references.first
@@ -27,6 +30,23 @@ class CharactersController < ApplicationController
     end
   rescue User::InsufficientCredits
     redirect_to characters_path, alert: "You don't have enough credits for this. You have #{current_user.reload.credits_balance}."
+  end
+
+  # "Suggest with AI": writes how the character looks from its name (and the user's notes). Free to the
+  # user for now, like AI Enhance; the call's cost is recorded against them.
+  def suggest
+    name = params[:name].to_s.strip.first(Character::MAX_NAME)
+    notes = params[:description].to_s.strip.first(Character::MAX_DESCRIPTION)
+    return render(json: { error: "Type a name first." }, status: :unprocessable_content) if name.blank? && notes.blank?
+
+    result = Ai::CharacterDescriber.new.call(name: name, notes: notes)
+    current_user.api_usages.create!(provider: result.provider, operation: "suggest_character", units: 1, cost_usd: result.cost_usd)
+    render json: { description: result.description }
+  rescue Ai::CharacterDescriber::Refused
+    render json: { error: "The Prophet ﷺ and his Companions are never drawn." }, status: :unprocessable_content
+  rescue Ai::Error => e
+    Rails.logger.error("Suggest character failed: #{e.message}")
+    render json: { error: "Suggest isn't available right now. Your text is unchanged." }, status: :bad_gateway
   end
 
   # Draws a character whose portrait failed again, from the same description, and drops the failed one.
