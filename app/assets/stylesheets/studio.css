@@ -10,6 +10,10 @@
 @keyframes studio-scan { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
 @keyframes studio-pulse { 50% { opacity: .25; } }
 @keyframes studio-wave { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+@keyframes studio-sweep { 0%, 40% { transform: translateX(-150%) skewX(-20deg); } 100% { transform: translateX(350%) skewX(-20deg); } }
+@keyframes studio-breathe { 50% { box-shadow: 0 0 0 1px rgba(244, 181, 69, .65), 0 10px 44px -2px rgba(244, 181, 69, .8); } }
+@keyframes studio-twinkle { 50% { transform: scale(1.3) rotate(25deg); opacity: .7; } }
+@keyframes studio-turn { to { transform: rotate(360deg); } }
 
 .studio {
   --studio-amber: #f4b545;
@@ -48,6 +52,33 @@
   }
   .studio-generate:not(:disabled):hover { box-shadow: 0 0 0 1px rgba(244, 181, 69, .7), 0 10px 40px -4px rgba(244, 181, 69, .75); }
 
+  /* A Generate button that invites a click (Create character): a light sweeps across it, its glow
+     breathes and its sparkle twinkles; it lifts on hover, and the sparkle turns while the form sends. */
+  .studio-shine {
+    position: relative;
+    overflow: hidden;
+    transition: transform .15s ease;
+    animation: studio-breathe 2.8s ease-in-out infinite;
+  }
+  .studio-shine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .85), transparent);
+    transform: translateX(-150%) skewX(-20deg);
+    animation: studio-sweep 3.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .studio-shine .studio-sparkle { display: inline-block; transform-origin: center; animation: studio-twinkle 1.6s ease-in-out infinite; }
+  .studio-shine:not(:disabled):hover { transform: translateY(-2px); }
+  .studio-shine:not(:disabled):active { transform: translateY(0) scale(.97); }
+  .studio-shine:disabled, .studio-shine:disabled::after { animation: none; }
+  .studio-shine:disabled::after { opacity: 0; }
+  form[aria-busy="true"] .studio-shine .studio-sparkle { animation: studio-turn .8s linear infinite; }
+  .studio-shine .studio-busy, form[aria-busy="true"] .studio-shine .studio-idle { display: none; }
+  form[aria-busy="true"] .studio-shine .studio-busy { display: inline; }
+
   .studio-scan {
     background: linear-gradient(180deg, transparent, rgba(244, 181, 69, .10) 48%, rgba(244, 181, 69, .22) 50%, transparent 52%);
     animation: studio-scan 3.5s linear infinite;
@@ -60,6 +91,8 @@
   .studio-wave.is-playing span { opacity: 1; animation: studio-wave .9s ease-in-out infinite; }
 
   @media (prefers-reduced-motion: reduce) {
-    .studio-glow::before, .studio-scan, .studio-rec, .studio-wave.is-playing span { animation: none; }
+    .studio-glow::before, .studio-scan, .studio-rec, .studio-wave.is-playing span,
+    .studio-shine, .studio-shine::after, .studio-shine .studio-sparkle { animation: none; }
+    .studio-shine::after { opacity: 0; }
   }
 }
