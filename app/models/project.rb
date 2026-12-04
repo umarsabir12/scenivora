@@ -171,26 +171,23 @@ class Project < ApplicationRecord
 
   # Paid in credits when made (AI images aren't an option: every scene with no fitting real picture
   # gets one while credits last):
-  #   the opening clip: every video, long or Short, opens on an AI clip made on HOOK_ENGINE_KEY, as long
-  #     as scene 1's narration (5 or 10 s), in a look the app picks (ai_hook_look). A choice on the form
-  #     until 2026-12-01.
+  #   the opening clip: every video, long or Short, opens on a 5-second AI clip made on HOOK_ENGINE_KEY,
+  #     in a look the app picks (ai_hook_look). A choice on the form until 2026-12-01.
   #   ai_thumbnail:   whether to make an AI thumbnail; asked for on Publish, once the title is written
   HOOK_LOOK = "illustration".freeze
-  HOOK_MAX_SECONDS = 10
+  # Every opening clip is 5 seconds, a quick hook: FastWan makes only 5-second clips.
+  HOOK_MAX_SECONDS = 5
   # Scene 1's narration ends this much before the clip does, so the voice never outlasts it and the
   # render never holds its last frame (StoryboardScenes splits a longer first paragraph).
   HOOK_MARGIN_MS = 500
-  # A Short's opening clip is 5 seconds (about $0.10): its first scene is kept under 4.5 s of narration,
-  # a quick hook, where a long video's may run to 9.5 s on a 10-second clip.
-  SHORT_HOOK_SECONDS = 5
 
   # The longest scene 1's narration may run, so it fits the opening clip with HOOK_MARGIN_MS to spare.
   def first_scene_max_ms
-    (short? ? SHORT_HOOK_SECONDS : HOOK_MAX_SECONDS) * 1000 - HOOK_MARGIN_MS
+    HOOK_MAX_SECONDS * 1000 - HOOK_MARGIN_MS
   end
-  # Draft (MiniMax H3 Lite, 768p): about $0.02 a second against Wan 3.0's $0.10, which made every
-  # opening clip cost $1.00 once Runware's Wan discount ended (projects 44 to 48).
-  HOOK_ENGINE_KEY = "runware-minimax-h3-lite".freeze
+  # FastWan 2.2 on DeepInfra: $0.0225 a clip at 720p. MiniMax H3 Lite on Runware cost $0.10 to $0.20 (on
+  # a 50% promotion), and Wan 3.0 $1.00 once its discount ended (projects 44 to 48).
+  HOOK_ENGINE_KEY = "deepinfra-fastwan-2-2".freeze
   # Scenes run about 10 seconds, so a video has about 6 a minute. The estimate's most AI images:
   # one for every scene, if no real picture fits any of them.
   SCENES_PER_MINUTE = 6
@@ -207,7 +204,7 @@ class Project < ApplicationRecord
 
   # The Video studio engine for the opening clip (every video has one).
   def ai_hook
-    CreationModels.find("video", HOOK_ENGINE_KEY)
+    CreationModels.find_video(HOOK_ENGINE_KEY)
   end
 
   # The opening clip's look, picked by the app: a drawn video's own look; a painted look when scene 1

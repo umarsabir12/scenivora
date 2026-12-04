@@ -88,7 +88,7 @@ module CreditsHelper
 
   # What the opening clip every video has costs, on its engine.
   def hook_credits
-    engine = CreationModels.find("video", Project::HOOK_ENGINE_KEY)
+    engine = CreationModels.find_video(Project::HOOK_ENGINE_KEY)
     engine ? Project.hook_format(engine).last : 0
   end
 end

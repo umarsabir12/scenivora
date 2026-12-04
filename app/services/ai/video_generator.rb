@@ -4,7 +4,7 @@ require "securerandom"
 
 module Ai
   # Makes one short AI clip for the Video studio tool with a video model on Runware (FLUX 3 Video,
-  # Wan 3.0, LTX-2.3 Fast, MiniMax H3 Lite). Each model's sizes, lengths and fixed settings come from
+  # Wan 3.0, LTX-2.3 Fast, MiniMax H3 Lite), or the opening clip on DeepInfra (Ai::DeepInfraVideo). Each model's sizes, lengths and fixed settings come from
   # its entry in config/creation_models.yml, since they differ (LTX wants multiples of 64, MiniMax
   # takes no width/height with a starting picture). Like Ai::ImageGenerator, it adds the look and
   # the safety rules to every prompt. A clip takes Runware a minute or two, so the task is sent async
@@ -46,10 +46,12 @@ module Ai
 
     # spec: a CreationModels video model; the first one by default. client: anything with
     # post(tasks) returning [HTTP status, parsed body] (tests). wait: how to wait between polls
-    # (tests). download: url -> bytes (tests).
-    def initialize(spec: CreationModels.for("video").first, client: nil, wait: ->(seconds) { sleep(seconds) }, download: nil)
+    # (tests). download: url -> bytes (tests). deep_infra: an Ai::DeepInfraVideo (tests).
+    def initialize(spec: CreationModels.for("video").first, client: nil, wait: ->(seconds) { sleep(seconds) }, download: nil,
+                   deep_infra: nil)
       @spec = spec
       @client = client
+      @deep_infra = deep_infra
       @wait = wait
       @download = download || method(:fetch)
     end
@@ -67,9 +69,12 @@ module Ai
                           .fetch(shape) { raise ArgumentError, "Unknown shape: #{shape}" }
       raise ArgumentError, "Unknown length: #{duration}" unless spec.durations.include?(duration)
 
+      text = "#{prompt.strip}\n\n#{rules} #{NO_MARKS}"
+      return deep_infra_clip(text, resolution, shape, duration) if spec.provider == DeepInfraVideo::PROVIDER
+
       task_uuid = SecureRandom.uuid
       task = { taskType: "videoInference", taskUUID: task_uuid, model: spec.model,
-               positivePrompt: "#{prompt.strip}\n\n#{rules} #{NO_MARKS}", duration: duration,
+               positivePrompt: text, duration: duration,
                outputFormat: "MP4", includeCost: true, deliveryMethod: "async" }
       # With a starting picture some engines take the quality instead of a size (picture_sets_size),
       # and Kling takes neither: the clip has the picture's shape (picture_drops_size).
@@ -97,6 +102,15 @@ module Ai
     end
 
     private
+      # Text only: DeepInfra's engines here take no starting picture or sound switch. Its own cost
+      # when it says, else the list price (DeepInfraVideo::CLIP_PRICES).
+      def deep_infra_clip(prompt, resolution, shape, duration)
+        video, cost = (@deep_infra || DeepInfraVideo.new).call(model: spec.model, prompt: prompt, resolution: resolution,
+                                                                orientation: shape, seconds: duration)
+        Result.new(video: video, content_type: "video/mp4", provider: DeepInfraVideo::PROVIDER, model: spec.model,
+                   cost_usd: (cost || DeepInfraVideo::CLIP_PRICES.fetch(resolution, 0).to_d).round(6))
+      end
+
       def finished_task(task_uuid)
         waited = 0
         loop do

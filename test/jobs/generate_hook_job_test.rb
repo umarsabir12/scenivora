@@ -115,11 +115,12 @@ class GenerateHookJobTest < ActiveJob::TestCase
     assert_equal "stickman", videos.options[:style]
   end
 
-  test "a clip that fails the picture check isn't used: its credits come back and scene 1 keeps its picture" do
+  test "a clip that fails the picture check isn't used: its credits come back, scene 1 keeps its picture, the clip waits in the panel" do
     run_job(check: FakeCheck.new("a modern suburb at sunset"))
 
     assert_equal 60, @user.reload.credits_balance
     assert_equal @picture, @scene.reload.selected_image
+    assert @scene.images.any?(&:video?), "the clip is kept, unpicked"
     assert_equal "failed", @project.reload.settings.dig("hook", "status")
     assert_match "a modern suburb at sunset", @project.settings.dig("hook", "error")
   end

@@ -245,7 +245,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     # 6 minutes is about 36 scenes; at most each needs an AI image.
     assert_select "[data-brief-estimate-target=imagesLabel]", text: "AI images, only for gaps (≤ 36)"
     assert_select "[data-brief-estimate-target=images]", text: (36 * CreditPricing.ai_image).to_s
-    hook = Project.hook_format(CreationModels.find("video", Project::HOOK_ENGINE_KEY)).last
+    hook = Project.hook_format(CreationModels.find_video(Project::HOOK_ENGINE_KEY)).last
     assert_select "dt", text: "Opening clip, #{Project::HOOK_MAX_SECONDS} s"
     assert_select "[data-brief-estimate-hook-value='#{hook}']"
     assert_select "[data-brief-estimate-target=thumbnail]", count: 0

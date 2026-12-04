@@ -40,6 +40,12 @@ module CreationModels
     self.for(kind).find { |model| model.key == key }
   end
 
+  # A video engine by key: an opening-clip engine (the "opening" list, not offered on Video studio)
+  # or a Video studio one.
+  def self.find_video(key)
+    find("opening", key) || find("video", key)
+  end
+
   # Credits for one creation: speech per started 1,000 characters, images per image, video per second
   # at the chosen quality (at the with-sound rate when the engine charges more for sound and it's on).
   def self.credits_for(model, prompt, options = {})

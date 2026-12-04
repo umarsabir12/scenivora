@@ -2,15 +2,15 @@
 # opens with movement, in the look the app picks (Project#ai_hook_look: painted when scene 1 is about
 # a real person). Made from text, never by animating an archive photo, so a real person's picture is
 # never turned into footage of them. AI Enhance first turns the scene's plan into a shot with motion.
-# A frame from its middle goes through the AI picture check; a clip that fails it isn't used and
-# scene 1 keeps its picture. Credits were charged when it was queued and are refunded if it fails.
+# A frame from its middle goes through the AI picture check; a clip that fails it isn't used: scene 1
+# keeps its picture and the clip waits in its swap panel, since the check is sometimes wrong. Credits were charged when it was queued and are refunded if it fails.
 class GenerateHookJob < ApplicationJob
   queue_as :default
   around_perform { |job, run| job.arguments.first.time_step!("opening_clip", &run) }
 
   def perform(project, engine_key, seconds, quality, credits)
     scene = project.scenes.first
-    engine = CreationModels.find("video", engine_key)
+    engine = CreationModels.find_video(engine_key)
     raise Ai::Error, "Unknown video engine #{engine_key}" unless scene && engine
 
     selected_before = scene.selected_image
@@ -21,12 +21,14 @@ class GenerateHookJob < ApplicationJob
                                                      duration: seconds, resolution: quality, sound: false,
                                                      real_person: scene.real_person?)
     project.api_usages.create!(provider: clip.provider, operation: "ai_hook", units: seconds, cost_usd: clip.cost_usd)
-    check!(project, scene, clip, seconds)
+    problem = check(project, scene, clip, seconds)
 
     image = scene.images.build(provider: SceneImage::AI_PROVIDER, media_type: "video", credit: "AI video",
                                license: "AI video", prompt: shot.prompt, poster_url: poster_for(selected_before))
     image.file.attach(io: StringIO.new(clip.video), filename: "scene-#{scene.id}-hook.mp4", content_type: clip.content_type)
     image.save!
+    # Kept but not picked: project 49's clip was turned down for "nothing modern" with nothing modern in it.
+    raise Ai::Error, "it didn't pass the picture check (#{problem}). It's in scene 1's swap panel if you want it anyway" if problem
     # A picture the user picked meanwhile stays picked; the clip waits in the swap panel.
     scene.update!(media_note: SceneImage::READY_IN_PANEL) unless image.select_unless_changed!(selected_before)
 
@@ -54,9 +56,9 @@ class GenerateHookJob < ApplicationJob
       first.update!(media_note: "Scene 1 still needs a picture: not enough credits for its AI image.")
     end
 
-    # Raises when a frame from the middle of the clip fails the AI picture check (project 40's opening
-    # was a modern suburb at sunset for a 1918 story). A check that can't run lets the clip through.
-    def check!(project, scene, clip, seconds)
+    # What's wrong with a frame from the middle of the clip, by the AI picture check (project 40's opening
+    # was a modern suburb at sunset for a 1918 story), or nil. A check that can't run lets the clip through.
+    def check(project, scene, clip, seconds)
       jpeg = Dir.mktmpdir("hook-check") do |dir|
         video = File.join(dir, "clip.mp4")
         File.binwrite(video, clip.video)
@@ -67,13 +69,15 @@ class GenerateHookJob < ApplicationJob
       rescue Ai::OutOfCredits
         raise
       rescue Ai::Error => e
-        return Rails.logger.warn("Opening clip check skipped for project #{project.id}: #{e.message}")
+        Rails.logger.warn("Opening clip check skipped for project #{project.id}: #{e.message}")
+        return
       end
       project.api_usages.create!(provider: Ai::TextGenerator::PROVIDER, operation: "ai_image_check", units: check.total_tokens,
                                  cost_usd: check.cost_usd)
-      raise Ai::Error, "The opening clip didn't pass the picture check (#{check.problem}), so scene 1 keeps its picture." unless check.ok
+      (check.problem.presence || "no reason given") unless check.ok
     rescue Media::Ffmpeg::Error => e
       Rails.logger.warn("Opening clip check skipped for project #{project.id}: #{e.message}")
+      nil
     end
 
     # The picture the clip replaces, shown as its poster on the storyboard.

@@ -272,3 +272,21 @@ speech:
     model: tts-1
     price: "$15 per 1M characters"
     credits_per_1000_characters: 1
+
+# The opening clip's engines (Project::HOOK_ENGINE_KEY), kept out of the Video studio: they make a
+# clip from text only. Same fields and credit rule as video (2x list, rounded up per second).
+opening:
+  - key: deepinfra-fastwan-2-2
+    name: Opening clip
+    product: FastWan 2.2
+    tagline: Fast, cheap 5-second clips from text
+    provider: deepinfra
+    model: FastVideo/FastWan2.2-TI2V-5B-FullAttn-Diffusers
+    price: "$0.0225 per 5-second clip at 720p, half at 480p (deepinfra.com, 2026-12-04)"
+    durations: [5]
+    sizes:
+      720p: { landscape: [1280, 704], portrait: [704, 1280] }
+    audio: false
+    settings: {}
+    credits_per_second:
+      720p: 1
