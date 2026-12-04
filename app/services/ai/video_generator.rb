@@ -27,7 +27,8 @@ module Ai
                       "colour: clearly a drawing in motion.",
       "stickman" => "A simple animated stick-figure cartoon: round heads, single black lines for bodies, on a plain " \
                     "off-white background.",
-      "whiteboard" => "A whiteboard animation: marker line drawings appearing and moving on a clean white board, " \
+      "whiteboard" => "A whiteboard animation: marker line drawings appearing and moving on a plain white background " \
+                      "that fills the frame, never a filmed board or room, " \
                       "with no words or labels.",
       "cartoon" => "A flat 2D cartoon animation with bold outlines, bright flat colours and simple shapes.",
       "anime" => "Hand-drawn anime-style animation with clean line art, cel shading and painted backgrounds.",

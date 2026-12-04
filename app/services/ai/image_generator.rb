@@ -49,7 +49,7 @@ module Ai
     # most, and with the style only at the end it drew "stick figures" with clothed, filled-in bodies.
     STYLE_LEADS = {
       "stickman" => "Stick-figure drawing, every person drawn with thin single black lines:",
-      "whiteboard" => "Black marker whiteboard sketch:",
+      "whiteboard" => "Hand-drawn black marker sketch on plain white paper:",
       "cartoon" => "Flat 2D cartoon illustration:",
       "anime" => "Japanese anime-style illustration, cel-shaded, characters with large expressive eyes:",
       "comic" => "Comic-book panel:",
@@ -78,9 +78,12 @@ module Ai
                     "bodies. Animals and things are simple black line doodles. A plain off-white background with a " \
                     "few flat colour accents; clean, minimal and hand-drawn, like an explainer video. " \
                     "#{SAME_STYLE} #{NO_MARKS}",
-      "whiteboard" => "A whiteboard sketch: black and dark-blue marker line drawings on a clean white board, " \
-                      "simple doodles with light colour fills, as if drawn by hand for an explainer video. No words, " \
-                      "letters, numbers, arrows with labels or diagrams with writing. #{SAME_STYLE} #{NO_MARKS}",
+      # "On a clean white board" drew the board itself: half of project 51's pictures were photos of a
+      # whiteboard on a wall, with its frame, tray and the room around it, and small doodles lost in it.
+      "whiteboard" => "A whiteboard-explainer sketch: black and dark-blue marker line drawings with light colour " \
+                      "fills, large and filling most of the picture, on a plain white background that is the whole " \
+                      "picture. Never a photo of a whiteboard: no board frame, marker tray, wall, room or edges. No " \
+                      "words, letters, numbers, arrows with labels or diagrams with writing. #{SAME_STYLE} #{NO_MARKS}",
       "cartoon" => "A flat 2D cartoon illustration: bold clean outlines, bright flat colours, simple shapes and " \
                    "expressive characters, like a modern animated explainer. #{SAME_STYLE} #{NO_MARKS}",
       "anime" => "A hand-drawn anime-style illustration: clean line art, cel shading, expressive characters and " \

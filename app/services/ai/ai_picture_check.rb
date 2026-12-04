@@ -41,6 +41,8 @@ module Ai
       if look.present? && !ImageGenerator::PHOTO_LOOKS.include?(look)
         name = ImageGenerator::LOOKS.fetch(look, "the video's own style")
         prompt += "\nLook: #{name}, a drawing. Simple lines, flat colour and little detail or realism are its style, never a problem."
+        # Half of project 51's whiteboard pictures were photos of a board on a wall.
+        prompt += " Reject a photo of a physical whiteboard (its frame, tray, the wall or room)." if look == "whiteboard"
       end
       # High detail: at low detail it passed two of six pictures with the same AK-style rifles it
       # failed in the other four (project 43).

@@ -44,6 +44,7 @@ class Ai::AiPictureCheckTest < ActiveSupport::TestCase
     Ai::AiPictureCheck.new(generator: generator).call(jpeg: "jpeg", narration: "An old apartment feels fine.", look: "whiteboard")
     assert_includes generator.args[:user_prompt], "Look: Whiteboard sketch, a drawing."
     assert_includes generator.args[:user_prompt], "never a problem"
+    assert_includes generator.args[:user_prompt], "Reject a photo of a physical whiteboard"
 
     Ai::AiPictureCheck.new(generator: generator).call(jpeg: "jpeg", narration: "An old apartment feels fine.", look: "photo")
     assert_not_includes generator.args[:user_prompt], "Look:"

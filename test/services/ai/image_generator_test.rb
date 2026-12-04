@@ -230,6 +230,16 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
     assert_includes images.parameters[:prompt], "No words, letters, numbers"
   end
 
+  test "a whiteboard picture is the drawing itself, never a photo of a board in a room (project 51)" do
+    images = FakeImages.new(response: response)
+
+    generator_with(images).call(prompt: "A modern apartment with spacious rooms", style: "whiteboard")
+
+    assert images.parameters[:prompt].start_with?("Wordless hand-drawn black marker sketch on plain white paper:")
+    assert_includes images.parameters[:prompt], "Never a photo of a whiteboard"
+    assert_not_includes images.parameters[:prompt], "white board"
+  end
+
   test "a drawn look is also named before the subject, and a photo look is not" do
     images = FakeImages.new(response: response)
 
