@@ -87,7 +87,7 @@ module Ai
         silhouette or far away. Everything else is "normal". For "no_figure" and "no_face" beats the
         visual_intent must already follow the rule (e.g. "cavalry silhouettes on a ridge at dawn").
       - visual_intent never needs writing to make sense: no labelled diagrams, charts, notes or signs
-        with messages, documents, calendars with dates, or screens with text, because image models
+        with messages, documents, calendars with dates, logos, brand names, or screens with text, because image models
         draw writing as gibberish. Show people, places, objects and actions instead (for "deadlines
         feel heavier as they near", a figure straining under a growing boulder, not a calendar).
         Never write "written on it", "a note with", "a card with", "a formula", "a diagram" or "a

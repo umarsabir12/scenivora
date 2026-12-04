@@ -92,6 +92,28 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     assert_not_includes king, "No people in view"
   end
 
+  test "a shot of today in a story set in the past gets no era tag, and its check isn't told the era (project 50)" do
+    period = "United States, 1965. Anyone in view wears 1960s business attire. Nothing modern."
+    @project.update!(settings: @project.settings.merge("period_look" => period))
+    today = scene({ "visual_intent" => "Wide shot of a modern Berkshire Hathaway office building." },
+                  text: "That shift turned Berkshire Hathaway into the core of Buffett's fortune.")
+    then_ = scene({ "visual_intent" => "Medium shot of a textile mill showing idle machinery." })
+
+    assert_not_includes today.suggested_ai_prompt, "1965"
+    assert_includes today.suggested_ai_prompt, "Context: That shift"
+    assert_nil today.period_for(today.suggested_ai_prompt)
+    assert_includes then_.suggested_ai_prompt, "United States, 1965."
+    assert_equal period, then_.period_for(then_.suggested_ai_prompt), "the era tag's own \"Nothing modern\" doesn't count"
+  end
+
+  test "a logo or brand name is writing: the shot shows the moment instead (project 50)" do
+    prompt = scene({ "visual_intent" => "Medium shot of the Berkshire Hathaway logo." },
+                   text: "But none was stranger than the company whose name made him famous.").suggested_ai_prompt
+
+    assert_not_includes prompt, "logo"
+    assert prompt.start_with?(Scene::TEXT_FREE_MOMENT)
+  end
+
   test "a story set today has no era tag, and the narration follows the shot as context" do
     prompt = scene({ "visual_intent" => "Close-up of hands stretching on a yoga mat." }, text: "Start with two slow breaths.").suggested_ai_prompt
 

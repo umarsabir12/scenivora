@@ -66,6 +66,19 @@ class Scene < ApplicationRecord
     [ scene_ai_prompt, ("Look: #{project.look_notes}" if project.look_notes) ].compact.join(" ")
   end
 
+  # A shot of today in a story set in the past: project 50 (1965) asked for "a modern Berkshire Hathaway
+  # office building", the era tag added "Nothing modern", and the check flagged the picture it got.
+  PRESENT_DAY = /\b(?:modern(?:-day)?|today(?:['’]s)?|present[-\s]day|nowadays|20\d\d)\b/i
+
+  # The story's era tag (Project#period_look) for a shot, or nil for a shot of today. shot: the prompt,
+  # with or without the tag already added (the tag's own "Nothing modern" doesn't count).
+  def period_for(shot)
+    period = project.period_look or return
+    era = period.split(/(?<=\.)\s+/).first
+    own = shot.to_s.include?(era) ? shot.to_s[0...shot.to_s.index(era)] : shot.to_s
+    period unless own.match?(PRESENT_DAY)
+  end
+
   def scene_ai_prompt
     return plan["ai_prompt"] if plan["ai_prompt"].present?
 
@@ -148,6 +161,7 @@ class Scene < ApplicationRecord
                     road\s+signs?|shop\s+signs?|signposts?|graphics?|timelines?|montages?|infographics?|
                     question\s+marks?|comparisons?|side[-\s]by[-\s]side|split[-\s]screen|title\s+cards?|
                     captions?|visual\s+(?:representation|metaphor)|alongside\s+(?:historical\s+)?accounts|
+                    logos?|emblems?|wordmarks?|trademarks?|brand\s+names?|branding|signage|nameplates?|
                     (?:service|military|war)\s+records?|citations?|certificates?|maps?|books?|notebooks?|
                     diar(?:y|ies)|memoirs?|journals?|notes|pages?|covers?|records?\s+of|acts?\s+of\s+parliament)\b/ix
     TEXT_FREE_MOMENT = "The people and place of this moment, with no newspapers, letters, signs or any writing in view:".freeze
@@ -214,7 +228,7 @@ class Scene < ApplicationRecord
       return prompt if drawn_look?
 
       empty = !real_person? && !prompt.match?(Ai::ImageGenerator::PEOPLE_WORDS)
-      period = project.period_look
+      period = period_for(prompt)
       return "#{prompt} #{empty ? without_people(period) : period}" if period
       return "#{prompt}#{" No people in view." if empty} Context: #{without_quotes(text)}" if narration
 

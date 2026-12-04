@@ -872,6 +872,24 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
     assert positions.each_cons(2).all? { |first, second| second - first >= FindSceneImagesJob::PERSON_REUSE_GAP }
   end
 
+  test "a real person's picture shows again only when none of their other pictures fits (project 50)" do
+    same_and_fresh = Class.new do
+      def search(query, limit: 3)
+        number = query[/\d+/]
+        [ Media::ImageResult.new(provider: "wikimedia_commons", image_url: "https://img.example/same.jpg",
+                                 page_url: FindSceneImagesJobTest.file_page("same"), credit: "Jane", license: "CC0"),
+          Media::ImageResult.new(provider: "wikimedia_commons", image_url: "https://img.example/fresh-#{number}.jpg",
+                                 page_url: FindSceneImagesJobTest.file_page("fresh-#{number}"), credit: "Bo", license: "CC0") ]
+      end
+    end
+
+    run_job(commons: same_and_fresh.new)
+
+    shown = @project.reload.scenes.filter_map { |scene| scene.selected_image&.image_url }
+    assert_equal 1, shown.count("https://img.example/same.jpg")
+    assert_equal shown.uniq, shown
+  end
+
   test "the planner's topic-wide depiction rule is saved and applies to every scene" do
     planner = FakePlanner.new
     planner.define_singleton_method(:call) do |topic:, scenes:, **|

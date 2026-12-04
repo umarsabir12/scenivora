@@ -329,10 +329,11 @@ class FindSceneImagesJob < ApplicationJob
            .sort_by { |media| media.selected? ? 0 : 1 }
     end
 
-    def taken?(media, scene, used)
+    # anywhere: true counts a real person's photo shown any number of scenes away.
+    def taken?(media, scene, used, anywhere: false)
       others = Array(used[picture_key(media)]) - [ scene.position ]
       return false if others.empty?
-      return true unless scene.plan["subject_type"] == "real_person"
+      return true if anywhere || scene.plan["subject_type"] != "real_person"
 
       others.any? { |position| (position - scene.position).abs < PERSON_REUSE_GAP }
     end
@@ -340,9 +341,11 @@ class FindSceneImagesJob < ApplicationJob
     # Whether another scene already shows this picture under another file name and caption (its
     # fingerprint, Media::ImageFingerprint), within the same reach as taken?: a real person's photo may
     # come back PERSON_REUSE_GAP scenes later.
-    def twin?(media, scene)
+    def twin?(media, scene, anywhere: false)
       others = (@shown || {}).reject { |position, _| position == scene.position }
-      others = others.select { |position, _| (position - scene.position).abs < PERSON_REUSE_GAP } if scene.plan["subject_type"] == "real_person"
+      if !anywhere && scene.plan["subject_type"] == "real_person"
+        others = others.select { |position, _| (position - scene.position).abs < PERSON_REUSE_GAP }
+      end
       return false if others.empty?
 
       print = fingerprint(media) or return false
@@ -375,6 +378,29 @@ class FindSceneImagesJob < ApplicationJob
       apply_check(project, scene, candidates, outcome)
     end
 
+    # Whether another scene shows this picture already, however far away.
+    def shown_elsewhere?(media, scene, used)
+      taken?(media, scene, used, anywhere: true) || twin?(media, scene, anywhere: true)
+    end
+
+    # One more check among the scene's pictures no other scene shows, as [the one it picked, the
+    # check's result], or nil when none fits (the repeat is kept) or the check fails.
+    def fresher(project, scene, repeat, used)
+      fresh = check_candidates(scene, used).reject { |media| media == repeat || shown_elsewhere?(media, scene, used) }
+      return if fresh.empty?
+
+      result = Ai::ImageVerifier.new.call(scene: scene, candidates: fresh)
+      project.api_usages.create!(provider: Ai::TextGenerator::PROVIDER, operation: "image_check",
+                                 units: result.total_tokens, cost_usd: result.cost_usd)
+      picked = fresh.find { |media| media.id == result.choice_id }
+      [ picked, result ] if picked
+    rescue Ai::OutOfCredits
+      raise
+    rescue Ai::Error => e
+      Rails.logger.warn("Fresh picture check failed for scene #{scene.id}: #{e.message}")
+      nil
+    end
+
     # Records a check's cost and acts on its answer. A picture an earlier scene took in the meantime
     # (used) sends the scene back for one more check without it.
     def apply_check(project, scene, candidates, outcome, used = {})
@@ -388,6 +414,11 @@ class FindSceneImagesJob < ApplicationJob
       if chosen && (taken?(chosen, scene, used) || twin?(chosen, scene))
         rest = check_candidates(scene, used) - [ chosen ]
         return rest.any? ? check_scene(project, scene, rest, Ai::ImageVerifier.new) : suggest_ai(scene, "No free picture fits this scene.") && nil
+      end
+      # A real person's photo may come back PERSON_REUSE_GAP scenes later, but only when none of their
+      # unused photos fits: project 50, a Short, showed two of Buffett's photos twice each.
+      if chosen && shown_elsewhere?(chosen, scene, used) && (fresh = fresher(project, scene, chosen, used))
+        chosen, result = fresh
       end
       # A scene about a revered figure never shows a face, whatever else the check thought of the picture.
       if chosen && result.faces && scene.depiction != "normal"

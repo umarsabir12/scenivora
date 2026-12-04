@@ -65,7 +65,7 @@ class GenerateHookJob < ApplicationJob
         File.binread(Media::Ffmpeg.new.frame_at(video, File.join(dir, "frame.jpg"), seconds: seconds / 2.0))
       end
       check = begin
-        Ai::AiPictureCheck.new.call(jpeg: jpeg, narration: scene.text, period: project.period_look)
+        Ai::AiPictureCheck.new.call(jpeg: jpeg, narration: scene.text, period: scene.period_for(scene.suggested_ai_prompt))
       rescue Ai::OutOfCredits
         raise
       rescue Ai::Error => e
