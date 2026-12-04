@@ -37,6 +37,7 @@ Rails.application.routes.draw do
     get "/", to: "creations#index", as: :creations
     post "/", to: "creations#create"
     post "enhance", to: "creations#enhance", as: :enhance_creation_prompt
+    delete ":id", to: "creations#destroy", as: :creation
   end
 
   # Video studio's "Direct multiple clips": /create/video/films/1

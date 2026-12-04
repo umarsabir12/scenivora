@@ -42,6 +42,19 @@ class CreationsController < ApplicationController
     redirect_to creations_path(@kind), alert: "You don't have enough credits for this. You have #{current_user.reload.credits_balance}."
   end
 
+  # "Remove" on a failed result (its credits were already refunded). Finished results stay. Any cost
+  # recorded for it stays the user's, so spending totals don't change.
+  def destroy
+    creation = current_user.creations.find(params[:id])
+    if creation.failed?
+      creation.api_usages.update_all(user_id: current_user.id)
+      creation.destroy!
+      redirect_to creations_path(@kind), notice: "Removed."
+    else
+      redirect_to creations_path(@kind), alert: "Only results that failed can be removed."
+    end
+  end
+
   # AI Enhance (Video studio and film shots): rewrites the user's idea as a detailed shot description,
   # or on a film shot writes it from the narration. Free to the user for now; the call's cost is
   # recorded against them.

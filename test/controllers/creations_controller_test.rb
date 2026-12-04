@@ -162,6 +162,40 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=radio][name=?][value='1024x1024'][checked]", "creation[options][size]"
   end
 
+  test "a failed result can be removed, a finished one can't" do
+    failed = @user.creations.create!(kind: "image", model_key: "openai-gpt-image-1-mini", prompt: "Refused", status: "failed",
+                                     error: "Image generation failed: safety", options: { "style" => "photo", "size" => "1536x1024" })
+    usage = ApiUsage.create!(creation: failed, provider: "openai", operation: "image", units: 1, cost_usd: 0.01)
+    ready = @user.creations.create!(kind: "image", model_key: "openai-gpt-image-1-mini", prompt: "Made", status: "ready",
+                                    options: { "style" => "photo", "size" => "1536x1024" })
+
+    get creations_url("image")
+    assert_select "form[action=?] button", creation_path("image", failed), text: "Remove"
+    assert_select "form[action=?]", creation_path("image", ready), count: 0
+
+    assert_difference -> { Creation.count }, -1 do
+      delete creation_url("image", failed)
+    end
+    assert_redirected_to creations_path("image")
+    # Its cost record stays the user's.
+    assert_equal @user.id, usage.reload.user_id
+
+    assert_no_difference -> { Creation.count } do
+      delete creation_url("image", ready)
+    end
+    assert_redirected_to creations_path("image")
+  end
+
+  test "another user's failed result can't be removed" do
+    other = users(:two).creations.create!(kind: "image", model_key: "openai-gpt-image-1-mini", prompt: "Not yours", status: "failed",
+                                          options: { "style" => "photo", "size" => "1536x1024" })
+
+    assert_no_difference -> { Creation.count } do
+      delete creation_url("image", other)
+    end
+    assert_response :not_found
+  end
+
   test "another user's result can't fill the form" do
     other = users(:two).creations.create!(kind: "image", model_key: "openai-gpt-image-1-mini", prompt: "Someone else's idea",
                                           status: "ready", options: { "style" => "photo", "size" => "1024x1024" })
