@@ -4,7 +4,8 @@
     the star is the one in the film). film-shot switches the player between takes, unlocks the take
     buttons once the scene is typed and shows the narration's spoken length; film-autosave saves the
     name, narration and scene as they're typed. Camera moves and light go in the scene's own words;
-    AI Enhance adds them. Locals: film, shot, shots, models. %>
+    AI Enhance adds them. The Character chip picks who is in the shot: its AI start picture is drawn
+    with them. Locals: film, shot, shots, models, characters. %>
 <% index = shots.index(shot) %>
 <% engine = shot.engine %>
 <% chosen = shot.chosen_take %>
@@ -154,6 +155,45 @@
             </label>
           </div>
         </details>
+        <%# Who is in the shot (Characters): the AI start picture is drawn with them. %>
+        <details class="group relative" data-popover>
+          <summary class="<%= chip %>">
+            <% if shot.character %>
+              <%= image_tag rails_blob_path(shot.character.picture, disposition: "inline"), alt: "", class: "-my-0.5 -ml-1 size-5 rounded-full object-cover object-top" %>
+              <%= shot.character.name %>
+            <% else %>
+              <svg class="size-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.1a7.5 7.5 0 0 1 15 0A17.9 17.9 0 0 1 12 21.75c-2.68 0-5.22-.58-7.5-1.65Z"/></svg>
+              Character
+            <% end %><%= caret %>
+          </summary>
+          <div class="<%= panel %> w-80">
+            <fieldset>
+              <legend class="text-[11px] text-zinc-500">Who is in this shot</legend>
+              <div class="mt-2 grid grid-cols-4 gap-1.5">
+                <label class="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-white/10 p-1 text-center transition hover:border-white/30 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10">
+                  <%= form.radio_button :character_id, "", checked: shot.character.nil?, class: "sr-only", data: { action: "film-shot#submit" } %>
+                  <span class="flex aspect-square w-full items-center justify-center rounded-md bg-white/[.03] text-[10px] text-zinc-500">None</span>
+                  <span class="w-full truncate text-[10px] text-zinc-300">Nobody</span>
+                </label>
+                <% characters.each do |character| %>
+                  <label class="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-white/10 p-1 text-center transition hover:border-white/30 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10" title="<%= character.name %>">
+                    <%= form.radio_button :character_id, character.id, checked: shot.character_id == character.id, class: "sr-only", data: { action: "film-shot#submit" } %>
+                    <%= image_tag rails_blob_path(character.picture, disposition: "inline"), alt: "", class: "aspect-square w-full rounded-md object-cover object-top", loading: "lazy" %>
+                    <span class="w-full truncate text-[10px] text-zinc-300"><%= character.name %></span>
+                  </label>
+                <% end %>
+              </div>
+            </fieldset>
+            <p class="text-[11px] leading-relaxed text-zinc-500">
+              <% if shot.character %>
+                Make the start picture (Start → Generate) to put <%= shot.character.name %> in this shot. A new shot keeps them.
+              <% else %>
+                Pick a character to keep the same person across shots. Their start picture is drawn with them.
+              <% end %>
+            </p>
+            <%= link_to "+ New character", new_character_path, class: "inline-block text-[11px] font-medium text-[#f0b95a] hover:text-amber-300" %>
+          </div>
+        </details>
       <% end %>
 
       <%# Start frame: none (the scene alone), a generated or uploaded picture, one from My media, or the
@@ -189,8 +229,8 @@
             <%= button_to keyframe_film_shot_path(film, shot), class: "#{pill} #{off} w-full", form: { class: "col-span-2" },
                   disabled: shot.prompt.blank? || shot.making_keyframe? || CreditPricing.ai_image > balance,
                   data: { film_shot_target: "needsPrompt", held: shot.making_keyframe? || CreditPricing.ai_image > balance },
-                  title: shot.prompt.blank? ? "Describe the scene first" : "An AI picture of the scene in this shot's look" do %>
-              Generate · <%= CreditPricing.ai_image %> cr
+                  title: shot.prompt.blank? ? "Describe the scene first" : "An AI picture of the scene in this shot's look#{" with #{shot.character.name}" if shot.character}" do %>
+              Generate<%= " with #{shot.character.name.truncate(14)}" if shot.character %> · <%= CreditPricing.ai_image %> cr
             <% end %>
             <%= form_with model: shot, url: film_shot_path(film, shot), method: :patch, class: "contents" do |form| %>
               <label class="<%= pill %> <%= off %> cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40">

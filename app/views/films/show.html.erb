@@ -117,7 +117,7 @@
     <p class="mt-1 text-[11px] text-zinc-500">Drag to reorder · click a shot to edit it below · a new shot copies the one before</p>
   </section>
 
-  <%= render "films/shot", film: @film, shot: shot, shots: shots, models: @models %>
+  <%= render "films/shot", film: @film, shot: shot, shots: shots, models: @models, characters: @characters %>
 
   <%# Where the film stands, and what to do next. %>
   <section class="space-y-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5" aria-labelledby="film-heading"

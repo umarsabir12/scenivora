@@ -12,6 +12,7 @@ class FilmsController < ApplicationController
     @models = CreationModels.for("video")
     @shot = @film.shots.find { |shot| shot.id == params[:shot].to_i } || @film.shots.first
     @films = current_user.films.recent.includes(shots: [ :takes, :start_image_attachment ]).limit(20).reject(&:untouched?)
+    @characters = current_user.characters.recent.with_attached_picture
   end
 
   # The title and the shape (each shot has its own engine, look, quality and sound).

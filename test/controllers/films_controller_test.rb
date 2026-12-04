@@ -143,6 +143,34 @@ class FilmsControllerTest < ActionDispatch::IntegrationTest
     assert_nil older.reload.film_shot_id, "a removed shot's takes stay in My media"
   end
 
+  test "a shot's Character chip picks who is in it, a new shot keeps them, and Generate draws with them" do
+    film = new_film
+    shot = film.shots.first
+    character = @user.characters.create!(name: "Old Captain", picture: { io: StringIO.new("\xFF\xD8jpeg".b), filename: "c.jpg", content_type: "image/jpeg" })
+
+    get film_url(film)
+    assert_select "details summary", text: /Character/
+    assert_select "input[type=radio][name=?][value=?]", "film_shot[character_id]", character.id.to_s
+    assert_select "a[href=?]", new_character_path, text: "+ New character"
+
+    patch film_shot_url(film, shot), params: { film_shot: { character_id: character.id } }
+    assert_equal character, shot.reload.character
+    get film_url(film)
+    assert_select "details summary", text: /Old Captain/
+    assert_select "button", text: /Generate with Old Captain · 5 cr/
+
+    post film_shots_url(film)
+    assert_equal character, film.shots.reload.last.character
+
+    patch film_shot_url(film, shot), params: { film_shot: { character_id: "" } }
+    assert_nil shot.reload.character
+
+    theirs = users(:two).characters.create!(name: "Theirs", picture: { io: StringIO.new("\xFF\xD8jpeg".b), filename: "c.jpg", content_type: "image/jpeg" })
+    patch film_shot_url(film, shot), params: { film_shot: { character_id: theirs.id } }
+    assert_nil shot.reload.character
+    assert_match(/isn't yours/, flash[:alert])
+  end
+
   test "another user's film is not found" do
     film = Film.start!(users(:two))
 

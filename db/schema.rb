@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -151,6 +151,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_190000) do
     t.jsonb "options", default: {}, null: false
     t.text "narration", default: "", null: false
     t.string "title"
+    t.bigint "character_id"
+    t.index ["character_id"], name: "index_film_shots_on_character_id"
     t.index ["film_id"], name: "index_film_shots_on_film_id"
     t.index ["take_id"], name: "index_film_shots_on_take_id"
   end
@@ -286,6 +288,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_190000) do
   add_foreign_key "creations", "users"
   add_foreign_key "credit_transactions", "projects", on_delete: :nullify
   add_foreign_key "credit_transactions", "users"
+  add_foreign_key "film_shots", "characters", on_delete: :nullify
   add_foreign_key "film_shots", "creations", column: "take_id", on_delete: :nullify
   add_foreign_key "film_shots", "films"
   add_foreign_key "films", "users"

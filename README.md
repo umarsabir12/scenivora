@@ -841,9 +841,14 @@ step headings are in `StudioHelper`.
       (`FilmShot#options`), each saved as soon as it changes. A new shot copies the shot before, so
       the cuts match unless the user changes one; a new engine moves the length and quality to the
       nearest it offers;
+    - a **Character** chip (`FilmShot#character`, since 2026-12-05): who is in the shot, picked from
+      the user's characters (or + New character); a new shot copies it from the shot before, so a film
+      keeps the same person. With a character, **Generate** draws the start frame on FLUX 3.1 with
+      all the character's pictures as references (the same AI image price), and the clip starts from
+      it;
     - a **start frame** (optional, with **Clear**): **Generate** (an AI picture of the description
-      in the shot's look and the film's shape, `GenerateShotKeyframeJob` with `IMAGE_PROVIDER`, the
-      AI image price in credits), **Upload**, **My media** (a picker of the user's Image studio
+      in the shot's look and the film's shape, `GenerateShotKeyframeJob` with `IMAGE_PROVIDER`, or
+      FLUX 3.1 with the shot's character, the AI image price in credits), **Upload**, **My media** (a picker of the user's Image studio
       pictures, `media_picker_controller.js`; the shot uses that file, nothing is copied), or **End
       of shot N** (on by default after the first shot: the last frame of that shot's take, cut with
       ffmpeg for free, so the action carries on across the cut);

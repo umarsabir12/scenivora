@@ -17,10 +17,11 @@ class FilmShotsController < ApplicationController
   end
 
   def update
-    attributes = params.expect(film_shot: [ :prompt, :narration, :title, :duration, :model_key, :start_source, :start_image, :start_creation_id, :take_id,
+    attributes = params.expect(film_shot: [ :prompt, :narration, :title, :duration, :model_key, :start_source, :start_image, :start_creation_id, :take_id, :character_id,
                                             { options: FilmShot::SETTINGS } ])
     attributes[:options] = @shot.options.merge(attributes[:options].to_h) if attributes.key?(:options)
     attributes[:start_source] = attributes[:start_source].presence if attributes.key?(:start_source)
+    attributes[:character_id] = attributes[:character_id].presence if attributes.key?(:character_id)
     # A picture from My media (Image studio): the shot starts from that file; nothing is copied.
     if (creation_id = attributes.delete(:start_creation_id))
       attributes[:start_image] = current_user.creations.ready.where(kind: "image").joins(:file_attachment).find(creation_id).file.blob

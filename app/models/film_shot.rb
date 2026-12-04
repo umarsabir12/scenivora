@@ -20,6 +20,9 @@ class FilmShot < ApplicationRecord
 
   belongs_to :film, inverse_of: :shots
   belongs_to :take, class_name: "Creation", optional: true
+  # Who is in the shot: its AI start picture is drawn with the character's pictures (Characters), so
+  # the same person appears across shots. A new shot copies it from the shot before.
+  belongs_to :character, optional: true
   has_many :takes, -> { where(kind: "video").order(:created_at) }, class_name: "Creation", inverse_of: :film_shot
   # Replacing the start picture keeps the old file: it may be the user's upload.
   has_one_attached :start_image, dependent: false
@@ -32,6 +35,7 @@ class FilmShot < ApplicationRecord
   validate :offered_duration
   validate :start_image_file
   validate :known_settings
+  validate :own_character
   before_validation :copy_settings, on: :create
   before_validation -> { self.position ||= (film.shots.maximum(:position) || 0) + 1 }, on: :create
   before_validation -> { self.model_key = model_key.presence }
@@ -153,7 +157,8 @@ class FilmShot < ApplicationRecord
     attributes
   end
 
-  # Charges for an AI start picture of the description in the film's look and shape, and queues it.
+  # Charges for an AI start picture of the description in the film's look and shape (with the shot's
+  # character, when it has one), and queues it.
   # Raises User::InsufficientCredits when the balance is too low.
   def generate_keyframe!
     credits = CreditPricing.ai_image
@@ -172,6 +177,11 @@ class FilmShot < ApplicationRecord
       self.model_key ||= before&.engine&.key || film.model_key
       self.options = (before ? before.settings : film.options.slice(*SETTINGS)).merge(options.to_h)
       self.duration ||= before&.duration || engine.durations.first
+      self.character ||= before&.character
+    end
+
+    def own_character
+      errors.add(:character, "isn't yours") if character && character.user_id != film.user_id
     end
 
     # A new engine may not offer the shot's length or quality: each moves to the nearest it does.

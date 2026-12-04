@@ -37,12 +37,31 @@ class GenerateShotKeyframeJobTest < ActiveJob::TestCase
 
     run_job(images)
 
-    assert_equal [ { prompt: "A rider at dawn", style: "watercolor", size: "1024x1536" } ], images.calls
+    assert_equal [ { prompt: "A rider at dawn", style: "watercolor", size: "1024x1536", character: nil } ], images.calls
     @shot.reload
     assert @shot.starts_from_image?
     assert_nil @shot.keyframe_status
     assert_equal "JPEG", @shot.start_image.download
     assert_equal [ "film_keyframe", BigDecimal("0.0011") ], @user.api_usages.last.values_at(:operation, :cost_usd)
+  end
+
+  test "a shot with a character is drawn with the character's pictures, on the engine that takes them" do
+    character = @user.characters.create!(name: "Old Captain", picture: { io: StringIO.new("\xFF\xD8jpeg".b), filename: "c.jpg", content_type: "image/jpeg" })
+    @shot.update!(character: character)
+    images = FakeImages.new
+    engine = nil
+
+    original = Ai::ImageGenerator.method(:new)
+    Ai::ImageGenerator.define_singleton_method(:new) { |**options| engine = options; images }
+    begin
+      GenerateShotKeyframeJob.perform_now(@shot, 5)
+    ensure
+      Ai::ImageGenerator.define_singleton_method(:new, original)
+    end
+
+    assert_equal character, images.calls.sole[:character]
+    assert_equal [ "runware", "bfl:flux@3.1-image" ], engine.values_at(:provider, :model)
+    assert @shot.reload.starts_from_image?
   end
 
   test "a failure refunds the credits and says why" do
