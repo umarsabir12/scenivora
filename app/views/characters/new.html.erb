@@ -1,0 +1,154 @@
+<% content_for :title, "New character · Scenivora" %>
+<% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
+<%= turbo_stream_from current_user, :creations %>
+<%# New character, styled like the studios (studio.css). 01: start from a description (four cheap
+    draft faces) or an uploaded photo, switched by two tabs. 02: the drafts of this session, newest
+    first; the picked one is saved as the character, or "More like this one" draws four more with
+    its face. The page refreshes itself as drafts finish. %>
+<% field = "block w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10" %>
+<% batch_cost = @draft_model.credits_per_image.to_i * Character::DRAFTS %>
+<% short = batch_cost > current_user.credits_balance %>
+<% tab = "flex-1 cursor-pointer rounded-lg px-4 py-2.5 text-center text-sm text-zinc-400 transition hover:text-zinc-100 has-[:checked]:bg-white/[.07] has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40" %>
+
+<div class="studio mx-auto max-w-6xl space-y-8">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+        <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Characters · New
+      </p>
+      <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
+        New <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">character</span>
+      </h1>
+      <p class="mt-2 max-w-xl text-sm text-zinc-400">Describe a person and pick the face you like from four drafts, or upload a photo.</p>
+    </div>
+    <%= link_to "← My characters", characters_path, class: "text-sm font-medium text-[#f0b95a] hover:text-amber-300" %>
+  </header>
+
+  <section class="group studio-grid max-w-2xl space-y-5 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7">
+    <%= studio_step("01", "Start from") %>
+    <div class="flex gap-1 rounded-xl bg-black/30 p-1" role="radiogroup" aria-label="Start from">
+      <label class="<%= tab %>"><input type="radio" name="start_from" id="start_describe" class="sr-only" checked> Describe</label>
+      <label class="<%= tab %>"><input type="radio" name="start_from" id="start_upload" class="sr-only"> Upload a photo</label>
+    </div>
+
+    <%# Describe: four draft faces. %>
+    <%= form_with url: drafts_characters_path, id: "describe_character", class: "space-y-4 group-has-[#start_upload:checked]:hidden",
+          data: { controller: "character-suggest", character_suggest_url_value: suggest_characters_path } do |form| %>
+      <%= form.hidden_field :session, value: @session, id: nil %>
+      <div class="space-y-1.5">
+        <%= form.label :name, "Name", for: "describe_name", class: "text-xs font-medium text-zinc-300" %>
+        <%= form.text_field :name, id: "describe_name", value: @name, required: true, maxlength: Character::MAX_NAME, placeholder: "e.g. Old Captain", class: field,
+              data: { character_suggest_target: "name" } %>
+      </div>
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-3">
+          <%= form.label :description, "Describe the person", class: "text-xs font-medium text-zinc-300" %>
+          <div class="flex items-center gap-3">
+            <button type="button" hidden class="studio-mono text-[11px] uppercase tracking-wider text-zinc-400 hover:text-zinc-100"
+                    data-character-suggest-target="undo" data-action="character-suggest#undo">Undo</button>
+            <button type="button" class="inline-flex items-center gap-1.5 rounded-full border border-[#c9a7ff]/40 bg-gradient-to-r from-[#f4b545]/15 to-[#8b7cf6]/20 px-3 py-1 text-xs font-semibold text-zinc-100 shadow-[0_0_20px_-6px_rgba(139,124,246,.7)] transition hover:from-[#f4b545]/25 hover:to-[#8b7cf6]/35 disabled:cursor-wait disabled:opacity-60"
+                    data-character-suggest-target="button" data-action="character-suggest#suggest">
+              <span aria-hidden="true">&#10024;</span> Suggest with AI
+            </button>
+          </div>
+        </div>
+        <%= form.text_area :description, value: @description, rows: 4, required: true, maxlength: Character::MAX_DESCRIPTION, class: "#{field} resize-y",
+              placeholder: "e.g. Sea captain in his 60s, weathered face, short grey beard, navy wool coat with brass buttons, peaked cap.",
+              data: { character_suggest_target: "input" } %>
+        <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+          <p class="text-xs text-zinc-500">Age, face, hair, build and clothes. A made-up person, not a real one. Or type a name and press Suggest with AI.</p>
+          <p class="studio-mono min-h-4 text-[11px] text-[#c9a7ff]" role="status" data-character-suggest-target="status"></p>
+        </div>
+      </div>
+      <div class="space-y-1.5">
+        <%= form.label :style, "Look", class: "text-xs font-medium text-zinc-300" %>
+        <%= form.select :style, Creation::IMAGE_STYLES.invert, { selected: @style }, class: field %>
+      </div>
+      <%= form.button type: "submit", disabled: short,
+            class: "studio-generate studio-shine flex w-full items-center justify-center gap-2.5 whitespace-nowrap rounded-xl px-4 py-3.5 text-sm font-bold tracking-wide text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50" do %>
+        <svg class="studio-sparkle size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l1.9 5.6a3 3 0 0 0 1.9 1.9l5.7 2-5.7 2a3 3 0 0 0-1.9 1.9L12 21.5l-1.9-5.6a3 3 0 0 0-1.9-1.9L2.5 12l5.7-2a3 3 0 0 0 1.9-1.9L12 2.5Z"/><path d="M19.5 2l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6.6-1.7Z"/></svg>
+        <span class="studio-idle"><%= @drafts.any? ? "Make #{Character::DRAFTS} new faces" : "Make #{Character::DRAFTS} faces" %> · <%= pluralize(batch_cost, "credit") %></span>
+        <span class="studio-busy">Drawing...</span>
+      <% end %>
+      <p class="text-center text-xs <%= short ? "text-red-300" : "text-zinc-500" %>">
+        Quick drafts on <%= @draft_model.product&.sub(/ \(.*\)/, "") %>, <%= pluralize(@draft_model.credits_per_image, "credit") %> each.
+        You have <%= pluralize(current_user.credits_balance, "credit") %>.
+      </p>
+    <% end %>
+
+    <%# Upload a photo. %>
+    <%= form_with url: characters_path, multipart: true, class: "hidden space-y-4 group-has-[#start_upload:checked]:block" do |form| %>
+      <div class="space-y-1.5">
+        <%= form.label :name, "Name", for: "upload_name", class: "text-xs font-medium text-zinc-300" %>
+        <%= form.text_field :name, id: "upload_name", required: true, maxlength: Character::MAX_NAME, placeholder: "e.g. Old Captain", class: field %>
+      </div>
+      <div class="space-y-1.5">
+        <%= form.label :picture, "Photo", class: "text-xs font-medium text-zinc-300" %>
+        <%= form.file_field :picture, required: true, accept: Character::PICTURE_TYPES.join(","),
+              class: "block w-full text-sm text-zinc-400 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-sm file:text-zinc-200" %>
+        <p class="text-xs text-zinc-500">One clear photo of one person, facing the camera. JPEG, PNG or WebP, under 10 MB. Free.</p>
+      </div>
+      <%= form.submit "Save character", class: "studio-generate w-full cursor-pointer rounded-xl px-4 py-3.5 text-sm font-bold text-zinc-950" %>
+    <% end %>
+  </section>
+
+  <%# The draft faces. %>
+  <% if @drafts.any? %>
+    <section id="drafts" class="space-y-4" aria-labelledby="drafts-heading">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="drafts-heading"><%= studio_step("02", "Pick the face you like") %></h2>
+        <p class="text-xs text-zinc-500">Cheap drafts · <%= @draft_model.product&.sub(/ \(.*\)/, "") %> · <%= pluralize(@draft_model.credits_per_image, "credit") %> each</p>
+      </div>
+
+      <%= form_with url: characters_path, id: "pick_character", class: "space-y-4" do |form| %>
+        <%= form.hidden_field :session, value: @session, id: nil %>
+        <%= form.hidden_field :style, value: @style, id: nil %>
+        <%= form.hidden_field :description, value: @description, id: nil %>
+        <fieldset>
+          <legend class="sr-only">Draft faces</legend>
+          <ul class="grid grid-cols-2 gap-4 lg:grid-cols-4" role="list">
+            <% @drafts.each_with_index do |draft, index| %>
+              <% number = @drafts.size - index %>
+              <li>
+                <% if draft.ready? && draft.file.attached? %>
+                  <label class="group/draft relative block aspect-[2/3] cursor-pointer overflow-hidden rounded-2xl border-2 border-white/10 bg-black transition hover:border-white/30 has-[:checked]:border-[#f4b545] has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-[#f4b545]/30">
+                    <%= form.radio_button :creation_id, draft.id, checked: draft == @picked, class: "sr-only", id: "draft_#{draft.id}" %>
+                    <%= image_tag rails_blob_path(draft.file, disposition: "inline"), alt: "Draft #{number}", class: "size-full object-cover", loading: "lazy" %>
+                    <span class="studio-mono absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/80 to-transparent px-4 pt-8 pb-3 text-xs uppercase tracking-wider text-zinc-200">
+                      Draft <%= number %>
+                      <span class="hidden text-[#f4b545] group-has-[:checked]/draft:inline">Selected</span>
+                    </span>
+                  </label>
+                <% elsif draft.failed? %>
+                  <div class="flex aspect-[2/3] flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#161920] p-4 text-center" role="alert">
+                    <p class="text-sm font-medium text-red-300">Couldn't draw this one</p>
+                    <p class="line-clamp-4 text-xs text-zinc-400"><%= draft.error %></p>
+                    <p class="text-xs text-zinc-500">Credit refunded.</p>
+                  </div>
+                <% else %>
+                  <div class="flex aspect-[2/3] animate-pulse flex-col items-center justify-center gap-3 rounded-2xl border border-white/10 bg-gradient-to-br from-amber-400/10 to-[#161920] text-amber-300" role="status">
+                    <%= render "scenes/spinner" %>
+                    <span class="studio-mono text-xs uppercase tracking-wider">Draft <%= number %></span>
+                  </div>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        </fieldset>
+
+        <% if @picked %>
+          <div class="flex flex-wrap items-end gap-3 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-4">
+            <div class="min-w-48 flex-1 space-y-1.5">
+              <%= form.label :name, "Name", for: "pick_name", class: "text-xs font-medium text-zinc-300" %>
+              <%= form.text_field :name, id: "pick_name", value: @name, required: true, maxlength: Character::MAX_NAME, class: field %>
+            </div>
+            <%= form.button "More like this one · #{pluralize(batch_cost, "credit")}", type: "submit", formaction: drafts_characters_path,
+                  formnovalidate: true, name: "more", value: "1", disabled: short, class: "#{secondary_button_classes} py-2.5 disabled:opacity-50" %>
+            <%= form.button type: "submit", class: "studio-generate rounded-xl px-6 py-2.5 text-sm font-bold text-zinc-950" do %>Save character<% end %>
+          </div>
+          <p class="text-xs text-zinc-500">More like this one keeps the picked face and draws four variations of it.</p>
+        <% end %>
+      <% end %>
+    </section>
+  <% end %>
+</div>

@@ -19,8 +19,6 @@ class GenerateCreationJob < ApplicationJob
     end
 
     creation.update!(status: :ready)
-    # A character drawn on the Characters page gets this picture.
-    Character.where(portrait: creation).find_each { |character| character.copy_picture(creation) }
   rescue StandardError => e
     Rails.logger.error("Creation #{creation.id} failed: #{e.class}: #{e.message}")
     refund(creation)
@@ -59,9 +57,18 @@ class GenerateCreationJob < ApplicationJob
     def make_image(creation)
       sizes = { sizes: creation.model.sizes } if creation.model.sizes
       result = Ai::ImageGenerator.new(provider: creation.model.provider, model: creation.model.model, **sizes.to_h)
-                                 .call(prompt: creation.prompt, style: creation.style, size: creation.size, character: creation.character)
+                                 .call(prompt: creation.prompt, style: creation.style, size: creation.size, character: reference_for(creation))
       creation.api_usages.create!(provider: result.provider, operation: "create_image", units: 1, cost_usd: result.cost_usd)
       creation.file.attach(io: StringIO.new(result.image), filename: "image-#{creation.id}.png", content_type: result.content_type)
+    end
+
+    # The person an image keeps: its character, or for a "More like this one" draft face (Characters),
+    # the picked draft, as an unsaved Character.
+    def reference_for(creation)
+      return creation.character if creation.character
+
+      like = creation.options["like"] && creation.user.creations.find_by(id: creation.options["like"])
+      Character.new(name: creation.options["name"].presence || "This person", picture: like.file.blob) if like&.file&.attached?
     end
 
     # One clip, from the prompt alone or from a starting picture.

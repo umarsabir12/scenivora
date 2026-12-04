@@ -1,0 +1,56 @@
+<% content_for :title, "#{@character.name} · Characters · Scenivora" %>
+<%# One character (Open on My characters): the picture large, what they look like, Use, Rename and
+    Remove, and the images made with them. %>
+<% field = "block w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-zinc-100 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10" %>
+
+<div class="studio mx-auto max-w-6xl space-y-8">
+  <%= link_to "← My characters", characters_path, class: "text-sm font-medium text-[#f0b95a] hover:text-amber-300" %>
+
+  <div class="grid gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+    <div class="self-start overflow-hidden rounded-2xl border border-white/10 bg-black">
+      <%= image_tag rails_blob_path(@character.picture, disposition: "inline"), alt: @character.name, class: "w-full object-contain" %>
+    </div>
+
+    <div class="space-y-6">
+      <div>
+        <h1 class="studio-display text-5xl font-extrabold uppercase leading-none tracking-tight"><%= @character.name %></h1>
+        <% if @character.description %><p class="mt-3 max-w-xl text-sm leading-relaxed text-zinc-300"><%= @character.description %></p><% end %>
+        <ul class="mt-3 flex flex-wrap gap-1.5 text-xs text-zinc-300" role="list">
+          <li class="rounded-md bg-white/5 px-2 py-1"><%= @character.style ? Creation::IMAGE_STYLES[@character.style] : "Uploaded" %></li>
+          <li class="rounded-md bg-white/5 px-2 py-1">Used <%= @character.creations.count %>&times;</li>
+        </ul>
+      </div>
+
+      <%= link_to "Use in Image studio", creations_path("image", character: @character.id, anchor: "creation_form"),
+            class: "studio-generate inline-block rounded-xl px-6 py-3 text-sm font-bold text-zinc-950" %>
+
+      <%= form_with url: character_path(@character), method: :patch, id: "rename", class: "flex max-w-md flex-wrap items-end gap-2" do |form| %>
+        <div class="min-w-48 flex-1 space-y-1.5">
+          <%= form.label :name, "Rename", class: "text-xs font-medium text-zinc-300" %>
+          <%= form.text_field :name, value: @character.name, required: true, maxlength: Character::MAX_NAME, class: field %>
+        </div>
+        <%= form.submit "Save", class: "#{secondary_button_classes} cursor-pointer py-2.5" %>
+      <% end %>
+
+      <%= button_to "Remove character", character_path(@character), method: :delete,
+            form: { data: { turbo_confirm: "Remove #{@character.name}? Images already made with them stay." } },
+            class: "text-sm font-medium text-zinc-500 hover:text-red-300" %>
+    </div>
+  </div>
+
+  <section class="space-y-3" aria-labelledby="images-heading">
+    <h2 id="images-heading" class="studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500">Images with <%= @character.name %></h2>
+    <% if @images.empty? %>
+      <p class="rounded-xl border border-dashed border-white/10 p-4 text-sm text-zinc-500">None yet. Press Use in Image studio to make the first one.</p>
+    <% else %>
+      <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" role="list">
+        <% @images.each do |image| %>
+          <li class="overflow-hidden rounded-xl border border-white/10 bg-black">
+            <%= image_tag rails_blob_path(image.file, disposition: "inline"), alt: image.prompt.truncate(120), title: image.prompt,
+                  class: "aspect-[3/2] w-full object-cover", loading: "lazy" %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+</div>

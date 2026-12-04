@@ -8,7 +8,7 @@ class MediaController < ApplicationController
 
   def index
     @kind = params[:kind].presence_in([ *KINDS.keys, FILMS ])
-    ready = current_user.creations.ready.joins(:file_attachment)
+    ready = current_user.creations.ready.joins(:file_attachment).where.not(id: Creation.character_pictures)
     films = current_user.films.ready.joins(:file_attachment)
     @counts = ready.group(:kind).count.merge(FILMS => films.count)
     @creations = @kind == FILMS ? {} : (@kind ? ready.where(kind: @kind) : ready).recent.limit(LIMIT).with_attached_file.group_by(&:kind)

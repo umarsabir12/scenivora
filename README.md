@@ -753,17 +753,21 @@ step headings are in `StudioHelper`.
     failed image has "Try again". Both open the form filled in from that result (`?from=<id>`).
     The viewer's **Animate** opens Video studio with that image as the starting picture.
     A result that failed has **Remove** (in all three studios); finished ones can't be removed there.
-    **Characters** (since 2026-12-04): their own page, **Create > Characters** (`/create/characters`,
-    `CharactersController`, `Character`), in the sidebar as **Create characters** under Image studio. A character
-    is drawn from a name, a description and a look (`Character.draw!`: a waist-up portrait facing the
-    camera on a plain background, made as an Image studio creation on the first engine that takes
-    characters and charged like an image; the job copies the picture in when it's ready; a failed one has
-    Try again; **Suggest with AI** writes the description from the name and any notes, `Ai::CharacterDescriber`,
-    one gpt-4o-mini call free to the user, and never for the Prophet ﷺ or his Companions), uploaded (JPEG, PNG
-    or WebP, under 10 MB, free), or saved from an image with the viewer's
-    **Save as character**. Up to 24 a user. Each has **Use in Image studio** and Remove (images made with
-    it stay). Portraits aren't listed in Image studio's results. Once the user has a character, Image
-    studio shows a **Character** step; the picked one's picture goes along as a reference picture (Runware
+    **Characters** (since 2026-12-04; sidebar **Create characters**, under Image studio; `CharactersController`,
+    `Character`). **My characters** (`/create/characters`): search, a filter by look, a card per character
+    (picture, description, look, "Used N×", **Use** to open Image studio with them picked, **Open**, and a
+    menu with Rename and Remove), and **New character**. **New character** (`/create/characters/new`):
+    **Describe** (name, description, **Suggest with AI**, look) then **Make 4 faces**: four draft portraits on
+    FLUX 3 Klein, 1 credit each, all charged or none (`Character.make_drafts!`; one person, waist up, facing
+    the camera, plain background). Pick one, then **Save character** (a copy of its picture; the draft keeps
+    the description and look) or **More like this one** (four more drafts with the picked face sent as the
+    reference picture, `options["like"]`). Drafts belong to a `session` and show only there, not in Image
+    studio or My media. Or **Upload a photo** (JPEG, PNG or WebP, under 10 MB, free), or **Save as
+    character** in Image studio's viewer. **Suggest with AI** (`Ai::CharacterDescriber`, one gpt-4o-mini call,
+    free to the user) writes the description from the name and any notes, never for the Prophet ﷺ or his
+    Companions. **Open** shows the character large with Rename, Remove and the images made with them. Up to
+    24 a user; removing one keeps its images. Once the user has a character, Image studio shows a
+    **Character** step; the picked one's picture goes along as a reference picture (Runware
     `inputs.referenceImages`) and the prompt starts "<name> is the person in the reference picture: keep
     the same face, hair, build and clothes" (`Ai::ImageGenerator::CHARACTER_LEAD`). Only engines with
     `references: true` can take one, for now **FLUX 3.1** (tested); picking a character switches the

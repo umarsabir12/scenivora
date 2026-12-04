@@ -42,9 +42,11 @@ Rails.application.routes.draw do
 
   # Characters, the people Image studio can keep the same: /create/characters
   scope "create" do
-    resources :characters, only: %i[index create destroy] do
-      post :retry, on: :member
-      post :suggest, on: :collection
+    resources :characters, only: %i[index new create show update destroy] do
+      collection do
+        post :drafts
+        post :suggest
+      end
     end
   end
 

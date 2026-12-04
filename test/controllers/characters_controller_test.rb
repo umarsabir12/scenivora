@@ -9,81 +9,141 @@ class CharactersControllerTest < ActionDispatch::IntegrationTest
 
   def jpeg = { io: StringIO.new("\xFF\xD8jpeg".b), filename: "c.jpg", content_type: "image/jpeg" }
 
-  test "the page offers to draw or upload a character, and lists them with Use in Image studio" do
-    character = @user.characters.create!(name: "Old Captain", picture: jpeg)
+  # A ready draft face from a "Make 4 faces" press, as the job leaves it.
+  def ready_draft(session: "s1", name: "Old Captain")
+    draft = @user.creations.create!(kind: "image", model_key: Character::DRAFT_MODEL, prompt: "A captain. A character reference portrait",
+                                    status: "ready", options: { "style" => "photo", "size" => "1024x1536", "purpose" => Character::DRAFT,
+                                                                "session" => session, "batch" => "b1", "name" => name,
+                                                                "description" => "Sea captain in his 60s, grey beard." })
+    draft.file.attach(jpeg)
+    draft
+  end
+
+  test "My characters lists them with search, a look filter, Use, Open and a New character button" do
+    drawn = Character.from_creation(@user, ready_draft, name: "Old Captain").tap(&:save!)
+    uploaded = @user.characters.create!(name: "Nurse", picture: jpeg)
+    @user.creations.create!(kind: "image", model_key: "runware-flux-3-1", prompt: "At sea", status: "ready", character: drawn,
+                            options: { "style" => "photo", "size" => "1536x1024" })
 
     get characters_url
 
     assert_response :success
-    assert_select "h1", /Your characters/i
-    assert_select "form#draw_character textarea[name=description]"
-    assert_select "form#draw_character", text: /5 credits/
-    assert_select "input[type=file][name=picture]"
-    assert_select "##{dom_id(character)}", text: /Old Captain/
-    assert_select "a[href=?]", creations_path("image", character: character.id, anchor: "creation_form"), text: "Use in Image studio"
+    assert_select "h1", /Characters/i
+    assert_select "a[href=?]", new_character_path, text: /New character/
+    assert_select "##{dom_id(drawn)}", text: /Sea captain in his 60s/
+    assert_select "##{dom_id(drawn)} li", text: "Documentary photo"
+    assert_select "##{dom_id(drawn)} li", text: "Used 1×"
+    assert_select "##{dom_id(uploaded)} li", text: "Uploaded"
+    assert_select "##{dom_id(drawn)} a[href=?]", creations_path("image", character: drawn.id, anchor: "creation_form"), text: "Use"
+    assert_select "##{dom_id(drawn)} a[href=?]", character_path(drawn), text: "Open"
+    assert_select "nav[aria-label='Filter by look'] a", text: "Documentary photo"
     assert_select "#sidebar a[href=?][aria-current=page]", characters_path, text: "Create characters"
+
+    get characters_url(q: "nurse")
+    assert_select "##{dom_id(uploaded)}"
+    assert_select "##{dom_id(drawn)}", count: 0
+
+    get characters_url(look: "photo")
+    assert_select "##{dom_id(drawn)}"
+    assert_select "##{dom_id(uploaded)}", count: 0
   end
 
-  test "a drawn character charges an image, makes a portrait, and gets its picture when the portrait is ready" do
-    assert_difference -> { @user.characters.count } => 1, -> { @user.creations.count } => 1 do
-      post characters_url, params: { name: "Old Captain", description: "A weathered fisherman, grey beard, flat cap.", style: "photo" }
+  test "Make 4 faces charges four cheap drafts, shown only on the New character page" do
+    get new_character_url
+    assert_select "form#describe_character[action=?] textarea[name=description]", drafts_characters_path
+    assert_select "form#describe_character button", text: /Make 4 faces · 4 credits/
+    assert_select "input[type=file][name=picture]"
+
+    assert_difference -> { @user.creations.count }, 4 do
+      post drafts_characters_url, params: { session: "s1", name: "Old Captain", description: "Sea captain in his 60s.", style: "photo" }
     end
-    character = @user.characters.last
-    assert_redirected_to characters_path
-    assert character.drawing?
-    assert_equal 15, @user.reload.credits_balance
-    portrait = character.portrait
-    assert_equal [ "runware-flux-3-1", "1024x1536", "character" ], [ portrait.model_key, portrait.size, portrait.options["purpose"] ]
-    assert portrait.prompt.start_with?("A weathered fisherman, grey beard, flat cap. A character reference portrait")
+    assert_redirected_to new_character_path(session: "s1", anchor: "drafts")
+    assert_equal 16, @user.reload.credits_balance
+    drafts = @user.creations.character_drafts.to_a
+    assert_equal [ Character::DRAFT_MODEL ], drafts.map(&:model_key).uniq
+    assert_equal 1, drafts.map { |draft| draft.options["batch"] }.uniq.size
+    assert drafts.first.prompt.start_with?("Sea captain in his 60s. A character reference portrait")
 
-    get characters_url
-    assert_select "##{dom_id(character)}", text: /Drawing/
-
-    # The portrait isn't listed in Image studio.
+    get new_character_url(session: "s1")
+    assert_select "#drafts [role=status]", 4
+    assert_select "form#describe_character textarea[name=description]", text: "Sea captain in his 60s."
     get creations_url("image")
-    assert_select "##{dom_id(portrait)}", count: 0
+    drafts.each { |draft| assert_select "##{dom_id(draft)}", count: 0 }
+    get media_url
+    drafts.each { |draft| assert_select "##{dom_id(draft)}", count: 0 }
+  end
+
+  test "a picked draft is saved as the character, keeping its description and look" do
+    draft = ready_draft
+
+    get new_character_url(session: "s1")
+    assert_select "form#pick_character input[type=radio][name=creation_id][value=?][checked]", draft.id.to_s
+    assert_select "form#pick_character button[formaction=?]", drafts_characters_path, text: /More like this one · 4 credits/
+
+    assert_difference -> { @user.characters.count }, 1 do
+      post characters_url, params: { session: "s1", creation_id: draft.id, name: "Old Captain" }
+    end
+    assert_redirected_to characters_path
+    character = @user.characters.last
+    assert_equal [ "Sea captain in his 60s, grey beard.", "photo", draft ], [ character.description, character.style, character.portrait ]
+  end
+
+  test "More like this one draws four drafts that keep the picked face" do
+    draft = ready_draft
+
+    post drafts_characters_url, params: { session: "s1", creation_id: draft.id, more: "1", name: "Old Captain",
+                                          description: "Sea captain in his 60s, grey beard.", style: "photo" }
+
+    more = @user.creations.character_drafts.where.not(id: draft.id).to_a
+    assert_equal 4, more.size
+    assert_equal [ draft.id ], more.map { |entry| entry.options["like"] }.uniq
 
     images = Struct.new(:calls) do
       def call(**kwargs)
         calls << kwargs
         Ai::ImageGenerator::Result.new(image: "\xFF\xD8jpeg".b, content_type: "image/jpeg", provider: "runware",
-                                       model: "bfl:flux@3.1-image", cost_usd: BigDecimal("0.015"))
+                                       model: "bfl:flux@3-image-klein", cost_usd: BigDecimal("0.0024"))
       end
     end.new([])
-    with_stubbed_new(Ai::ImageGenerator, images) { GenerateCreationJob.perform_now(portrait) }
+    with_stubbed_new(Ai::ImageGenerator, images) { GenerateCreationJob.perform_now(more.first) }
 
-    assert character.reload.picture.attached?
-    assert_not character.drawing?
-    assert_equal "\xFF\xD8jpeg".b, character.picture.download
+    reference = images.calls.sole[:character]
+    assert_equal "Old Captain", reference.name
+    assert_equal "data:image/jpeg;base64,#{Base64.strict_encode64("\xFF\xD8jpeg".b)}", reference.data_uri
+    assert_not reference.persisted?
   end
 
-  test "a character whose portrait failed can be drawn again" do
-    post characters_url, params: { name: "Nurse", description: "A young nurse in blue scrubs.", style: "photo" }
-    failed = @user.characters.last
-    failed.portrait.update!(status: "failed", error: "Image generation failed: busy")
-
-    get characters_url
-    assert_select "##{dom_id(failed)}", text: /Couldn't draw this one/
-
-    post retry_character_url(failed)
-    assert_not Character.exists?(failed.id)
-    again = @user.characters.last
-    assert again.drawing?
-    assert_equal "A young nurse in blue scrubs.", again.description
-  end
-
-  test "drawing needs a description and enough credits" do
-    assert_no_difference -> { Character.count } do
-      post characters_url, params: { name: "Nobody", description: " ", style: "photo" }
+  test "drafts need a description and enough credits for all four" do
+    assert_no_difference -> { Creation.count } do
+      post drafts_characters_url, params: { session: "s1", name: "Nobody", description: " ", style: "photo" }
     end
     assert_equal "Describe the person", flash[:alert]
 
-    @user.update!(credits_balance: 1)
-    assert_no_difference -> { Character.count } do
-      post characters_url, params: { name: "Poor", description: "A farmer.", style: "photo" }
+    @user.update!(credits_balance: 3)
+    assert_no_difference -> { Creation.count } do
+      post drafts_characters_url, params: { session: "s1", name: "Poor", description: "A farmer.", style: "photo" }
     end
     assert_match(/enough credits/, flash[:alert])
-    assert_equal 1, @user.reload.credits_balance
+    assert_equal 3, @user.reload.credits_balance
+  end
+
+  test "Open shows the character with Rename, and Remove keeps its images" do
+    character = @user.characters.create!(name: "Nurse", picture: jpeg)
+    image = @user.creations.create!(kind: "image", model_key: "runware-flux-3-1", prompt: "On a ward", status: "ready", character: character,
+                                    options: { "style" => "photo", "size" => "1536x1024" })
+    image.file.attach(jpeg)
+
+    get character_url(character)
+    assert_select "h1", "Nurse"
+    assert_select "form#rename[action=?]", character_path(character)
+    assert_select "img[title=?]", "On a ward"
+
+    patch character_url(character), params: { name: "Nurse Amina" }
+    assert_equal "Nurse Amina", character.reload.name
+
+    delete character_url(character)
+    assert_not Character.exists?(character.id)
+    assert_nil image.reload.character
   end
 
   class FakeDescriber
@@ -103,8 +163,8 @@ class CharactersControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "Suggest with AI writes the description from the name, free to the user, recording the cost" do
-    get characters_url
-    assert_select "form#draw_character[data-character-suggest-url-value=?] button", suggest_characters_path, text: /Suggest with AI/
+    get new_character_url
+    assert_select "form#describe_character[data-character-suggest-url-value=?] button", suggest_characters_path, text: /Suggest with AI/
 
     describer = FakeDescriber.new
     with_stubbed_new(Ai::CharacterDescriber, describer) do
@@ -152,15 +212,10 @@ class CharactersControllerTest < ActionDispatch::IntegrationTest
     assert @user.characters.last.picture.attached?
   end
 
-  test "a character can be uploaded and removed, keeping its images" do
+  test "a character can be uploaded" do
     post characters_url, params: { name: "Nurse", picture: fixture_file_upload("scene.png", "image/png") }
-    character = @user.characters.last
-    image = @user.creations.create!(kind: "image", model_key: "runware-flux-3-1", prompt: "On a ward", status: "ready", character: character,
-                                    options: { "style" => "photo", "size" => "1536x1024" })
-
-    delete character_url(character)
-    assert_not Character.exists?(character.id)
-    assert_nil image.reload.character
+    assert_redirected_to characters_path
+    assert_equal "image/png", @user.characters.last.picture.content_type
   end
 
   test "another user's image or character can't be saved from or removed" do
@@ -174,7 +229,9 @@ class CharactersControllerTest < ActionDispatch::IntegrationTest
     end
     delete character_url(other)
     assert_response :not_found
-    post retry_character_url(other)
+    get character_url(other)
     assert_response :not_found
+    patch character_url(other), params: { name: "Mine" }
+    assert_equal "Theirs", other.reload.name
   end
 end

@@ -38,8 +38,10 @@ class Creation < ApplicationRecord
   before_validation :normalize_video_options, if: -> { kind == "video" }
 
   scope :recent, -> { order(created_at: :desc) }
-  # Portraits drawn for the Characters page, which lists them there rather than in Image studio.
-  scope :character_portraits, -> { where("creations.options @> ?", { purpose: "character" }.to_json) }
+  # Draft faces drawn on the New character page, shown only there (not in Image studio or My media).
+  scope :character_drafts, -> { where("creations.options @> ?", { purpose: Character::DRAFT }.to_json) }
+  # Those and the single portraits characters were drawn as before drafts (purpose "character").
+  scope :character_pictures, -> { where("creations.options->>'purpose' IN (?)", [ Character::DRAFT, "character" ]) }
 
   def model
     CreationModels.find(kind, model_key)

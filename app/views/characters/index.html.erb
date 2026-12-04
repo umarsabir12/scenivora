@@ -1,139 +1,97 @@
 <% content_for :title, "Characters · Scenivora" %>
-<% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
-<%= turbo_stream_from current_user, :creations %>
-<%# The Characters page, styled like the studios (studio.css): make a character on the left (drawn from
-    a description, or uploaded), the user's characters on the right, each with "Use in Image studio". %>
-<% field = "block w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10" %>
-<% short = @model && @model.credits_per_image.to_i > current_user.credits_balance %>
+<%# My characters, styled like the studios (studio.css): search and a filter by look, then a card per
+    character (picture, name, description, look, how many images use them, Use and Open, and a menu
+    with Rename and Remove), ending with a New character card. %>
+<% pill = "rounded-full border px-4 py-2 text-sm transition" %>
 
-<div class="studio mx-auto max-w-6xl space-y-8">
+<div class="studio mx-auto max-w-6xl space-y-6">
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div>
       <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
-        <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Create · Characters
+        <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Image studio · Characters
       </p>
       <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
-        Your <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">characters</span>
+        <span class="bg-gradient-to-r from-[#f4b545] to-[#e0b49a] bg-clip-text text-transparent">Characters</span>
       </h1>
-      <p class="mt-2 max-w-xl text-sm text-zinc-400">Make a person once, then put the same face and clothes in any new picture in Image studio.</p>
+      <p class="mt-2 max-w-xl text-sm text-zinc-400">Make a person once: face and clothes. Then use them in any picture and they look the same every time.</p>
     </div>
-    <%= link_to "Image studio →", creations_path("image"), class: "text-sm font-medium text-[#f0b95a] hover:text-amber-300" %>
+    <%= link_to new_character_path, class: "studio-generate studio-shine flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-zinc-950" do %>
+      <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+      New character
+    <% end %>
   </header>
 
-  <div class="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
-    <%# Make a character %>
-    <div class="space-y-5 lg:sticky lg:top-20 lg:self-start">
-      <% if @model %>
-        <%= form_with url: characters_path, id: "draw_character", class: "studio-grid space-y-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5",
-              data: { controller: "character-suggest", character_suggest_url_value: suggest_characters_path } do |form| %>
-          <%= studio_step("01", "Create a character") %>
-          <div class="space-y-1.5">
-            <%= form.label :name, "Name", for: "draw_name", class: "text-xs font-medium text-zinc-300" %>
-            <%= form.text_field :name, id: "draw_name", required: true, maxlength: Character::MAX_NAME, placeholder: "e.g. Old Captain", class: field,
-                  data: { character_suggest_target: "name" } %>
-          </div>
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between gap-3">
-              <%= form.label :description, "Describe the person", class: "text-xs font-medium text-zinc-300" %>
-              <div class="flex items-center gap-3">
-                <button type="button" hidden class="studio-mono text-[11px] uppercase tracking-wider text-zinc-400 hover:text-zinc-100"
-                        data-character-suggest-target="undo" data-action="character-suggest#undo">Undo</button>
-                <button type="button" class="inline-flex items-center gap-1.5 rounded-full border border-[#c9a7ff]/40 bg-gradient-to-r from-[#f4b545]/15 to-[#8b7cf6]/20 px-3 py-1 text-xs font-semibold text-zinc-100 shadow-[0_0_20px_-6px_rgba(139,124,246,.7)] transition hover:from-[#f4b545]/25 hover:to-[#8b7cf6]/35 disabled:cursor-wait disabled:opacity-60"
-                        data-character-suggest-target="button" data-action="character-suggest#suggest">
-                  <span aria-hidden="true">&#10024;</span> Suggest with AI
-                </button>
-              </div>
-            </div>
-            <%= form.text_area :description, rows: 4, required: true, maxlength: Character::MAX_DESCRIPTION, class: "#{field} resize-y",
-                  placeholder: "e.g. A weathered fisherman in his seventies, grey beard, round glasses, brown flat cap and an old tweed jacket.",
-                  data: { character_suggest_target: "input" } %>
-            <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-              <p class="text-xs text-zinc-500">Age, face, hair, build and clothes. A made-up person, not a real one. Or type a name and press Suggest with AI.</p>
-              <p class="studio-mono min-h-4 text-[11px] text-[#c9a7ff]" role="status" data-character-suggest-target="status"></p>
-            </div>
-          </div>
-          <div class="space-y-1.5">
-            <%= form.label :style, "Look", class: "text-xs font-medium text-zinc-300" %>
-            <%= form.select :style, Creation::IMAGE_STYLES.invert, { selected: "photo" }, class: field %>
-          </div>
-          <div class="space-y-3 border-t border-white/5 pt-4">
-            <div class="flex items-end justify-between gap-3">
-              <p class="studio-display text-3xl font-extrabold leading-none text-white">
-                <%= @model.credits_per_image %> <span class="text-base font-semibold text-zinc-400">credits</span>
-              </p>
-              <p class="text-right text-xs <%= short ? "text-red-300" : "text-zinc-500" %>">
-                <%= @model.product&.sub(/ \(.*\)/, "") %><br>You have <%= pluralize(current_user.credits_balance, "credit") %>
-              </p>
-            </div>
-            <%= form.button type: "submit", disabled: short,
-                  class: "studio-generate studio-shine flex w-full items-center justify-center gap-2.5 whitespace-nowrap rounded-xl px-4 py-3.5 text-sm font-bold uppercase tracking-[.14em] text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50" do %>
-              <svg class="studio-sparkle size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l1.9 5.6a3 3 0 0 0 1.9 1.9l5.7 2-5.7 2a3 3 0 0 0-1.9 1.9L12 21.5l-1.9-5.6a3 3 0 0 0-1.9-1.9L2.5 12l5.7-2a3 3 0 0 0 1.9-1.9L12 2.5Z"/><path d="M19.5 2l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6.6-1.7Z"/></svg>
-              <span class="studio-idle">Create character</span>
-              <span class="studio-busy">Drawing...</span>
-            <% end %>
-          </div>
+  <% if @total.positive? %>
+    <%= form_with url: characters_path, method: :get, class: "flex flex-wrap items-center gap-2", data: { turbo_action: "replace" } do |form| %>
+      <%= form.hidden_field :look, value: @look, id: nil %>
+      <label class="relative min-w-56 flex-1 sm:max-w-sm">
+        <span class="sr-only">Search characters</span>
+        <svg class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/></svg>
+        <%= form.search_field :q, value: @query, placeholder: "Search characters",
+              class: "w-full rounded-xl border border-white/10 bg-black/30 py-2.5 pr-3 pl-10 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-[#f4b545]/60 focus:outline-none" %>
+      </label>
+      <nav class="flex flex-wrap gap-2" aria-label="Filter by look">
+        <% [ [ "All looks", nil ], *@looks.map { |look| [ Creation::IMAGE_STYLES[look], look ] } ].each do |label, look| %>
+          <%= link_to label, characters_path(look: look, q: @query.presence),
+                class: "#{pill} #{@look == look ? "border-[#f4b545]/70 bg-[#f4b545]/10 text-[#f4b545]" : "border-white/10 text-zinc-300 hover:border-white/25"}",
+                aria: { current: (@look == look ? "true" : nil) } %>
         <% end %>
-      <% end %>
+      </nav>
+    <% end %>
+  <% end %>
 
-      <%= form_with url: characters_path, multipart: true, class: "space-y-3 rounded-2xl border border-dashed border-white/10 p-5" do |form| %>
-        <%= studio_step("02", "Or upload a picture") %>
-        <%= form.text_field :name, required: true, maxlength: Character::MAX_NAME, placeholder: "Name", aria: { label: "Character name" }, class: field %>
-        <%= form.file_field :picture, required: true, accept: Character::PICTURE_TYPES.join(","), aria: { label: "Character picture" },
-              class: "block w-full text-xs text-zinc-400 file:mr-2 file:rounded-md file:border-0 file:bg-white/10 file:px-2.5 file:py-1.5 file:text-xs file:text-zinc-200" %>
-        <div class="flex items-center justify-between gap-3">
-          <p class="text-xs text-zinc-500">One clear picture of one person. Free.</p>
-          <%= form.submit "Add", class: small_button_classes %>
-        </div>
-      <% end %>
-    </div>
-
-    <%# The user's characters %>
-    <section class="space-y-3" aria-labelledby="characters-heading">
-      <h2 id="characters-heading" class="studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500">
-        Characters <span class="text-zinc-600"><%= @characters.size %> / <%= Character::LIMIT %></span>
-      </h2>
-      <% if @characters.empty? %>
-        <div class="studio-grid rounded-2xl border border-dashed border-white/10 px-6 py-16 text-center">
-          <p class="studio-display text-2xl font-extrabold uppercase">No characters yet</p>
-          <p class="mx-auto mt-2 max-w-sm text-sm text-zinc-400">Describe one on the left, or press Save as character on any of your images in Image studio.</p>
-        </div>
-      <% else %>
-        <ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4" role="list">
-          <% @characters.each do |character| %>
-            <li id="<%= dom_id(character) %>" class="space-y-2">
-              <div class="relative aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-[#161920]">
-                <% if character.picture.attached? %>
-                  <%= image_tag rails_blob_path(character.picture, disposition: "inline"), alt: character.name, class: "size-full object-cover", loading: "lazy" %>
-                <% elsif character.failed? %>
-                  <div class="flex size-full flex-col items-center justify-center gap-2 p-4 text-center" role="alert">
-                    <p class="text-sm font-medium text-red-300">Couldn't draw this one</p>
-                    <p class="line-clamp-4 text-xs text-zinc-400"><%= character.portrait.error %></p>
-                    <p class="text-xs text-zinc-500">Credits refunded.</p>
-                    <%= button_to "Try again", retry_character_path(character), class: small_button_classes %>
-                  </div>
-                <% else %>
-                  <div class="flex size-full animate-pulse flex-col items-center justify-center gap-3 bg-gradient-to-br from-amber-400/10 to-transparent text-amber-300" role="status">
-                    <%= render "scenes/spinner" %>
-                    <span class="text-sm font-medium">Drawing...</span>
-                  </div>
-                <% end %>
-              </div>
-              <div class="flex items-start justify-between gap-2 px-0.5">
-                <div class="min-w-0">
-                  <p class="truncate text-sm font-medium text-zinc-100"><%= character.name %></p>
-                  <% if character.description %><p class="line-clamp-2 text-xs text-zinc-500" title="<%= character.description %>"><%= character.description %></p><% end %>
-                </div>
-                <%= button_to "Remove", character_path(character), method: :delete, form: { data: { turbo_confirm: "Remove #{character.name}? Images already made with them stay." } },
-                      class: "shrink-0 text-xs font-medium text-zinc-500 hover:text-red-300" %>
-              </div>
-              <% if character.picture.attached? %>
-                <%= link_to "Use in Image studio", creations_path("image", character: character.id, anchor: "creation_form"),
-                      class: "#{small_button_classes} block text-center" %>
+  <ul class="grid gap-5 sm:grid-cols-2" role="list">
+    <% @characters.each do |character| %>
+      <li id="<%= dom_id(character) %>" class="overflow-hidden rounded-2xl border border-white/10 bg-[#161920]">
+        <%= link_to character_path(character), class: "block aspect-[16/10] bg-black", tabindex: -1, aria: { hidden: true } do %>
+          <%= image_tag rails_blob_path(character.picture, disposition: "inline"), alt: "", class: "size-full object-cover object-[50%_20%]", loading: "lazy" %>
+        <% end %>
+        <div class="space-y-3 p-5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="truncate text-lg font-semibold text-zinc-100"><%= character.name %></h2>
+              <% if character.description %>
+                <p class="line-clamp-1 text-sm text-zinc-400" title="<%= character.description %>"><%= character.description %></p>
               <% end %>
-            </li>
-          <% end %>
-        </ul>
+            </div>
+            <details class="relative shrink-0">
+              <summary class="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg border border-white/10 text-zinc-400 hover:text-zinc-100 [&::-webkit-details-marker]:hidden"
+                       aria-label="More for <%= character.name %>">&middot;&middot;&middot;</summary>
+              <div class="absolute right-0 z-10 mt-1 w-36 rounded-xl border border-white/10 bg-[#1b1e27] p-1 text-sm shadow-xl">
+                <%= link_to "Rename", character_path(character, anchor: "rename"), class: "block rounded-lg px-3 py-2 text-zinc-200 hover:bg-white/5" %>
+                <%= button_to "Remove", character_path(character), method: :delete,
+                      form: { data: { turbo_confirm: "Remove #{character.name}? Images already made with them stay." } },
+                      class: "block w-full rounded-lg px-3 py-2 text-left text-red-300 hover:bg-white/5" %>
+              </div>
+            </details>
+          </div>
+          <ul class="flex flex-wrap gap-1.5 text-xs text-zinc-300" role="list">
+            <li class="rounded-md bg-white/5 px-2 py-1"><%= character.style ? Creation::IMAGE_STYLES[character.style] : "Uploaded" %></li>
+            <li class="rounded-md bg-white/5 px-2 py-1">Used <%= @uses.fetch(character.id, 0) %>&times;</li>
+          </ul>
+          <div class="grid grid-cols-2 gap-3">
+            <%= link_to "Use", creations_path("image", character: character.id, anchor: "creation_form"),
+                  class: "studio-generate rounded-xl py-2.5 text-center text-sm font-bold text-zinc-950" %>
+            <%= link_to "Open", character_path(character), class: "#{secondary_button_classes} py-2.5 text-center" %>
+          </div>
+        </div>
+      </li>
+    <% end %>
+
+    <% if @characters.empty? && @total.positive? %>
+      <li class="rounded-2xl border border-dashed border-white/10 p-8 text-center text-sm text-zinc-400 sm:col-span-2">
+        No character matches. <%= link_to "Show all", characters_path, class: "text-[#f0b95a] hover:text-amber-300" %>
+      </li>
+    <% end %>
+
+    <li>
+      <%= link_to new_character_path,
+            class: "flex h-full min-h-64 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/10 p-8 text-center transition hover:border-[#f4b545]/40 hover:bg-[#f4b545]/[.03]" do %>
+        <span class="text-4xl font-light text-[#f4b545]" aria-hidden="true">+</span>
+        <span class="text-lg font-semibold text-zinc-100">New character</span>
+        <span class="text-sm text-zinc-500">Describe one or upload a photo</span>
       <% end %>
-    </section>
-  </div>
+    </li>
+  </ul>
+  <p class="text-xs text-zinc-600"><%= @total %> of <%= Character::LIMIT %> characters</p>
 </div>

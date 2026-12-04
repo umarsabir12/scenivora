@@ -23,9 +23,9 @@ class CreationsController < ApplicationController
     reuse_settings(params[:from]) if params[:from]
     animate(params[:animate]) if params[:animate] && @kind == "video"
     # A film's takes are listed on the film's own page, not here.
-    @creations = current_user.creations.where(kind: @kind, film_shot_id: nil).where.not(id: Creation.character_portraits).recent.limit(20).with_attached_file
+    @creations = current_user.creations.where(kind: @kind, film_shot_id: nil).where.not(id: Creation.character_pictures).recent.limit(20).with_attached_file
     @films = current_user.films.recent.includes(shots: [ :takes, :start_image_attachment ]).limit(12).reject(&:untouched?) if @kind == "video"
-    @characters = current_user.characters.usable.recent.with_attached_picture if @kind == "image"
+    @characters = current_user.characters.recent.with_attached_picture if @kind == "image"
     @creation.character_id = params[:character] if params[:character] && @characters&.any? { |character| character.id == params[:character].to_i }
     # A character goes only to an engine that can take its picture.
     @creation.model_key = @models.find(&:references)&.key || @creation.model_key if @creation.character_id && !@creation.model&.references
