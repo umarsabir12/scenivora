@@ -5,6 +5,16 @@ class Ai::ErrorTest < ActiveSupport::TestCase
     Faraday::TooManyRequestsError.new("the server responded with status 429", { status: 429, body: body })
   end
 
+  test "a provider's bill is shown to users as the engine being unavailable, other errors as they are" do
+    assert_equal "Video generation failed: this engine isn't available right now. Please try again later.",
+                 Ai::Error.for_user("Video generation failed: Insufficient credits, this request requires a minimum balance of 3.4071 " \
+                                    "credits. Please add your credit card and top-up your balance at https://my.runware.ai/wallet")
+    assert_equal "This engine isn't available right now. Please try again later.",
+                 Ai::Error.for_user("Insufficient available balance. 3.3327 credits are currently reserved")
+    assert_equal "Image generation failed: busy", Ai::Error.for_user("Image generation failed: busy")
+    assert_equal "", Ai::Error.for_user(nil)
+  end
+
   test "a provider account with no credit left becomes OutOfCredits" do
     error = Ai::Error.from(provider_error('{"error": {"type": "insufficient_quota", "code": "credit_balance_exhausted"}}'),
                            "Text generation failed")

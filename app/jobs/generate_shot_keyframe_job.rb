@@ -17,7 +17,7 @@ class GenerateShotKeyframeJob < ApplicationJob
   rescue StandardError => e
     Rails.logger.error("Keyframe failed for film shot #{shot.id}: #{e.class}: #{e.message}")
     film.user.grant_credits!(credits_charged, reason: "film_keyframe_refund")
-    shot.update!(keyframe_status: "failed", keyframe_error: e.is_a?(Ai::Error) ? e.message : "The picture couldn't be made. Credits refunded.")
+    shot.update!(keyframe_status: "failed", keyframe_error: e.is_a?(Ai::Error) ? Ai::Error.for_user(e.message) : "The picture couldn't be made. Credits refunded.")
   ensure
     Turbo::StreamsChannel.broadcast_refresh_to([ shot.film.user, :creations ])
   end

@@ -10,7 +10,7 @@
     <% elsif creation.failed? %>
       <div class="flex size-full flex-col items-center justify-center gap-2 p-5 text-center" role="alert">
         <p class="text-sm font-medium text-red-300">Couldn't make this one</p>
-        <p class="line-clamp-3 text-xs text-zinc-400"><%= creation.error %></p>
+        <p class="line-clamp-3 text-xs text-zinc-400"><%= Ai::Error.for_user(creation.error) %></p>
         <% if creation.credits_charged.positive? %><p class="text-xs text-zinc-500">Credits refunded.</p><% end %>
         <div class="mt-1 flex items-center gap-3">
           <%= link_to "Try again", creations_path("video", from: creation.id, anchor: "creation_form"), class: small_button_classes %>

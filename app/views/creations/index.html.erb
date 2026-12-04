@@ -70,7 +70,7 @@
                 <%= render "scenes/spinner" %> Generating...
               </p>
             <% elsif creation.failed? %>
-              <p class="text-sm text-red-300" role="alert"><%= creation.error %> <%= "Credits refunded." if creation.credits_charged.positive? %></p>
+              <p class="text-sm text-red-300" role="alert"><%= Ai::Error.for_user(creation.error) %> <%= "Credits refunded." if creation.credits_charged.positive? %></p>
             <% end %>
           </li>
         <% end %>

@@ -22,7 +22,7 @@
       <div class="flex size-full flex-col items-center justify-center gap-2 p-5 text-center" role="alert">
         <p class="text-sm font-medium text-red-300">Couldn't make this one</p>
         <%# Errors saved before Ai::Error left out request addresses can still end in one. %>
-        <p class="line-clamp-3 text-xs text-zinc-400"><%= creation.error.to_s.sub(/ for [A-Z]+ \S+\z/, "") %></p>
+        <p class="line-clamp-3 text-xs text-zinc-400"><%= Ai::Error.for_user(creation.error.to_s.sub(/ for [A-Z]+ \S+\z/, "")) %></p>
         <% if creation.credits_charged.positive? %><p class="text-xs text-zinc-500">Credits refunded.</p><% end %>
         <div class="mt-1 flex items-center gap-3">
           <%= link_to "Try again", creations_path("image", from: creation.id, anchor: "creation_form"), class: small_button_classes %>

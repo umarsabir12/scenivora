@@ -36,7 +36,7 @@ class GenerateHookJob < ApplicationJob
   rescue StandardError => e
     Rails.logger.error("AI video hook failed for project #{project.id}: #{e.class}: #{e.message}")
     project.user.grant_credits!(credits, reason: "ai_hook_refund", project: project)
-    project.merge_settings!({ "hook" => { "status" => "failed", "error" => e.is_a?(Ai::Error) ? e.message : "The AI video hook failed." } })
+    project.merge_settings!({ "hook" => { "status" => "failed", "error" => e.is_a?(Ai::Error) ? Ai::Error.for_user(e.message) : "The AI video hook failed." } })
     fill_scene_one(project)
   ensure
     Turbo::StreamsChannel.broadcast_refresh_to([ project, :scenes ])

@@ -19,7 +19,7 @@
     <% if shown %>
       <audio controls preload="metadata" class="h-9 w-full" src="<%= rails_blob_path(creation.file, disposition: "inline") %>"></audio>
     <% elsif creation.failed? %>
-      <p class="text-sm text-red-300" role="alert"><%= creation.error %> <%= "Credits refunded." if creation.credits_charged.positive? %></p>
+      <p class="text-sm text-red-300" role="alert"><%= Ai::Error.for_user(creation.error) %> <%= "Credits refunded." if creation.credits_charged.positive? %></p>
     <% else %>
       <p class="flex items-center gap-3 text-sm font-medium text-amber-300" role="status"><%= render "scenes/spinner" %> Voicing it...</p>
     <% end %>

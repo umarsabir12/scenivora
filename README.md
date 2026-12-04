@@ -496,9 +496,19 @@ instructions and research facts): `no_figure` when they name a prophet ("the Pro
 Ali" stay normal). `Scene#depiction` takes the strictest of the scene's rule, the planner's and this one, so a
 Companion's video hides faces even when planning fails or the planner calls it normal.
 
-Scenes waiting for an AI image can be generated one by one (AI generate tab) or together with
-**Generate all suggested**, which shows the total credits first and only starts if the balance covers
-all of them. Pictures you pick, upload or generate are marked as your choice and are not re-checked.
+Scenes waiting for an AI image are generated one by one (AI generate tab); Create video already makes AI
+images for scenes with no picture, so there's no "generate all" (removed 2026-12-05). Pictures you pick,
+upload or generate are marked as your choice and are not re-checked.
+
+**Storyboard page, kept short (2026-12-05).** One counts line ("18 scenes · 1:22 · 3 free · 15 AI · 2 need
+an image"); a card names its picture's source only when it differs from most scenes; the status bar has
+one line of instructions and shows work in progress (finding images, the opening clip, the AI thumbnail)
+as small labels; the picture panel's licence note is behind "ⓘ Licences"; no status badge next to the
+title. Messages across the app are pop-ups in the top-right corner (`layouts/_toasts`, `shared/_toast`,
+`toast_controller.js`): notices fade after 6 seconds, alerts stay until closed. The storyboard's notes and
+failures (opening clip, thumbnail) are pop-ups with a key, so once closed they don't come back on refresh.
+A provider's billing error ("Insufficient credits… top up your balance") is never shown to users: it
+reads "this engine isn't available right now" (`Ai::Error.for_user`) and the real message goes to the log.
 
 **Review.** The Scenes page lists each scene as a card: thumbnail, source badge, license, credit and
 narration, with **Swap image**, **Upload** and **Remove**. **Swap image** opens the side panel for that
@@ -540,7 +550,7 @@ rules are always added (made-up people may show
 their faces but must not look like anyone real; a scene about a real person may show them, faces
 included; no text or logos). Only Islamic topics hide faces: the Sahaba never with a face
 (`no_face`), the Prophet ﷺ never shown at all (`no_figure`). Each video has an **AI image look** (one of the looks under "Single
-tools", or its own style; `Project#look_options`), picked on the new-video form and changeable with **Generate all suggested**
+tools", or its own style; `Project#look_options`), picked on the new-video form
 (`settings["ai_look"]`); a scene's AI generate tab can pick a different look for that scene only.
 Scenes about a real person use the video's look like any other (before 2026-11-26 they were
 painted and kept every face turned away). Revered religious figures always follow their depiction

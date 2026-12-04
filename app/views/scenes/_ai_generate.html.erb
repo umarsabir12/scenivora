@@ -10,7 +10,7 @@
   <% else %>
     <% if scene.ai_status == "failed" %>
       <p class="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300" role="alert">
-        <%= scene.ai_error.presence || "Image generation failed." %> Your credits were refunded.
+        <%= Ai::Error.for_user(scene.ai_error).presence || "Image generation failed." %> Your credits were refunded.
       </p>
     <% end %>
 

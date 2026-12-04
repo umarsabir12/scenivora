@@ -92,7 +92,8 @@ class GenerateCreationJob < ApplicationJob
 
     def user_facing_error(error)
       case error
-      when Ai::Error, Media::Ffmpeg::Error then error.message
+      when Ai::Error then Ai::Error.for_user(error.message)
+      when Media::Ffmpeg::Error then error.message
       else "Something went wrong. Your credits were refunded."
       end
     end

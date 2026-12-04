@@ -224,7 +224,7 @@
               <% end %>
             </p>
           </div>
-          <% if shot.keyframe_status == "failed" %><p class="text-[11px] text-red-300" role="alert"><%= shot.keyframe_error %></p><% end %>
+          <% if shot.keyframe_status == "failed" %><p class="text-[11px] text-red-300" role="alert"><%= Ai::Error.for_user(shot.keyframe_error) %></p><% end %>
           <div class="grid grid-cols-2 gap-1.5">
             <%= button_to keyframe_film_shot_path(film, shot), class: "#{pill} #{off} w-full", form: { class: "col-span-2" },
                   disabled: shot.prompt.blank? || shot.making_keyframe? || CreditPricing.ai_image > balance,

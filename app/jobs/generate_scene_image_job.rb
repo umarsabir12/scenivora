@@ -50,7 +50,7 @@ class GenerateSceneImageJob < ApplicationJob
         next unless scene.ai_generating?
 
         scene.project.user.grant_credits!(credits, reason: "ai_image_refund", project: scene.project)
-        scene.update!(ai_status: "failed", ai_error: error.is_a?(Ai::Error) ? error.message : "Image generation failed.", ai_credits: 0)
+        scene.update!(ai_status: "failed", ai_error: error.is_a?(Ai::Error) ? Ai::Error.for_user(error.message) : "Image generation failed.", ai_credits: 0)
       end
     rescue ActiveRecord::RecordNotFound
       Rails.logger.info("Scene #{scene.id} was deleted while its AI image was made; it was refunded then")

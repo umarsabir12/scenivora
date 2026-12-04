@@ -37,23 +37,23 @@
         <%= link_to "Go to Publish →", project_publish_path(@project), class: button_classes %>
       </section>
     <% end %>
-    <% if searching %>
+    <%# Notes and failures are pop-ups (shared/toast), each shown once; work in progress is a label in
+        the status bar below. Finding images keeps its box while there are no scenes to show yet. %>
+    <% if searching && @scenes.empty? %>
       <p class="rounded-2xl border border-dashed border-amber-400/40 bg-amber-400/5 p-6 text-sm font-medium text-amber-300" role="status">
         Finding images... This page refreshes when it's done.
       </p>
-    <% elsif production["note"].present? %>
-      <p class="rounded-2xl border border-violet-400/30 bg-violet-500/10 p-4 text-sm text-violet-200" role="status"><%= production["note"] %></p>
     <% end %>
-    <% extras = { "hook" => "the AI video hook for scene 1", "thumbnail" => "the AI thumbnail" }.filter_map do |key, name|
-         state = @project.settings[key].to_h
-         case state["status"]
-         when "generating" then [ :working, "Making #{name}. This page updates when it's ready." ]
-         when "failed" then [ :failed, "Couldn't make #{name}#{": #{state["error"]}" if state["error"].present?}. Your credits were refunded." ]
-         end
-       end %>
-    <% extras.each do |kind, message| %>
-      <p class="flex items-center gap-3 rounded-2xl border p-4 text-sm <%= kind == :working ? "border-violet-400/30 bg-violet-500/10 text-violet-200" : "border-red-500/30 bg-red-500/10 text-red-300" %>"
-         role="status"><%= render "scenes/spinner" if kind == :working %><%= message %></p>
+    <% content_for :toasts do %>
+      <% if production["note"].present? %>
+        <%= render "shared/toast", kind: :info, message: production["note"], key: "note-#{@project.id}-#{Digest::MD5.hexdigest(production["note"])[0, 8]}" %>
+      <% end %>
+      <% { "hook" => "the opening clip", "thumbnail" => "the AI thumbnail" }.each do |key, name| %>
+        <% state = @project.settings[key].to_h %>
+        <% next unless state["status"] == "failed" %>
+        <% message = "Couldn't make #{name}#{": #{Ai::Error.for_user(state["error"]).delete_suffix(".")}" if state["error"].present?}. Your credits were refunded." %>
+        <%= render "shared/toast", kind: :alert, message: message, key: "#{key}-#{@project.id}-#{Digest::MD5.hexdigest(message)[0, 8]}" %>
+      <% end %>
     <% end %>
   <% elsif !@track&.confirmed? %>
     <p class="rounded-2xl border border-dashed border-white/10 bg-[#161920] p-6 text-sm text-zinc-400">
@@ -85,8 +85,7 @@
           <span>
             <span class="block font-medium">AI images for every scene</span>
             <span class="mt-1 block text-xs text-zinc-400">
-              Most consistent. <%= pluralize(CreditPricing.ai_image, "credit") %> per image, generated when you click
-              <em>Generate all suggested</em>. Real people are shown as paintings.
+              Most consistent. <%= pluralize(CreditPricing.ai_image, "credit") %> per image. Real people are shown as paintings.
             </span>
           </span>
         </label>
@@ -107,6 +106,8 @@
 
   <% if @scenes.any? && @current_scene && !@project.producing? && !@project.finishing? %>
     <% counts = scene_image_counts(@scenes) %>
+    <%# Where most pictures come from; a card says its source only when it's a different one. %>
+    <% main_source = @scenes.filter_map { |scene| scene.selected_image&.provider }.tally.max_by(&:last)&.first %>
 
     <%# Approve, pinned under the top bar while the storyboard scrolls: the one step that moves the
         video on. Disabled, with the reason, until every scene has a picture. %>
@@ -115,12 +116,26 @@
     <div class="sticky top-16 z-10 -mx-1 px-1 py-2 backdrop-blur-md">
       <div class="studio-glow flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-2xl bg-[#0d0f15]/95 px-5 py-3.5">
         <div class="min-w-0">
+          <%# Work still going on, as small labels instead of boxes. %>
+          <% working = [ ("Finding images" if searching),
+                         ("Making the opening clip" if @project.settings.dig("hook", "status") == "generating"),
+                         ("Making the AI thumbnail" if @project.settings.dig("thumbnail", "status") == "generating") ].compact %>
+          <% if working.any? %>
+            <p class="mb-1 flex flex-wrap gap-1.5" role="status">
+              <% working.each do |label| %>
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] font-medium text-violet-200">
+                  <svg class="size-3 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+                  <%= label %>…
+                </span>
+              <% end %>
+            </p>
+          <% end %>
           <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] <%= ready ? "text-emerald-300" : "text-amber-300" %>">
             <span class="size-1.5 rounded-full <%= ready ? "bg-emerald-400" : "studio-rec bg-amber-400" %>"></span>
             <%= ready ? "Every scene has a picture" : "#{pluralize(counts[:missing], "scene")} still #{counts[:missing] == 1 ? "needs" : "need"} an image." %>
           </p>
           <p class="mt-0.5 text-xs text-zinc-500">
-            <%= @project.storyboard? ? "Check the scenes below, choose a voice, then finish: voice, music and render are done for you, free." : "Approve to continue to the next step." %>
+            <%= @project.storyboard? ? "Check the scenes, choose a voice, then finish." : "Approve to continue to the next step." %>
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-4">
@@ -155,33 +170,16 @@
           <div>
             <%# The top nav already names the step; the heading stays for screen readers. %>
             <h2 id="scenes-heading" class="sr-only">Storyboard</h2>
+            <%# One line: how many scenes, how long, and where the pictures come from. %>
+            <% sources = { free: "free", videos: "video", fillers: "filler", ai: "AI", uploaded: "uploaded" }.filter_map { |key, label| "#{counts[key]} #{label}" if counts[key].positive? } %>
             <p class="text-sm text-zinc-400">
-              <%= pluralize(@scenes.size, "scene") %> · <span data-storyboard-length><%= format_timecode(@scenes.last.end_ms) %></span> narration<%= " (estimated until the voice is made)" if @project.storyboard? && !@project.music_available? %>
+              <%= pluralize(@scenes.size, "scene") %> · <span data-storyboard-length><%= format_timecode(@scenes.last.end_ms) %></span><%= " (estimated until the voice is made)" if @project.storyboard? && !@project.music_available? %>
+              <% sources.each do |source| %> · <%= source %><% end %>
+              <% if counts[:missing].positive? %> · <span class="text-amber-300"><%= counts[:missing] %> need an image</span><% end %>
             </p>
-            <% if @project.storyboard? %>
-              <p class="mt-1 text-xs text-zinc-500">Edit any scene's narration or picture (changes save as you type), then finish the video.</p>
-            <% end %>
             <% unknown_numbers = @project.numbers_not_in_research %>
             <% if unknown_numbers.any? %>
               <p class="mt-1 text-xs text-amber-300" role="status">Check these numbers in the narration; the research doesn't give them: <%= unknown_numbers.to_sentence %>.</p>
-            <% end %>
-          </div>
-          <div class="flex flex-wrap gap-2 text-xs font-medium">
-            <span class="rounded-full bg-emerald-500/15 px-2.5 py-1 text-emerald-300"><%= pluralize(counts[:free], "free image") %></span>
-            <% if counts[:videos].positive? %>
-              <span class="rounded-full bg-sky-500/15 px-2.5 py-1 text-sky-300"><%= pluralize(counts[:videos], "video") %></span>
-            <% end %>
-            <% if counts[:fillers].positive? %>
-              <span class="rounded-full bg-zinc-700 px-2.5 py-1 text-zinc-200"><%= pluralize(counts[:fillers], "filler") %></span>
-            <% end %>
-            <% if counts[:ai].positive? %>
-              <span class="rounded-full bg-violet-500/15 px-2.5 py-1 text-violet-300"><%= pluralize(counts[:ai], "AI image") %></span>
-            <% end %>
-            <% if counts[:uploaded].positive? %>
-              <span class="rounded-full bg-zinc-700 px-2.5 py-1 text-zinc-200"><%= counts[:uploaded] %> uploaded</span>
-            <% end %>
-            <% if counts[:missing].positive? %>
-              <span class="rounded-full bg-amber-400/15 px-2.5 py-1 text-amber-300"><%= counts[:missing] %> need an image</span>
             <% end %>
           </div>
         </div>
@@ -197,22 +195,6 @@
             </a>
           <% end %>
         </nav>
-
-        <% suggested = @scenes.select { |scene| scene.ai_suggested? && !scene.ai_generating? } %>
-        <% if suggested.any? %>
-          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-400/30 bg-violet-500/10 p-4">
-            <p class="text-sm text-violet-200">
-              <%= pluralize(suggested.size, "scene") %> had no real picture that fits. An AI image is suggested for
-              <%= suggested.size == 1 ? "it" : "each" %>.
-            </p>
-            <%= form_with url: generate_suggested_project_scenes_path(@project), method: :post, class: "flex flex-wrap items-center gap-2",
-                  data: { turbo_confirm: "Generate #{pluralize(suggested.size, "AI image")} for #{suggested.size * CreditPricing.ai_image} credits?" } do |form| %>
-              <%= form.label :look, "Look", class: "sr-only" %>
-              <%= form.select :look, options_for_select(@project.look_options.invert, @project.ai_look), {}, class: "#{field_classes} mt-0 w-auto py-2 text-sm" %>
-              <%= form.button "Generate all suggested · #{pluralize(suggested.size * CreditPricing.ai_image, "credit")}", class: button_classes %>
-            <% end %>
-          </div>
-        <% end %>
 
         <ol class="space-y-3">
           <% @scenes.each do |scene| %>
@@ -252,7 +234,7 @@
                   <span class="studio-mono text-[11px] uppercase tracking-wider text-zinc-400">
                     <span class="text-[#f4b545]"><%= format("%02d", scene.position) %></span> Scene · <span data-scene-start="<%= scene.id %>"><%= format_timecode(scene.start_ms) %></span>
                   </span>
-                  <%= image_source_badge(image) if image %>
+                  <%= image_source_badge(image) if image && (image.provider != main_source || image.video?) %>
                   <%= media_check_badge(scene) %>
                   <% if scene.text.blank? %>
                     <span class="rounded-md bg-amber-400/15 px-1.5 py-0.5 font-medium text-amber-300">Needs narration</span>
@@ -316,7 +298,6 @@
       <turbo-frame id="swap_panel" target="_top" data-turbo-action="advance" class="self-start lg:sticky lg:top-44">
       <aside id="swap" class="rounded-2xl border border-white/[.07] bg-[#11131a] p-5" aria-labelledby="swap-heading">
         <h2 id="swap-heading" class="studio-display text-2xl font-extrabold uppercase leading-none">Picture · Scene <%= @current_scene.position %></h2>
-        <p class="mt-1 text-sm text-zinc-400">Free sources first. AI only when nothing fits.</p>
 
         <% tab = "rounded-lg px-2 py-1.5 text-center whitespace-nowrap transition" %>
         <% active_tab = "#{tab} bg-[#f4b545] font-semibold text-zinc-950" %>
@@ -405,7 +386,8 @@
         <% end %>
 
         <p class="mt-4 text-xs text-zinc-500">
-          Only free-licence images (Public Domain, CC0, CC BY, CC BY-SA). Each image keeps its credit for your video description.
+          <span class="cursor-help underline decoration-dotted underline-offset-4"
+                title="Only free-licence images (Public Domain, CC0, CC BY, CC BY-SA). Each image keeps its credit for your video description.">&#9432; Licences</span>
         </p>
 
       </aside>

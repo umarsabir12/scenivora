@@ -193,7 +193,6 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     assert_no_enqueued_jobs do
       post rewrite_project_scenes_url(@project)
       post finish_project_scenes_url(@project)
-      post generate_suggested_project_scenes_url(@project)
       post project_scenes_url(@project)
     end
     assert_equal "Wait until your video is finished.", flash[:alert]
@@ -276,7 +275,8 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     get project_scenes_url(@project)
 
     assert_select "li", text: /Tides follow the moon/
-    assert_select "li span", text: "Commons"
+    # Its source isn't tagged: every scene's picture comes from the same place.
+    assert_select "li span", text: "Commons", count: 0
     assert_select "li span", text: "CC BY 4.0", count: 0
     assert_select "#swap p", text: /In use: Jane\s+· CC BY 4.0/
     assert_select "#swap a[href=?]", "https://src.example/a", text: "Jane"
@@ -478,34 +478,6 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#swap input[name=kind][value=video]"
   end
 
-  test "generate all suggested charges for every suggested scene and starts them" do
-    confirmed_track
-    first = @project.scenes.create!(position: 1, text: "Tides follow the moon.", start_ms: 0, duration_ms: 5_000, media_check: "ai_suggested")
-    second = @project.scenes.create!(position: 2, text: "The sea rises.", start_ms: 5_000, duration_ms: 5_000, media_check: "ai_suggested")
-    @project.scenes.create!(position: 3, text: "It falls again.", start_ms: 10_000, duration_ms: 5_000, media_check: "verified")
-    @user.grant_credits!(CreditPricing.ai_image * 2, reason: "manual_grant")
-
-    assert_enqueued_jobs 2, only: GenerateSceneImageJob do
-      post generate_suggested_project_scenes_url(@project)
-    end
-
-    assert_equal 0, @user.reload.credits_balance
-    assert first.reload.ai_generating?
-    assert second.reload.ai_generating?
-  end
-
-  test "generate all suggested is refused, charging nothing, without enough credits for all" do
-    confirmed_track
-    @project.scenes.create!(position: 1, text: "Tides follow the moon.", start_ms: 0, duration_ms: 5_000, media_check: "ai_suggested")
-    @project.scenes.create!(position: 2, text: "The sea rises.", start_ms: 5_000, duration_ms: 5_000, media_check: "ai_suggested")
-    @user.grant_credits!(CreditPricing.ai_image, reason: "manual_grant")
-
-    assert_no_enqueued_jobs { post generate_suggested_project_scenes_url(@project) }
-
-    assert_equal CreditPricing.ai_image, @user.reload.credits_balance
-    assert_match "need #{CreditPricing.ai_image * 2} credits", flash[:alert]
-  end
-
   test "the chosen image mode is saved when scenes are created" do
     confirmed_track
 
@@ -528,8 +500,45 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     assert_select "span", text: "✓ Checked"
     assert_select "span", text: "AI image suggested"
     assert_select "a[title=?]", "No real picture fits.", text: "Generate AI image"
-    assert_select "form[action=?] button", generate_suggested_project_scenes_path(@project),
-                  text: "Generate all suggested · #{CreditPricing.ai_image} credits"
+    # No "Generate all suggested" box: each scene has its own Generate.
+    assert_select "button", text: /Generate all suggested/, count: 0
+  end
+
+  test "the storyboard says each thing once: one counts line, source tags only where they differ, no status badge" do
+    odd = storyboard!
+    odd.images.create!(provider: "wikimedia_commons", image_url: "https://upload.wikimedia.org/a.jpg", credit: "x", license: "CC0", selected: true)
+    usual = [ 2, 3 ].map do |position|
+      @project.scenes.create!(position: position, text: "Scene #{position}.", start_ms: position * 2_000, duration_ms: 2_000).tap do |scene|
+        scene.images.create!(provider: "wikipedia_article", image_url: "https://upload.wikimedia.org/#{position}.jpg", credit: "x",
+                             license: "CC0", selected: true)
+      end
+    end
+
+    get project_scenes_url(@project)
+
+    assert_select "p", text: /3 scenes · .* · 3 free/m
+    assert_select "span.rounded-full", text: /free image/, count: 0
+    assert_select "#scene_#{odd.id} span", text: "Commons"
+    assert_select "#scene_#{usual.first.id} span", text: "Wikipedia", count: 0
+    assert_select "p", text: /Edit any scene's narration or picture/, count: 0
+    assert_select "p", text: /Free sources first/, count: 0
+    assert_select "[title^='Only free-licence images']", text: /Licences/
+    assert_select "header", text: /Script ready/, count: 0
+  end
+
+  test "a failed opening clip is a pop-up in plain words, and work in progress a label" do
+    storyboard!
+    @project.merge_settings!({ "hook" => { "status" => "failed",
+                                           "error" => "Video generation failed: Insufficient available balance. 3.3327 credits are currently reserved" },
+                               "thumbnail" => { "status" => "generating" } })
+
+    get project_scenes_url(@project)
+
+    assert_select "[data-controller=toast][data-toast-stay-value=true][data-toast-key-value]",
+                  text: "Couldn't make the opening clip: Video generation failed: this engine isn't available right now. " \
+                        "Please try again later. Your credits were refunded."
+    assert_select "[data-controller=toast]", text: /reserved/, count: 0
+    assert_select "[role=status] span", text: /Making the AI thumbnail/
   end
 
   test "clicking a scene card opens that scene's swap panel" do
@@ -561,7 +570,7 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
 
     get project_scenes_url(@project)
 
-    assert_select "p[role=status]", text: /Making the AI video hook for scene 1/
-    assert_select "p[role=status]", text: /Couldn't make the AI thumbnail. Your credits were refunded./
+    assert_select "[role=status] span", text: /Making the opening clip/
+    assert_select "[data-controller=toast][role=alert]", text: /Couldn't make the AI thumbnail. Your credits were refunded./
   end
 end

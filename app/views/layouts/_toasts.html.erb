@@ -1,0 +1,8 @@
+<%# Messages as pop-ups in the top-right corner, so they don't push the page down: the flash notice
+    or alert, then any a page adds with content_for :toasts (shared/toast). %>
+<div class="pointer-events-none fixed top-20 right-4 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2" aria-live="polite">
+  <% flash.to_hash.slice("notice", "alert").each do |type, message| %>
+    <%= render "shared/toast", kind: type, message: message %>
+  <% end %>
+  <%= yield :toasts %>
+</div>
