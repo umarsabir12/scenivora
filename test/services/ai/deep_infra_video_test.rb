@@ -61,8 +61,7 @@ class Ai::DeepInfraVideoTest < ActiveSupport::TestCase
     end
   end
 
-  test "FastWan is the opening clip's engine and isn't offered on Video studio" do
-    assert_equal fastwan, Project.new.ai_hook
+  test "FastWan isn't offered on Video studio, and makes its one 5-second, 720p clip" do
     assert_nil CreationModels.find("video", "deepinfra-fastwan-2-2")
     assert_equal [ 5, "720p", 5 ], Project.hook_format(fastwan, 9)
   end

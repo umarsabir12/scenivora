@@ -185,9 +185,13 @@ class Project < ApplicationRecord
   def first_scene_max_ms
     HOOK_MAX_SECONDS * 1000 - HOOK_MARGIN_MS
   end
-  # FastWan 2.2 on DeepInfra: $0.0225 a clip at 720p. MiniMax H3 Lite on Runware cost $0.10 to $0.20 (on
-  # a 50% promotion), and Wan 3.0 $1.00 once its discount ended (projects 44 to 48).
-  HOOK_ENGINE_KEY = "deepinfra-fastwan-2-2".freeze
+  # FastWan 2.2 on DeepInfra ("deepinfra-fastwan-2-2"): $0.0225 a clip at 720p, the engine to go back to
+  # once the DeepInfra account has a balance (2026-12-04 it had none, so no clip was made). Meanwhile
+  # MiniMax H3 Lite on Runware at HOOK_QUALITY: list $0.125 for 5 seconds, $0.0625 on its promotion.
+  # Wan 3.0 cost $1.00 a clip once its discount ended (projects 44 to 48).
+  HOOK_ENGINE_KEY = "runware-minimax-h3-lite".freeze
+  # The cheapest quality worth showing, when the engine offers it; else 720p or the nearest above.
+  HOOK_QUALITY = "480p".freeze
   # Scenes run about 10 seconds, so a video has about 6 a minute. The estimate's most AI images:
   # one for every scene, if no real picture fits any of them.
   SCENES_PER_MINUTE = 6
@@ -229,7 +233,8 @@ class Project < ApplicationRecord
   def self.hook_format(engine, scene_seconds = HOOK_MAX_SECONDS)
     wanted = scene_seconds.clamp(1, HOOK_MAX_SECONDS)
     seconds = engine.durations.find { |length| length >= wanted } || engine.durations.max
-    quality = engine.qualities.include?("720p") ? "720p" : (engine.qualities.find { |q| q.to_i >= 720 } || engine.qualities.last)
+    quality = [ HOOK_QUALITY, "720p" ].find { |q| engine.qualities.include?(q) } ||
+              engine.qualities.find { |q| q.to_i >= 720 } || engine.qualities.last
     [ seconds, quality, seconds * engine.credits_per_second.to_h.fetch(quality, 0) ]
   end
 

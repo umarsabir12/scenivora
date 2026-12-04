@@ -255,21 +255,21 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     assert @project.producing?
   end
 
-  test "every video gets a 5-second opening clip on FastWan, charged and queued" do
+  test "every video gets a 5-second opening clip at 480p on MiniMax (until DeepInfra has a balance), charged and queued" do
     @user.update!(credits_balance: 1_000)
     @project.update!(ai_thumbnail: "1")
 
     produce(needs_ai: [ 1, 2 ])
 
     @project.reload
-    assert_equal "deepinfra-fastwan-2-2", Project::HOOK_ENGINE_KEY
+    assert_equal "runware-minimax-h3-lite", Project::HOOK_ENGINE_KEY
     assert_equal [ 2 ], @project.scenes.select(&:ai_generating?).map(&:position)
     first = @project.scenes.first
     assert_operator first.duration_ms, :<=, 5_000, "a short first scene"
     seconds, quality, hook_credits = Project.hook_format(CreationModels.find_video(Project::HOOK_ENGINE_KEY), 5)
-    assert_equal [ 5, "720p" ], [ seconds, quality ]
+    assert_equal [ 5, "480p" ], [ seconds, quality ]
     assert_equal 1_000 - CreditPricing.ai_image * 2 - hook_credits, @user.reload.credits_balance
-    assert_enqueued_with(job: GenerateHookJob, args: [ @project, Project::HOOK_ENGINE_KEY, 5, "720p", hook_credits ])
+    assert_enqueued_with(job: GenerateHookJob, args: [ @project, Project::HOOK_ENGINE_KEY, 5, "480p", hook_credits ])
     assert_enqueued_jobs 1, only: GenerateThumbnailJob
     assert_equal "generating", @project.settings.dig("hook", "status")
     assert_equal "generating", @project.settings.dig("thumbnail", "status")
@@ -286,7 +286,7 @@ class ProduceVideoJobTest < ActiveJob::TestCase
 
     first = @project.reload.scenes.first
     assert_operator first.duration_ms, :<=, 4_500
-    assert_enqueued_with(job: GenerateHookJob, args: [ @project, Project::HOOK_ENGINE_KEY, 5, "720p",
+    assert_enqueued_with(job: GenerateHookJob, args: [ @project, Project::HOOK_ENGINE_KEY, 5, "480p",
                                                        Project.hook_format(CreationModels.find_video(Project::HOOK_ENGINE_KEY), 5).last ])
   end
 
