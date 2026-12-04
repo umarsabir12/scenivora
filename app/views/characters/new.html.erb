@@ -25,15 +25,16 @@
     <%= link_to "← My characters", characters_path, class: "text-sm font-medium text-[#f0b95a] hover:text-amber-300" %>
   </header>
 
-  <section class="group studio-grid max-w-2xl space-y-5 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7">
+  <div class="grid items-start gap-6 lg:grid-cols-[400px_minmax(0,1fr)]">
+  <section class="group studio-grid space-y-5 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-6 lg:sticky lg:top-20">
     <%= studio_step("01", "Start from") %>
     <div class="flex gap-1 rounded-xl bg-black/30 p-1" role="radiogroup" aria-label="Start from">
-      <label class="<%= tab %>"><input type="radio" name="start_from" id="start_describe" class="sr-only" checked> Describe</label>
-      <label class="<%= tab %>"><input type="radio" name="start_from" id="start_upload" class="sr-only"> Upload a photo</label>
+      <label class="<%= tab %>"><input type="radio" name="start_from" id="start-describe" class="sr-only" checked> Describe</label>
+      <label class="<%= tab %>"><input type="radio" name="start_from" id="start-upload" class="sr-only"> Upload a photo</label>
     </div>
 
     <%# Describe: four draft faces. %>
-    <%= form_with url: drafts_characters_path, id: "describe_character", class: "space-y-4 group-has-[#start_upload:checked]:hidden",
+    <%= form_with url: drafts_characters_path, id: "describe_character", class: "space-y-4 group-has-[#start-upload:checked]:hidden",
           data: { controller: "character-suggest", character_suggest_url_value: suggest_characters_path } do |form| %>
       <%= form.hidden_field :session, value: @session, id: nil %>
       <div class="space-y-1.5">
@@ -78,7 +79,7 @@
     <% end %>
 
     <%# Upload a photo. %>
-    <%= form_with url: characters_path, multipart: true, class: "hidden space-y-4 group-has-[#start_upload:checked]:block" do |form| %>
+    <%= form_with url: characters_path, multipart: true, class: "hidden space-y-4 group-has-[#start-upload:checked]:block" do |form| %>
       <div class="space-y-1.5">
         <%= form.label :name, "Name", for: "upload_name", class: "text-xs font-medium text-zinc-300" %>
         <%= form.text_field :name, id: "upload_name", required: true, maxlength: Character::MAX_NAME, placeholder: "e.g. Old Captain", class: field %>
@@ -93,21 +94,44 @@
     <% end %>
   </section>
 
-  <%# The draft faces. %>
-  <% if @drafts.any? %>
-    <section id="drafts" class="space-y-4" aria-labelledby="drafts-heading">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="drafts-heading"><%= studio_step("02", "Pick the face you like") %></h2>
-        <p class="text-xs text-zinc-500">Cheap drafts · <%= @draft_model.product&.sub(/ \(.*\)/, "") %> · <%= pluralize(@draft_model.credits_per_image, "credit") %> each</p>
-      </div>
+  <%# The draft faces, with the Save bar on top so it stays in view. %>
+  <section id="drafts" class="min-w-0 space-y-4" aria-labelledby="drafts-heading">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="drafts-heading"><%= studio_step("02", "Pick the face you like") %></h2>
+      <p class="text-xs text-zinc-500">Cheap drafts · <%= @draft_model.product&.sub(/ \(.*\)/, "") %> · <%= pluralize(@draft_model.credits_per_image, "credit") %> each</p>
+    </div>
 
+    <% if @drafts.empty? %>
+      <div class="studio-grid flex min-h-96 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/10 p-8 text-center">
+        <p class="studio-display text-2xl font-extrabold uppercase text-zinc-300">Your four faces appear here</p>
+        <p class="max-w-sm text-sm text-zinc-500">Describe the person on the left and press Make 4 faces. Pick the one you like, then save it or draw it from more angles.</p>
+      </div>
+    <% else %>
       <%= form_with url: characters_path, id: "pick_character", class: "space-y-4" do |form| %>
         <%= form.hidden_field :session, value: @session, id: nil %>
         <%= form.hidden_field :style, value: @style, id: nil %>
         <%= form.hidden_field :description, value: @description, id: nil %>
+
+        <% if @picked %>
+          <div class="sticky top-16 z-10 space-y-2 rounded-2xl border border-white/[.07] bg-[#11131a]/95 p-4 shadow-xl backdrop-blur">
+            <div class="flex flex-wrap items-end gap-3">
+              <div class="min-w-40 flex-1 space-y-1.5">
+                <%= form.label :name, "Name", for: "pick_name", class: "text-xs font-medium text-zinc-300" %>
+                <%= form.text_field :name, id: "pick_name", value: @name, required: true, maxlength: Character::MAX_NAME, class: field %>
+              </div>
+              <%= form.button "More like this one · #{pluralize(angles_cost, "credit")}", type: "submit", formaction: drafts_characters_path,
+                    formnovalidate: true, name: "more", value: "1", disabled: angles_cost > current_user.credits_balance,
+                    class: "#{secondary_button_classes} py-2.5 disabled:opacity-50" %>
+              <%= form.button type: "submit", class: "studio-generate rounded-xl px-6 py-2.5 text-sm font-bold text-zinc-950" do %>Save character<% end %>
+            </div>
+            <p class="text-xs text-zinc-500">More like this one draws the picked face from four angles (3/4 left and right, side, smiling).
+              Save character keeps the picked face as the front, with its angles that are ready. The other faces stay here; you can save any of them as its own character.</p>
+          </div>
+        <% end %>
+
         <fieldset>
           <legend class="sr-only">Draft faces</legend>
-          <ul class="grid grid-cols-2 gap-4 lg:grid-cols-4" role="list">
+          <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3" role="list">
             <% @drafts.each_with_index do |draft, index| %>
               <% number = @drafts.size - index %>
               <li>
@@ -136,22 +160,8 @@
             <% end %>
           </ul>
         </fieldset>
-
-        <% if @picked %>
-          <div class="flex flex-wrap items-end gap-3 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-4">
-            <div class="min-w-48 flex-1 space-y-1.5">
-              <%= form.label :name, "Name", for: "pick_name", class: "text-xs font-medium text-zinc-300" %>
-              <%= form.text_field :name, id: "pick_name", value: @name, required: true, maxlength: Character::MAX_NAME, class: field %>
-            </div>
-            <%= form.button "More like this one · #{pluralize(angles_cost, "credit")}", type: "submit", formaction: drafts_characters_path,
-                  formnovalidate: true, name: "more", value: "1", disabled: angles_cost > current_user.credits_balance,
-                  class: "#{secondary_button_classes} py-2.5 disabled:opacity-50" %>
-            <%= form.button type: "submit", class: "studio-generate rounded-xl px-6 py-2.5 text-sm font-bold text-zinc-950" do %>Save character<% end %>
-          </div>
-          <p class="text-xs text-zinc-500">More like this one draws the picked face from four angles (3/4 left and right, side, smiling).
-            Save character keeps the picked face as the front, with its angles that are ready. The other faces stay here; you can save any of them as its own character.</p>
-        <% end %>
       <% end %>
-    </section>
-  <% end %>
+    <% end %>
+  </section>
+  </div>
 </div>
