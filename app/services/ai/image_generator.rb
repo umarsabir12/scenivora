@@ -120,9 +120,11 @@ module Ai
     MAX_CUSTOM_STYLE = 200
 
     # Said first when an Image studio character's pictures are sent along (Character): tested 2026-12-04
-    # on FLUX 3.1, the same face, glasses, cap and jacket came out in a new scene.
-    CHARACTER_LEAD = "%<name>s is the person in the reference %<pictures>s: keep the same face, hair, build and " \
-                     "clothes, in a new scene.".freeze
+    # on FLUX 3.1, the same face, glasses, cap and jacket came out in a new scene. The character's name
+    # stays out: a character named "goku footballer" got every image refused by FLUX's moderation, a
+    # well-known character's name, while the same prompts worked with another character.
+    CHARACTER_LEAD = "The main person is the one in the reference %<pictures>s: keep the same face, hair, build " \
+                     "and clothes, in a new scene.".freeze
 
     # Realistic looks go to REALISTIC_IMAGE_PROVIDER, the rest to IMAGE_PROVIDER. FLUX klein dressed 1940
     # Finns in today's parkas and modern camouflage in three runs of prompt changes (0 of 6 usable,
@@ -164,7 +166,7 @@ module Ai
       lead = STYLE_LEADS[style] || ("Illustration in the style described below:" if style == CUSTOM_LOOK)
       lead = "#{WORDLESS_LEAD} #{lead[0].downcase}#{lead[1..]}" if lead && !thumbnail
       pictures = character&.reference_uris || []
-      lead = [ format(CHARACTER_LEAD, name: character.name, pictures: pictures.many? ? "pictures" : "picture"), lead ].compact.join(" ") if character
+      lead = [ format(CHARACTER_LEAD, pictures: pictures.many? ? "pictures" : "picture"), lead ].compact.join(" ") if character
       subject = [ lead, prompt.strip ].compact.join(" ")
       references = { references: pictures } if character
       image, content_type, cost_usd = @provider.generate(prompt: "#{subject}\n\n#{rules}", shape: shape, **references.to_h)

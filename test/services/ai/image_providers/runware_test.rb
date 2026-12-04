@@ -114,6 +114,14 @@ class Ai::ImageProviders::RunwareTest < ActiveSupport::TestCase
     assert_equal "Image generation failed: Insufficient credits.", error.message
   end
 
+  test "a picture refused by the model's moderation says what to change" do
+    http = FakeHttp.new({ "errors" => [ { "code" => "invalidContent", "message" => "Invalid content detected. The generated content " \
+                                                                                   "was flagged and rejected by Black Forest Labs's content moderation system." } ] })
+
+    error = assert_raises(Ai::Error) { generator_with(http).call(prompt: "A man farming") }
+    assert_equal "Image generation failed: #{Ai::Error::MODERATION_BLOCKED}", error.message
+  end
+
   test "other provider errors become Ai::Error with Runware's reason" do
     http = FakeHttp.new({ "errors" => [ { "code" => "invalidPositivePrompt", "message" => "Prompt too long." } ] })
 

@@ -16,6 +16,9 @@ module Ai
       # Klein takes multiples of 16; 1344x768 is the nearest to 16:9 at about one megapixel.
       SIZES = { landscape: [ 1344, 768 ], portrait: [ 768, 1344 ], square: [ 1024, 1024 ], thumbnail: [ 1344, 768 ] }.freeze
       OUT_OF_CREDITS = "insufficientCredits".freeze
+      # A model's own safety check refusing the picture ("flagged and rejected by Black Forest Labs's
+      # content moderation system").
+      MODERATION = /content moderation|invalid content/i
       # Klein copies painters' signatures and faint watermarks into the corners, and ignores "no
       # signature" in the prompt, so this much is cut off every edge (the marks seen sat in the
       # bottom 6%). Renders zoom in further than this anyway.
@@ -98,6 +101,7 @@ module Ai
           error = errors.first
           message = "Image generation failed: #{error['message'].presence || error['code']}"
           raise Ai::OutOfCredits, message if error["code"] == OUT_OF_CREDITS
+          raise Ai::Error, "Image generation failed: #{Ai::Error::MODERATION_BLOCKED}" if error["message"].to_s.match?(MODERATION)
 
           raise Ai::Error, message
         end

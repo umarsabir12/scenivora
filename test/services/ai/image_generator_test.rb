@@ -127,7 +127,9 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
 
     generator.call(prompt: "He steers through a storm at night", character: character)
 
-    assert provider.prompt.start_with?("Old Captain is the person in the reference pictures: keep the same face")
+    assert provider.prompt.start_with?("The main person is the one in the reference pictures: keep the same face")
+    # The name stays out: "goku footballer" got every image refused by FLUX's moderation (2026-12-04).
+    assert_not_includes provider.prompt, "Old Captain"
     assert_equal [ "data:image/jpeg;base64,AAA", "data:image/jpeg;base64,BBB" ], provider.references
     assert_no_match(/looks like no real/, provider.prompt)
   end
