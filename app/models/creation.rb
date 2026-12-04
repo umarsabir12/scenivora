@@ -17,6 +17,8 @@ class Creation < ApplicationRecord
   belongs_to :user
   # A take of one shot in a Video studio film ("Direct multiple clips").
   belongs_to :film_shot, optional: true
+  # Image studio: the person whose picture is sent along, so the image keeps their look.
+  belongs_to :character, optional: true
   has_many :api_usages, dependent: :nullify
   has_one_attached :file
   # Video studio: the picture a clip starts from, uploaded or taken from an image result.
@@ -79,6 +81,10 @@ class Creation < ApplicationRecord
     def image_options
       errors.add(:base, "Choose a style") unless IMAGE_STYLES.key?(style)
       errors.add(:base, "Choose a size") unless IMAGE_SIZES.key?(size)
+      return unless character
+
+      errors.add(:base, "That character isn't yours") unless character.user_id == user_id
+      errors.add(:base, "#{model.name} can't use a character yet. Pick #{CreationModels.with_references.map(&:name).to_sentence(two_words_connector: " or ", last_word_connector: " or ")}.") if model && !model.references
     end
 
     # The form sends strings; store the length as a number and the sound switch as true or false.

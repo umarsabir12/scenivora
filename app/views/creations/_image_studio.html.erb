@@ -9,6 +9,8 @@
 <% shapes = { "1536x1024" => [ "3:2", "3 / 2", "100%", "h-2.5 w-4" ], "1024x1536" => [ "2:3", "2 / 3", "46%", "h-4 w-2.5" ],
               "1024x1024" => [ "1:1", "1 / 1", "68%", "size-3.5" ], "1536x864" => [ "16:9", "16 / 9", "100%", "h-2 w-4" ] } %>
 <% ratio_label, ratio, width, _box = shapes.fetch(@creation.size, shapes["1536x1024"]) %>
+<% character = @characters.find { |entry| entry.id == @creation.character_id } %>
+<% character_engines = CreationModels.with_references.map { |entry| [ entry.name, entry.product&.sub(/ \(.*\)/, "") ].compact.join(" · ") }.to_sentence(two_words_connector: " or ", last_word_connector: " or ") %>
 <% chip = "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2 py-2 text-sm text-zinc-300 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10 has-[:checked]:text-white" %>
 
 <div class="studio space-y-8">
@@ -39,9 +41,69 @@
         <p class="text-xs text-zinc-500">Describe the subject, the place, the light and the mood. People are made up; no real or famous people, text or logos.</p>
       </section>
 
+      <%# A character: one of the user's saved people, whose picture is sent along so the image keeps
+          their face and clothes. Picking one leaves only the engines that can use it (image-studio). %>
+      <section class="space-y-3">
+        <%= studio_step("02", "Character", "optional: keep the same person") %>
+        <details class="group" <%= "open" if params[:character] %>>
+          <summary class="<%= StudioHelper::STUDIO_ROW_SUMMARY %>">
+            <% if character %>
+              <%= image_tag rails_blob_path(character.picture, disposition: "inline"), alt: "", class: "size-11 shrink-0 rounded-md object-cover ring-1 ring-white/10", data: { image_studio_target: "characterThumb" } %>
+            <% else %>
+              <img alt="" hidden class="size-11 shrink-0 rounded-md object-cover ring-1 ring-white/10" data-image-studio-target="characterThumb">
+            <% end %>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-semibold text-zinc-100" data-image-studio-target="characterName"><%= character&.name || "None" %></span>
+              <span class="block text-xs text-zinc-500">The same person in a new scene</span>
+            </span>
+            <%= studio_change_tag %>
+          </summary>
+          <div class="<%= StudioHelper::STUDIO_ROW_BODY %> space-y-4" data-action="change->image-studio#closeRow">
+            <fieldset>
+              <legend class="sr-only">Character</legend>
+              <div class="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
+                <label class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-white/10 bg-black/20 p-2 text-center transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]">
+                  <%= form.radio_button :character_id, "", checked: character.nil?, class: "sr-only", data: { name: "None" } %>
+                  <span class="flex aspect-square w-full items-center justify-center rounded-lg bg-white/[.03] text-xs text-zinc-500">None</span>
+                  <span class="text-xs text-zinc-300">No character</span>
+                </label>
+                <% @characters.each do |entry| %>
+                  <div class="relative">
+                    <label class="flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-white/10 bg-black/20 p-2 text-center transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]">
+                      <% src = rails_blob_path(entry.picture, disposition: "inline") %>
+                      <%= form.radio_button :character_id, entry.id, checked: entry.id == character&.id, class: "sr-only", data: { name: entry.name, picture: src } %>
+                      <%= image_tag src, alt: "", class: "aspect-square w-full rounded-lg object-cover", loading: "lazy" %>
+                      <span class="w-full truncate text-xs text-zinc-200"><%= entry.name %></span>
+                    </label>
+                    <button type="submit" form="delete_character_<%= entry.id %>"
+                            class="absolute top-1 right-1 rounded-md bg-black/70 px-1.5 text-sm leading-6 text-zinc-300 hover:text-red-300"
+                            aria-label="Remove <%= entry.name %>" title="Remove <%= entry.name %>">&times;</button>
+                  </div>
+                <% end %>
+              </div>
+            </fieldset>
+
+            <%# Fields of the upload form below the console (a form can't sit inside another). %>
+            <div class="space-y-2 rounded-xl border border-dashed border-white/10 p-3">
+              <p class="text-xs font-medium text-zinc-300">Add a character</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="text" name="name" form="new_character" required maxlength="<%= Character::MAX_NAME %>" placeholder="Name, e.g. Old Captain"
+                       aria-label="Character name"
+                       class="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/40 px-3 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-[#f4b545]/60 focus:outline-none">
+                <input type="file" name="picture" form="new_character" required accept="<%= Character::PICTURE_TYPES.join(",") %>" aria-label="Character picture"
+                       class="max-w-full text-xs text-zinc-400 file:mr-2 file:rounded-md file:border-0 file:bg-white/10 file:px-2.5 file:py-1.5 file:text-xs file:text-zinc-200">
+                <button type="submit" form="new_character" class="<%= small_button_classes %>">Add</button>
+              </div>
+              <p class="text-xs text-zinc-500">One clear picture of one person. Or press <span class="text-zinc-300">Save as character</span> on any of your images below.
+                Works with <%= character_engines %>.</p>
+            </div>
+          </div>
+        </details>
+      </section>
+
       <%= form.fields_for :options do |options| %>
         <section class="space-y-3">
-          <%= studio_step("02", "Look") %>
+          <%= studio_step("03", "Look") %>
           <details class="group">
             <summary class="<%= StudioHelper::STUDIO_ROW_SUMMARY %>">
               <img src="<%= samples[@creation.style] %>" alt="" class="h-11 w-16 shrink-0 rounded-md object-cover ring-1 ring-white/10" data-image-studio-target="lookThumb">
@@ -58,7 +120,7 @@
         </section>
 
         <section class="space-y-3">
-          <%= studio_step("03", "Shape") %>
+          <%= studio_step("04", "Shape") %>
           <fieldset>
             <legend class="sr-only">Shape</legend>
             <div class="grid max-w-md grid-cols-2 gap-2 sm:grid-cols-4">
@@ -78,7 +140,7 @@
 
       <%# The engine: one quiet line while there's only one; a row that opens the cards once there are more. %>
       <section class="space-y-3">
-        <%= studio_step("04", "Engine", "the AI model that makes it") %>
+        <%= studio_step("05", "Engine", "the AI model that makes it") %>
         <% if @models.one? %>
           <label class="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-black/20 px-4 py-3"
                  data-image-studio-target="engineCard" data-key="<%= model.key %>" data-label="<%= [ model.name, model.product ].compact.join(" · ") %>">
@@ -96,10 +158,12 @@
               <%= studio_change_tag %>
             </summary>
             <div class="<%= StudioHelper::STUDIO_ROW_BODY %>" data-action="change->image-studio#closeRow">
+              <p class="mb-2 text-xs text-zinc-500" data-image-studio-target="engineNote" <%= "hidden" unless character %>>With a character, only <%= character_engines %> can be used for now.</p>
               <div class="grid grid-cols-2 gap-2 xl:grid-cols-3">
               <% @models.each do |entry| %>
-                <label class="flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]"
-                       data-image-studio-target="engineCard" data-key="<%= entry.key %>" data-label="<%= [ entry.name, entry.product ].compact.join(" · ") %>">
+                <label class="flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]"
+                       data-image-studio-target="engineCard" data-key="<%= entry.key %>" data-label="<%= [ entry.name, entry.product ].compact.join(" · ") %>"
+                       data-references="<%= entry.references ? "true" : "false" %>">
                   <%= form.radio_button :model_key, entry.key, checked: entry.key == model.key, class: "sr-only" %>
                   <span class="studio-mono text-[10px] uppercase tracking-[.2em] text-[#f4b545]"><%= entry.name %></span>
                   <% if entry.product %><span class="text-sm font-semibold text-zinc-100"><%= entry.product %></span><% end %>
@@ -149,7 +213,8 @@
         </div>
 
         <dl class="studio-mono mt-4 divide-y divide-white/5 text-[12px]">
-          <% [ [ "Engine", "engine", [ model.name, model.product ].compact.join(" · ") ], [ "Look", "look", Creation::IMAGE_STYLES[@creation.style] ],
+          <% [ [ "Engine", "engine", [ model.name, model.product ].compact.join(" · ") ], [ "Character", "character", character&.name || "None" ],
+               [ "Look", "look", Creation::IMAGE_STYLES[@creation.style] ],
                [ "Shape", "shape", "#{Creation::IMAGE_SIZES[@creation.size]} · #{ratio_label}" ] ].each do |label, target, value| %>
             <div class="flex items-center justify-between gap-3 py-2">
               <dt class="uppercase tracking-wider text-zinc-500"><%= label %></dt>
@@ -182,6 +247,12 @@
         <p class="mt-2 text-center text-[11px] text-zinc-500">Ready in about 20 seconds. Credits are refunded if it fails.</p>
       </div>
     </aside>
+  <% end %>
+  <%# The forms the character fields and Remove buttons above belong to. %>
+  <%= form_with url: characters_path, id: "new_character", multipart: true, class: "hidden" do %><% end %>
+  <% @characters.each do |entry| %>
+    <%= form_with url: character_path(entry), method: :delete, id: "delete_character_#{entry.id}", class: "hidden",
+          data: { turbo_confirm: "Remove #{entry.name}? Images already made with them stay." } do %><% end %>
   <% end %>
 
   <%# The user's images. %>

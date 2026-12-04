@@ -100,10 +100,10 @@ class GenerateCreationJobTest < ActiveJob::TestCase
       @error = error
     end
 
-    def call(prompt:, style:, size:)
+    def call(prompt:, style:, size:, character: nil)
       raise @error if @error
 
-      @calls << { prompt: prompt, style: style, size: size }
+      @calls << { prompt: prompt, style: style, size: size, character: character }
       Ai::ImageGenerator::Result.new(image: "\x89PNG".b, content_type: "image/png", provider: "openai",
                                      model: "gpt-image-1-mini", cost_usd: BigDecimal("0.013"))
     end
@@ -122,10 +122,23 @@ class GenerateCreationJobTest < ActiveJob::TestCase
     with_stubbed_new(Ai::ImageGenerator, images) { GenerateCreationJob.perform_now(creation) }
 
     assert creation.reload.ready?
-    assert_equal [ { prompt: "A lighthouse at dawn", style: "illustration", size: "1024x1536" } ], images.calls
+    assert_equal [ { prompt: "A lighthouse at dawn", style: "illustration", size: "1024x1536", character: nil } ], images.calls
     assert_equal "image/png", creation.file.content_type
     usage = creation.api_usages.sole
     assert_equal [ "create_image", 1, BigDecimal("0.013") ], [ usage.operation, usage.units, usage.cost_usd ]
+  end
+
+  test "an image with a character sends the character along" do
+    @user.update!(credits_balance: 20)
+    character = @user.characters.create!(name: "Old Captain", picture: { io: StringIO.new("\xFF\xD8jpeg".b), filename: "c.jpg", content_type: "image/jpeg" })
+    creation = Creation.start!(@user, kind: "image", model_key: "runware-flux-3-1", prompt: "At the wheel in a storm", character: character,
+                                      options: { "style" => "photo", "size" => "1536x1024" })
+    images = FakeImages.new
+
+    with_stubbed_new(Ai::ImageGenerator, images) { GenerateCreationJob.perform_now(creation) }
+
+    assert creation.reload.ready?
+    assert_equal character, images.calls.sole[:character]
   end
 
   test "a failed image refunds its credits" do

@@ -4,7 +4,7 @@ module CreationModels
 
   Model = Data.define(:key, :name, :provider, :model, :price, :credits_per_1000_characters, :credits_per_image,
                       :credits_per_second, :credits_per_second_with_sound, :durations, :sizes, :audio, :sound_setting,
-                      :settings, :picture_sets_size, :picture_drops_size, :product, :tagline, :tags, :speed) do
+                      :settings, :picture_sets_size, :picture_drops_size, :product, :tagline, :tags, :speed, :references) do
     # Video models: the qualities offered, e.g. ["720p", "1080p"].
     def qualities = sizes.to_h.keys
 
@@ -29,6 +29,11 @@ module CreationModels
   # Every length any video model offers, for the length choices on Video studio.
   def self.video_durations
     self.for("video").flat_map(&:durations).compact.uniq.sort
+  end
+
+  # Image models that can take a character's picture along with the prompt.
+  def self.with_references
+    self.for("image").select(&:references)
   end
 
   def self.find(kind, key)

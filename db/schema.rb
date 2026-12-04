@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_02_160332) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -90,6 +90,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_160332) do
     t.index ["project_id"], name: "index_audio_tracks_on_project_id"
   end
 
+  create_table "characters", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_characters_on_user_id"
+  end
+
   create_table "creations", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "kind", null: false
@@ -103,6 +111,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_160332) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "film_shot_id"
+    t.bigint "character_id"
+    t.index ["character_id"], name: "index_creations_on_character_id"
     t.index ["film_shot_id"], name: "index_creations_on_film_shot_id"
     t.index ["user_id", "kind", "created_at"], name: "index_creations_on_user_id_and_kind_and_created_at"
     t.index ["user_id"], name: "index_creations_on_user_id"
@@ -264,6 +274,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_160332) do
   add_foreign_key "api_usages", "projects"
   add_foreign_key "api_usages", "users"
   add_foreign_key "audio_tracks", "projects"
+  add_foreign_key "characters", "users"
+  add_foreign_key "creations", "characters", on_delete: :nullify
   add_foreign_key "creations", "film_shots", on_delete: :nullify
   add_foreign_key "creations", "users"
   add_foreign_key "credit_transactions", "projects", on_delete: :nullify

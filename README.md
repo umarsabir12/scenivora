@@ -752,6 +752,15 @@ step headings are in `StudioHelper`.
     click opens a viewer with the whole prompt, details, download and "Use this prompt again"; a
     failed image has "Try again". Both open the form filled in from that result (`?from=<id>`).
     The viewer's **Animate** opens Video studio with that image as the starting picture.
+    A result that failed has **Remove** (in all three studios); finished ones can't be removed there.
+    **Characters** (since 2026-12-04, `Character`, `CharactersController`): the viewer's **Save as character**
+    keeps a copy of the picture under a name, or **Add a character** uploads one (JPEG, PNG or WebP, under
+    10 MB, up to 24 a user). The form's **Character** step picks one; its picture goes along as a reference
+    picture (Runware `inputs.referenceImages`) and the prompt starts "<name> is the person in the reference
+    picture: keep the same face, hair, build and clothes" (`Ai::ImageGenerator::CHARACTER_LEAD`), so the same
+    person appears in a new scene. Only engines with `references: true` can take one, for now **FLUX 3.1**
+    (tested); picking a character switches the others off. Removing a character keeps the images made
+    with it. Video and storyboards don't use characters yet.
   - **Video studio:** eight engines on Runware, each with its own lengths, sizes and settings in
     `config/creation_models.yml` (`Ai::VideoGenerator` reads them): **Cinematic** (FLUX 3 Video,
     720p/1080p, 5–20 s, sound switch), **Balanced** (Wan 3.0, 480p/720p/1080p, 5–30 s, sound

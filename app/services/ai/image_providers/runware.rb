@@ -41,13 +41,14 @@ module Ai
         @wait = wait
       end
 
-      # Returns [image bytes, content type, cost in USD].
-      def generate(prompt:, shape:)
+      # Returns [image bytes, content type, cost in USD]. references: pictures as data URIs (an Image
+      # studio character) the model keeps the people of; Runware takes them as inputs.referenceImages.
+      def generate(prompt:, shape:, references: [])
         width, height = @sizes.fetch(shape) { SIZES.fetch(shape) }
-        body = post_until_free(
-          taskType: "imageInference", model: model, positivePrompt: prompt, width: width, height: height,
-          outputType: "base64Data", outputFormat: "JPG", includeCost: true, numberResults: 1
-        )
+        task = { taskType: "imageInference", model: model, positivePrompt: prompt, width: width, height: height,
+                 outputType: "base64Data", outputFormat: "JPG", includeCost: true, numberResults: 1 }
+        task[:inputs] = { referenceImages: references } if references.any?
+        body = post_until_free(task)
         raise_error(body["errors"]) if body["errors"].present?
 
         item = Array(body["data"]).first || {}

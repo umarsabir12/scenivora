@@ -9,6 +9,8 @@
 #   model:    the provider's model name
 #   price:    the provider's price, for docs/COSTS.md and the picker's note
 #   credits:  what the user pays. PLACEHOLDER until credit pricing is decided (docs/TODO.md).
+#   references: image models that take a character's picture along (Runware inputs.referenceImages);
+#             only set once a real call has shown the person comes out the same
 #
 # Speech is charged per started 1,000 characters (credits_per_1000_characters); images per image
 # (credits_per_image); video per second of clip at each quality (credits_per_second).
@@ -222,8 +224,10 @@ image:
     model: "bfl:flux@3.1-image"
     price: "measured $0.015 for a 1344x768 image (Runware's 50% offer)"
     credits_per_image: 5
-    tags: [Photoreal, Good value]
+    tags: [Photoreal, Good value, Characters]
     speed: 10
+    # Tested 2026-12-04 with the Documentary photo sample as the character: same face and clothes, $0.015.
+    references: true
     sizes: { landscape: [ 1344, 768 ], portrait: [ 768, 1344 ], square: [ 1024, 1024 ], thumbnail: [ 1344, 768 ] }
   - key: runware-seedream-5-5
     name: Vivid

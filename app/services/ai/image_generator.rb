@@ -119,6 +119,11 @@ module Ai
     FACE_RULE_STYLES = [ *LOOKS.keys, CUSTOM_LOOK ].freeze
     MAX_CUSTOM_STYLE = 200
 
+    # Said first when an Image studio character's picture is sent along (Character): tested 2026-12-04 on
+    # FLUX 3.1, the same face, glasses, cap and jacket came out in a new scene.
+    CHARACTER_LEAD = "%<name>s is the person in the reference picture: keep the same face, hair, build and " \
+                     "clothes, in a new scene.".freeze
+
     # Realistic looks go to REALISTIC_IMAGE_PROVIDER, the rest to IMAGE_PROVIDER. FLUX klein dressed 1940
     # Finns in today's parkas and modern camouflage in three runs of prompt changes (0 of 6 usable,
     # project 43); OpenAI's gpt-image-1-mini drew period wool coats and fur hats on the same prompts. But
@@ -142,23 +147,26 @@ module Ai
 
     # real_person: the image stands in for a real, named person (a storyboard scene the planner
     # marked so), so it isn't told the people are made up. custom_style: the words for the "custom" look; the
-    # safety rules are still added after them.
-    def call(prompt:, style: "photo", size: SIZE, real_person: false, custom_style: nil)
+    # safety rules are still added after them. character: an Image studio Character whose picture is sent
+    # along, for providers that take reference pictures.
+    def call(prompt:, style: "photo", size: SIZE, real_person: false, custom_style: nil, character: nil)
       rules =
         if style == CUSTOM_LOOK && custom_style.present?
           "In this style: #{custom_style.to_s.squish.first(MAX_CUSTOM_STYLE)}. #{SAME_STYLE} #{NO_MARKS}"
         else
           STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown image style: #{style}" }
         end
-      rules = "#{ANONYMOUS_RULE} #{rules}" if FACE_RULE_STYLES.include?(style) && prompt.match?(PEOPLE_WORDS) && !real_person
+      rules = "#{ANONYMOUS_RULE} #{rules}" if FACE_RULE_STYLES.include?(style) && prompt.match?(PEOPLE_WORDS) && !real_person && !character
       shape = SIZES.fetch(size) { raise ArgumentError, "Unknown image size: #{size}" }
       thumbnail = shape == :thumbnail
       rules = "#{rules.gsub(NO_WRITING, "").squish} #{THUMBNAIL_RULES}" if thumbnail
 
       lead = STYLE_LEADS[style] || ("Illustration in the style described below:" if style == CUSTOM_LOOK)
       lead = "#{WORDLESS_LEAD} #{lead[0].downcase}#{lead[1..]}" if lead && !thumbnail
+      lead = [ format(CHARACTER_LEAD, name: character.name), lead ].compact.join(" ") if character
       subject = [ lead, prompt.strip ].compact.join(" ")
-      image, content_type, cost_usd = @provider.generate(prompt: "#{subject}\n\n#{rules}", shape: shape)
+      references = { references: [ character.data_uri ] } if character
+      image, content_type, cost_usd = @provider.generate(prompt: "#{subject}\n\n#{rules}", shape: shape, **references.to_h)
       Result.new(image: image, content_type: content_type, provider: @provider.class::NAME, model: @provider.model,
                  cost_usd: cost_usd)
     end

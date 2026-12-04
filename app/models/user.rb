@@ -6,6 +6,7 @@ class User < ApplicationRecord
   has_many :projects, dependent: :destroy
   has_many :credit_transactions, dependent: :destroy
   has_many :creations, dependent: :destroy
+  has_many :characters, dependent: :destroy
   has_many :films, dependent: :destroy
   has_many :api_usages, dependent: :destroy
   has_many :youtube_channels, dependent: :destroy

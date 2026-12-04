@@ -86,6 +86,17 @@ class Ai::ImageProviders::RunwareTest < ActiveSupport::TestCase
     assert_includes task[:positivePrompt], "No text, captions"
   end
 
+  test "a character's picture goes as a reference picture, and only when there is one" do
+    http = FakeHttp.new(image_body)
+    provider = Ai::ImageProviders::Runware.new(model: "bfl:flux@3.1-image", client: http, ffmpeg: FakeFfmpeg.new)
+
+    provider.generate(prompt: "At the wheel", shape: :landscape, references: [ "data:image/jpeg;base64,AAA" ])
+    assert_equal({ referenceImages: [ "data:image/jpeg;base64,AAA" ] }, http.tasks.sole[:inputs])
+
+    provider.generate(prompt: "At the wheel", shape: :landscape)
+    assert_not http.tasks.sole.key?(:inputs)
+  end
+
   test "portrait and square shapes get their own sizes" do
     http = FakeHttp.new(image_body)
 

@@ -109,6 +109,29 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
     assert_no_match(/faces away|recognizable face/, images.parameters[:prompt])
   end
 
+  test "a character is named first and its picture sent along; it isn't told the people are made up" do
+    provider = Class.new do
+      attr_reader :prompt, :references
+
+      def model = "bfl:flux@3.1-image"
+      def generate(prompt:, shape:, references: [])
+        @prompt = prompt
+        @references = references
+        [ "jpg", "image/jpeg", BigDecimal("0.015") ]
+      end
+    end.new
+    provider.class.const_set(:NAME, "runware")
+    character = Struct.new(:name, :data_uri).new("Old Captain", "data:image/jpeg;base64,AAA")
+    generator = Ai::ImageGenerator.new(provider: "runware")
+    generator.instance_variable_set(:@provider, provider)
+
+    generator.call(prompt: "He steers through a storm at night", character: character)
+
+    assert provider.prompt.start_with?("Old Captain is the person in the reference picture: keep the same face")
+    assert_equal [ "data:image/jpeg;base64,AAA" ], provider.references
+    assert_no_match(/looks like no real/, provider.prompt)
+  end
+
   test "a real person's scene may show faces and isn't told the people are made up" do
     images = FakeImages.new(response: response)
 

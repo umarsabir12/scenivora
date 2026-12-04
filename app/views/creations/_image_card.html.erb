@@ -75,6 +75,17 @@
                     class: secondary_button_classes, data: { action: "lightbox#hide" } %>
             <% end %>
           </div>
+          <%# Keeps the person in this picture for later images (Character). %>
+          <%= form_with url: characters_path, class: "space-y-2 border-t border-white/5 pt-4" do |form| %>
+            <%= form.hidden_field :creation_id, value: creation.id, id: nil %>
+            <%= form.label :name, "Save as character", for: "character_name_#{creation.id}", class: "block text-xs font-medium text-zinc-300" %>
+            <div class="flex gap-2">
+              <%= form.text_field :name, id: "character_name_#{creation.id}", required: true, maxlength: Character::MAX_NAME, placeholder: "Name, e.g. Old Captain",
+                    class: "min-w-0 flex-1 rounded-lg border border-white/10 bg-black/40 px-3 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-[#f4b545]/60 focus:outline-none" %>
+              <%= form.submit "Save", class: small_button_classes %>
+            </div>
+            <p class="text-xs text-zinc-500">Then pick them in Character to draw the same person in a new scene.</p>
+          <% end %>
         </aside>
       </div>
     </dialog>

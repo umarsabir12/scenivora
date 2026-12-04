@@ -57,7 +57,7 @@ class GenerateCreationJob < ApplicationJob
     def make_image(creation)
       sizes = { sizes: creation.model.sizes } if creation.model.sizes
       result = Ai::ImageGenerator.new(provider: creation.model.provider, model: creation.model.model, **sizes.to_h)
-                                 .call(prompt: creation.prompt, style: creation.style, size: creation.size)
+                                 .call(prompt: creation.prompt, style: creation.style, size: creation.size, character: creation.character)
       creation.api_usages.create!(provider: result.provider, operation: "create_image", units: 1, cost_usd: result.cost_usd)
       creation.file.attach(io: StringIO.new(result.image), filename: "image-#{creation.id}.png", content_type: result.content_type)
     end

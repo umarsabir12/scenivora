@@ -25,6 +25,10 @@ class CreationsController < ApplicationController
     # A film's takes are listed on the film's own page, not here.
     @creations = current_user.creations.where(kind: @kind, film_shot_id: nil).recent.limit(20).with_attached_file
     @films = current_user.films.recent.includes(shots: [ :takes, :start_image_attachment ]).limit(12).reject(&:untouched?) if @kind == "video"
+    @characters = current_user.characters.recent.with_attached_picture if @kind == "image"
+    @creation.character_id = params[:character] if params[:character] && @characters&.any? { |character| character.id == params[:character].to_i }
+    # A character goes only to an engine that can take its picture.
+    @creation.model_key = @models.find(&:references)&.key || @creation.model_key if @creation.character_id && !@creation.model&.references
     @samples = VoiceSample.where(voice_name: Ai::SpeechGenerator::VOICES.keys).index_by(&:voice_name) if @kind == "speech"
   end
 
@@ -32,6 +36,8 @@ class CreationsController < ApplicationController
     attributes = creation_params.merge(kind: @kind)
     start_from = attributes.delete(:start_from)
     attributes[:input_image] = start_image(start_from) if @kind == "video" && attributes[:input_image].blank? && start_from.present?
+    character_id = attributes.delete(:character_id)
+    attributes[:character] = current_user.characters.find_by(id: character_id) if @kind == "image" && character_id.present?
     creation = Creation.start!(current_user, attributes.compact)
     if creation.persisted?
       redirect_to creations_path(@kind), notice: "Working on it. #{helpers.pluralize(creation.credits_charged, "credit")} charged."
@@ -93,6 +99,7 @@ class CreationsController < ApplicationController
       @creation.prompt = source.prompt
       @creation.options = @creation.options.merge(source.options.slice(*DEFAULT_OPTIONS.fetch(@kind, {}).keys))
       @creation.model_key = source.model_key if @models.any? { |model| model.key == source.model_key }
+      @creation.character = source.character
       @start_from = source if source.input_image.attached?
     end
 
@@ -111,7 +118,7 @@ class CreationsController < ApplicationController
     end
 
     def creation_params
-      permitted = params.expect(creation: [ :model_key, :prompt, :input_image, :start_from,
+      permitted = params.expect(creation: [ :model_key, :prompt, :input_image, :start_from, :character_id,
                                             { options: %i[voice speed style size shape duration resolution sound] } ])
       permitted[:options] = permitted[:options].to_h if permitted[:options]
       permitted
