@@ -242,6 +242,31 @@ class CharactersControllerTest < ActionDispatch::IntegrationTest
     assert @user.characters.last.picture.attached?
   end
 
+  test "the Starter cast can be added for free, with its angles, once" do
+    get characters_url
+    assert_select "#starters-heading", "Starter cast"
+    assert_select "[id^=starter_]", StarterCharacter.ready.size
+    assert_select "#starter_doctor button[aria-label=?]", "Add Dr. Hassan to my characters", text: "Add for free"
+
+    assert_difference -> { @user.characters.count }, 1 do
+      post add_starter_characters_url(key: "doctor")
+    end
+    assert_redirected_to characters_path
+    assert_equal 20, @user.reload.credits_balance
+    character = @user.characters.last
+    assert_equal [ "Dr. Hassan", "doctor", "photo" ], [ character.name, character.starter_key, character.style ]
+    assert_match(/white doctor's coat/, character.description)
+    assert_equal [ "3/4 left", "3/4 right", "Side", "Front, smiling" ], character.angles.map { |angle| angle.blob.metadata["angle"] }
+    assert_equal 5, character.reference_uris.size
+
+    get characters_url
+    assert_select "#starter_doctor", text: /Added/
+    assert_select "##{dom_id(character)} li", text: "Documentary photo"
+
+    post add_starter_characters_url(key: "nobody")
+    assert_response :not_found
+  end
+
   test "a character can be uploaded" do
     post characters_url, params: { name: "Nurse", picture: fixture_file_upload("scene.png", "image/png") }
     assert_redirected_to characters_path

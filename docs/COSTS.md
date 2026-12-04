@@ -275,6 +275,7 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-12-04 | Suggest with AI tests: 4 gpt-4o-mini calls (Old Captain, Nurse Amina twice, Napoleon) | $0.0003 | About $0.00008 a call (less than estimated). Captain good; Nurse began with her name and feelings until the instructions were tightened; Napoleon came out as the real Napoleon |
 | 2026-12-04 | Character drafts on the user's account (session test-old-captain): 4 Klein faces, then More like this one (4 Klein with the 2nd as reference) | $0.0332 | Faces: $0.0024 each, four different men matching the description, plain background. More like this one: $0.0059 each, the face kept exactly but all four near copies (same pose and expression) |
 | 2026-12-04 | Character angles on the user's account: More like this one from draft 71 (3/4 left, 3/4 right, side, smiling on Klein), then "Captain Test" saved with them and one FLUX 3.1 image with all 5 pictures | $0.0386 | Angles $0.0059 each: the same man, really turned. The FLUX 3.1 image (a storm at the wheel) kept the face, cap and coat, $0.015, no extra for 5 reference pictures |
+| 2026-12-04 | Starter cast: 6 characters, each 4 Klein fronts (one picked) and 4 angles; Captain Reyes's angles drawn twice | $0.224 | 52 images. The first cinematic angles put her in camps with flags: "in a new scene" in the character lead, now removed. Cartoon and stickman angles barely turn |
 |            |                                   |              |                                |
 
 ## Revision history

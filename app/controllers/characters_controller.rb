@@ -18,6 +18,19 @@ class CharactersController < ApplicationController
     end
     @uses = Creation.where(character_id: characters.map(&:id)).group(:character_id).count
     @total = characters.size
+    @starters = StarterCharacter.ready
+    @added = characters.filter_map(&:starter_key)
+  end
+
+  # "Add to my characters" on a Starter cast card: free.
+  def add_starter
+    starter = StarterCharacter.find(params[:key]) or raise ActiveRecord::RecordNotFound
+    character = Character.from_starter(current_user, starter)
+    if character.save
+      redirect_to characters_path, notice: "#{character.name} is added. Press Use to make a picture with them."
+    else
+      redirect_to characters_path, alert: character.errors.full_messages.to_sentence
+    end
   end
 
   # New character: the form, and the draft faces of this session (?session=), newest first.

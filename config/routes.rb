@@ -46,6 +46,7 @@ Rails.application.routes.draw do
       collection do
         post :drafts
         post :suggest
+        post "starters/:key", action: :add_starter, as: :add_starter
       end
     end
   end

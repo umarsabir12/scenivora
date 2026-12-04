@@ -123,8 +123,10 @@ module Ai
     # on FLUX 3.1, the same face, glasses, cap and jacket came out in a new scene. The character's name
     # stays out: a character named "goku footballer" got every image refused by FLUX's moderation, a
     # well-known character's name, while the same prompts worked with another character.
+    # No "in a new scene": with the cinematic look it turned a character's plain-background angle drafts
+    # into camps with flags and people (2026-12-04); the user's prompt sets the scene.
     CHARACTER_LEAD = "The main person is the one in the reference %<pictures>s: keep the same face, hair, build " \
-                     "and clothes, in a new scene.".freeze
+                     "and clothes.".freeze
 
     # Realistic looks go to REALISTIC_IMAGE_PROVIDER, the rest to IMAGE_PROVIDER. FLUX klein dressed 1940
     # Finns in today's parkas and modern camouflage in three runs of prompt changes (0 of 6 usable,

@@ -110,9 +110,20 @@ class Character < ApplicationRecord
     angles.each_with_object({}) { |angle, views| views[angle.blob.metadata["angle"] || "Angle"] ||= angle }
   end
 
-  def description = portrait&.options&.dig("description")
-  # The look it was drawn in, or nil when uploaded or saved from an image.
-  def style = portrait&.style
+  # How they look and the look they were drawn in: their own (a starter's), else their draft's; nil when
+  # uploaded or saved from an image.
+  def description = super || portrait&.options&.dig("description")
+  def style = super || portrait&.style
+
+  # A copy of a Starter cast character, front and angles, for the user to use like their own.
+  def self.from_starter(user, starter)
+    user.characters.build(name: starter.name, description: starter.description, style: starter.style, starter_key: starter.key).tap do |character|
+      character.picture.attach(io: File.open(starter.front_file), filename: "character.jpg", content_type: "image/jpeg")
+      starter.angle_files.each do |angle, path|
+        character.angles.attach(io: File.open(path), filename: "angle.jpg", content_type: "image/jpeg", metadata: { "angle" => angle })
+      end
+    end
+  end
 
   # The picture as a data URI, the way Runware takes a reference picture.
   def data_uri = self.class.data_uri(picture)

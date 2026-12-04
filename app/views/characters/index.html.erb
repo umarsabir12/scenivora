@@ -107,4 +107,33 @@
     </li>
   </ul>
   <p class="text-xs text-zinc-600"><%= @total %> of <%= Character::LIMIT %> characters</p>
+
+  <%# Ready-made characters anyone can add for free (StarterCharacter). %>
+  <% if @starters.any? %>
+    <section class="space-y-3 border-t border-white/5 pt-6" aria-labelledby="starters-heading">
+      <div>
+        <h2 id="starters-heading" class="studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500">Starter cast</h2>
+        <p class="mt-1 text-sm text-zinc-400">Ready-made characters, each with four angles. Add one for free and use it like your own.</p>
+      </div>
+      <ul class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" role="list">
+        <% @starters.each do |starter| %>
+          <li id="starter_<%= starter.key %>" class="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#161920]">
+            <%= image_tag starter.asset("front"), alt: starter.name, class: "aspect-[2/3] w-full bg-black object-cover", loading: "lazy" %>
+            <div class="flex flex-1 flex-col gap-2 p-3">
+              <div>
+                <p class="truncate text-sm font-semibold text-zinc-100"><%= starter.name %></p>
+                <p class="text-xs text-zinc-500"><%= Creation::IMAGE_STYLES[starter.style] %></p>
+              </div>
+              <% if @added.include?(starter.key) %>
+                <p class="mt-auto rounded-lg bg-white/5 py-1.5 text-center text-xs font-medium text-zinc-400">Added &check;</p>
+              <% else %>
+                <%= button_to "Add for free", add_starter_characters_path(key: starter.key), form: { class: "mt-auto" },
+                      class: "#{small_button_classes} w-full", title: starter.description, aria: { label: "Add #{starter.name} to my characters" } %>
+              <% end %>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
 </div>

@@ -774,7 +774,11 @@ step headings are in `StudioHelper`.
     `inputs.referenceImages`) and the prompt starts "<name> is the person in the reference picture: keep
     the same face, hair, build and clothes" (`Ai::ImageGenerator::CHARACTER_LEAD`). Only engines with
     `references: true` can take one, for now **FLUX 3.1** (tested); picking a character switches the
-    others off. Video and storyboards don't use characters yet.
+    others off. Video and storyboards don't use characters yet. **Starter cast** (bottom of My characters;
+    `config/starter_characters.yml`, `StarterCharacter`, pictures in `app/assets/images/starter_characters/`):
+    six ready-made characters (Coach Maya, Dr. Hassan, The Storyteller, Captain Reyes, Sam, Stick), each a
+    front and four angles made once on Klein; **Add for free** copies one into the user's characters
+    (`Character.from_starter`, which keeps its description, look and `starter_key`).
   - **Video studio:** eight engines on Runware, each with its own lengths, sizes and settings in
     `config/creation_models.yml` (`Ai::VideoGenerator` reads them): **Cinematic** (FLUX 3 Video,
     720p/1080p, 5–20 s, sound switch), **Balanced** (Wan 3.0, 480p/720p/1080p, 5–30 s, sound

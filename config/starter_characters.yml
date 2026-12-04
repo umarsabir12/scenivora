@@ -1,0 +1,33 @@
+# The Starter cast on My characters: ready-made characters any user can add for free. Their pictures
+# (a front and four angles, made once on FLUX 3 Klein like a user's drafts) live in
+# app/assets/images/starter_characters/<key>/. Made-up people only.
+#
+#   key:         folder name and Character#starter_key; don't rename one that's been added
+#   name:        shown on the card and given to the added character
+#   description: how they look, the prompt the pictures were drawn from
+#   style:       the look (Ai::ImageGenerator::LOOKS)
+
+- key: fitness-coach
+  name: Coach Maya
+  description: A fit woman in her early thirties, athletic build, dark brown hair in a high ponytail, warm brown skin, wearing a teal sleeveless sports top, black running shorts and a white sweatband on one wrist.
+  style: photo
+- key: doctor
+  name: Dr. Hassan
+  description: A man in his fifties with short greying black hair, a neatly trimmed grey beard and rimless glasses, wearing a white doctor's coat over a light blue shirt with a stethoscope around his neck.
+  style: photo
+- key: storyteller
+  name: The Storyteller
+  description: An old man in his seventies with a long white beard, deep-set kind eyes and a weathered face, wearing a dark green wool cloak over a cream linen tunic, with a leather satchel strap across his chest.
+  style: illustration
+- key: explorer
+  name: Captain Reyes
+  description: A woman explorer in her forties with sun-tanned skin, short wavy auburn hair and a small scar on her chin, wearing a khaki field jacket with many pockets, a brown leather belt and a red neckerchief.
+  style: cinematic
+- key: curious-kid
+  name: Sam
+  description: A ten-year-old child with messy curly black hair, big round glasses and a gap-toothed grin, wearing a yellow hoodie, blue jeans and red sneakers.
+  style: cartoon
+- key: stickman
+  name: Stick
+  description: A friendly stick figure with a round head, dot eyes and a simple smile, wearing a small red scarf.
+  style: stickman
