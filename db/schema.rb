@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -95,6 +95,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
     t.string "name", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "portrait_id"
+    t.index ["portrait_id"], name: "index_characters_on_portrait_id"
     t.index ["user_id"], name: "index_characters_on_user_id"
   end
 
@@ -274,6 +276,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
   add_foreign_key "api_usages", "projects"
   add_foreign_key "api_usages", "users"
   add_foreign_key "audio_tracks", "projects"
+  add_foreign_key "characters", "creations", column: "portrait_id", on_delete: :nullify
   add_foreign_key "characters", "users"
   add_foreign_key "creations", "characters", on_delete: :nullify
   add_foreign_key "creations", "film_shots", on_delete: :nullify

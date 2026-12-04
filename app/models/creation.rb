@@ -38,6 +38,8 @@ class Creation < ApplicationRecord
   before_validation :normalize_video_options, if: -> { kind == "video" }
 
   scope :recent, -> { order(created_at: :desc) }
+  # Portraits drawn for the Characters page, which lists them there rather than in Image studio.
+  scope :character_portraits, -> { where("creations.options @> ?", { purpose: "character" }.to_json) }
 
   def model
     CreationModels.find(kind, model_key)

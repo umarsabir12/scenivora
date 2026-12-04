@@ -40,9 +40,11 @@ Rails.application.routes.draw do
     delete ":id", to: "creations#destroy", as: :creation
   end
 
-  # Image studio's characters: /create/image/characters
-  scope "create/image" do
-    resources :characters, only: %i[create destroy]
+  # Characters, the people Image studio can keep the same: /create/characters
+  scope "create" do
+    resources :characters, only: %i[index create destroy] do
+      post :retry, on: :member
+    end
   end
 
   # Video studio's "Direct multiple clips": /create/video/films/1

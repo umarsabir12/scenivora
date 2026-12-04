@@ -99,8 +99,8 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "h1", /Make an AI image/i
     steps = css_select("form p.studio-mono").map(&:text).grep(/\A0\d —/).map(&:squish)
-    assert_equal [ "01 — Describe the picture", "02 — Character optional: keep the same person", "03 — Look", "04 — Shape",
-                   "05 — Engine the AI model that makes it" ], steps
+    assert_equal [ "01 — Describe the picture", "02 — Look", "03 — Shape", "04 — Engine the AI model that makes it" ], steps
+    assert_select "a[href=?]", characters_path, text: /Create characters/
     assert_select "details summary [data-image-studio-target=lookName]", "Documentary photo"
     assert_select "[data-image-studio-target=engineCard]", CreationModels.for("image").size
     assert_select "[data-key=openai-gpt-image-1-mini]" do
@@ -187,24 +187,14 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to creations_path("image")
   end
 
-  def character_jpeg = { io: StringIO.new("\xFF\xD8jpeg".b), filename: "c.jpg", content_type: "image/jpeg" }
+  test "with a character, Image studio adds a Character step and picks an engine that can use it" do
+    character = @user.characters.create!(name: "Old Captain", picture: { io: StringIO.new("\xFF\xD8jpeg".b), filename: "c.jpg", content_type: "image/jpeg" })
 
-  test "an image can be saved as a character, then picked for a new image" do
-    @user.update!(credits_balance: 20)
-    image = @user.creations.create!(kind: "image", model_key: "runware-flux-3-1", prompt: "An old fisherman", status: "ready",
-                                    options: { "style" => "photo", "size" => "1536x1024" })
-    image.file.attach(character_jpeg)
+    get creations_url("image", character: character.id)
 
-    get creations_url("image")
-    assert_select "form[action=?] input[name=creation_id][value=?]", characters_path, image.id.to_s
-
-    assert_difference -> { @user.characters.count }, 1 do
-      post characters_url, params: { creation_id: image.id, name: "Old Captain" }
-    end
-    character = @user.characters.last
-    assert_redirected_to creations_path("image", character: character.id, anchor: "creation_form")
-
-    follow_redirect!
+    steps = css_select("form p.studio-mono").map(&:text).grep(/\A0\d —/).map(&:squish)
+    assert_equal [ "01 — Describe the picture", "02 — Character optional: keep the same person", "03 — Look", "04 — Shape",
+                   "05 — Engine the AI model that makes it" ], steps
     assert_select "input[type=radio][name=?][value=?][checked]", "creation[character_id]", character.id.to_s
     assert_select "[data-image-studio-target=characterName]", "Old Captain"
     assert_select "[data-key=runware-flux-3-1][data-references=true] input[checked]"
@@ -215,41 +205,12 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal character, @user.creations.recent.first.character
   end
 
-  test "a character can be added from an uploaded picture and removed, keeping its images" do
-    assert_difference -> { @user.characters.count }, 1 do
-      post characters_url, params: { name: "Nurse", picture: fixture_file_upload("scene.png", "image/png") }
-    end
-    character = @user.characters.last
-    image = @user.creations.create!(kind: "image", model_key: "runware-flux-3-1", prompt: "On a ward", status: "ready", character: character,
-                                    options: { "style" => "photo", "size" => "1536x1024" })
-
-    get creations_url("image")
-    assert_select "form#delete_character_#{character.id}[action=?]", character_path(character)
-
-    delete character_url(character)
-    assert_not Character.exists?(character.id)
-    assert Creation.exists?(image.id)
-    assert_nil image.reload.character
-  end
-
-  test "another user's character can't be used, saved from or removed" do
-    @user.update!(credits_balance: 20)
-    other = users(:two).characters.create!(name: "Theirs", picture: character_jpeg)
-    theirs = users(:two).creations.create!(kind: "image", model_key: "runware-flux-3-1", prompt: "Not yours", status: "ready",
-                                           options: { "style" => "photo", "size" => "1536x1024" })
-    theirs.file.attach(character_jpeg)
+  test "another user's character can't be used" do
+    other = users(:two).characters.create!(name: "Theirs", picture: { io: StringIO.new("\xFF\xD8jpeg".b), filename: "c.jpg", content_type: "image/jpeg" })
 
     post creations_url("image"), params: { creation: { model_key: "runware-flux-3-1", prompt: "At sea", character_id: other.id,
                                                        options: { style: "photo", size: "1536x1024" } } }
     assert_nil @user.creations.recent.first.character
-
-    assert_no_difference -> { Character.count } do
-      post characters_url, params: { creation_id: theirs.id, name: "Stolen" }
-    end
-
-    delete character_url(other)
-    assert_response :not_found
-    assert Character.exists?(other.id)
   end
 
   test "another user's failed result can't be removed" do

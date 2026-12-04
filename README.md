@@ -753,14 +753,19 @@ step headings are in `StudioHelper`.
     failed image has "Try again". Both open the form filled in from that result (`?from=<id>`).
     The viewer's **Animate** opens Video studio with that image as the starting picture.
     A result that failed has **Remove** (in all three studios); finished ones can't be removed there.
-    **Characters** (since 2026-12-04, `Character`, `CharactersController`): the viewer's **Save as character**
-    keeps a copy of the picture under a name, or **Add a character** uploads one (JPEG, PNG or WebP, under
-    10 MB, up to 24 a user). The form's **Character** step picks one; its picture goes along as a reference
-    picture (Runware `inputs.referenceImages`) and the prompt starts "<name> is the person in the reference
-    picture: keep the same face, hair, build and clothes" (`Ai::ImageGenerator::CHARACTER_LEAD`), so the same
-    person appears in a new scene. Only engines with `references: true` can take one, for now **FLUX 3.1**
-    (tested); picking a character switches the others off. Removing a character keeps the images made
-    with it. Video and storyboards don't use characters yet.
+    **Characters** (since 2026-12-04): their own page, **Create > Characters** (`/create/characters`,
+    `CharactersController`, `Character`), also reached by **Create characters** in Image studio. A character
+    is drawn from a name, a description and a look (`Character.draw!`: a waist-up portrait facing the
+    camera on a plain background, made as an Image studio creation on the first engine that takes
+    characters and charged like an image; the job copies the picture in when it's ready; a failed one has
+    Try again), uploaded (JPEG, PNG or WebP, under 10 MB, free), or saved from an image with the viewer's
+    **Save as character**. Up to 24 a user. Each has **Use in Image studio** and Remove (images made with
+    it stay). Portraits aren't listed in Image studio's results. Once the user has a character, Image
+    studio shows a **Character** step; the picked one's picture goes along as a reference picture (Runware
+    `inputs.referenceImages`) and the prompt starts "<name> is the person in the reference picture: keep
+    the same face, hair, build and clothes" (`Ai::ImageGenerator::CHARACTER_LEAD`). Only engines with
+    `references: true` can take one, for now **FLUX 3.1** (tested); picking a character switches the
+    others off. Video and storyboards don't use characters yet.
   - **Video studio:** eight engines on Runware, each with its own lengths, sizes and settings in
     `config/creation_models.yml` (`Ai::VideoGenerator` reads them): **Cinematic** (FLUX 3 Video,
     720p/1080p, 5–20 s, sound switch), **Balanced** (Wan 3.0, 480p/720p/1080p, 5–30 s, sound

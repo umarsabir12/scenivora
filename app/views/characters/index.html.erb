@@ -1,0 +1,116 @@
+<% content_for :title, "Characters · Scenivora" %>
+<% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
+<%= turbo_stream_from current_user, :creations %>
+<%# The Characters page, styled like the studios (studio.css): make a character on the left (drawn from
+    a description, or uploaded), the user's characters on the right, each with "Use in Image studio". %>
+<% field = "block w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10" %>
+<% short = @model && @model.credits_per_image.to_i > current_user.credits_balance %>
+
+<div class="studio mx-auto max-w-6xl space-y-8">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+        <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Create · Characters
+      </p>
+      <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
+        Your <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">characters</span>
+      </h1>
+      <p class="mt-2 max-w-xl text-sm text-zinc-400">Make a person once, then put the same face and clothes in any new picture in Image studio.</p>
+    </div>
+    <%= link_to "Image studio →", creations_path("image"), class: "text-sm font-medium text-[#f0b95a] hover:text-amber-300" %>
+  </header>
+
+  <div class="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
+    <%# Make a character %>
+    <div class="space-y-5 lg:sticky lg:top-20 lg:self-start">
+      <% if @model %>
+        <%= form_with url: characters_path, id: "draw_character", class: "studio-grid space-y-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5" do |form| %>
+          <%= studio_step("01", "Create a character") %>
+          <div class="space-y-1.5">
+            <%= form.label :name, "Name", for: "draw_name", class: "text-xs font-medium text-zinc-300" %>
+            <%= form.text_field :name, id: "draw_name", required: true, maxlength: Character::MAX_NAME, placeholder: "e.g. Old Captain", class: field %>
+          </div>
+          <div class="space-y-1.5">
+            <%= form.label :description, "Describe the person", class: "text-xs font-medium text-zinc-300" %>
+            <%= form.text_area :description, rows: 4, required: true, maxlength: Character::MAX_DESCRIPTION, class: "#{field} resize-y",
+                  placeholder: "e.g. A weathered fisherman in his seventies, grey beard, round glasses, brown flat cap and an old tweed jacket." %>
+            <p class="text-xs text-zinc-500">Age, face, hair, build and clothes. A made-up person, not a real one.</p>
+          </div>
+          <div class="space-y-1.5">
+            <%= form.label :style, "Look", class: "text-xs font-medium text-zinc-300" %>
+            <%= form.select :style, Creation::IMAGE_STYLES.invert, { selected: "photo" }, class: field %>
+          </div>
+          <div class="flex items-end justify-between gap-3 border-t border-white/5 pt-4">
+            <p class="text-xs text-zinc-500">
+              <span class="studio-display text-2xl font-extrabold text-white"><%= @model.credits_per_image %></span> credits ·
+              <%= @model.product&.sub(/ \(.*\)/, "") %><br>
+              <span class="<%= "text-red-300" if short %>">You have <%= pluralize(current_user.credits_balance, "credit") %></span>
+            </p>
+            <%= form.button "Create character", disabled: short,
+                  class: "studio-generate rounded-xl px-4 py-3 text-xs font-bold uppercase tracking-[.14em] text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50" %>
+          </div>
+        <% end %>
+      <% end %>
+
+      <%= form_with url: characters_path, multipart: true, class: "space-y-3 rounded-2xl border border-dashed border-white/10 p-5" do |form| %>
+        <%= studio_step("02", "Or upload a picture") %>
+        <%= form.text_field :name, required: true, maxlength: Character::MAX_NAME, placeholder: "Name", aria: { label: "Character name" }, class: field %>
+        <%= form.file_field :picture, required: true, accept: Character::PICTURE_TYPES.join(","), aria: { label: "Character picture" },
+              class: "block w-full text-xs text-zinc-400 file:mr-2 file:rounded-md file:border-0 file:bg-white/10 file:px-2.5 file:py-1.5 file:text-xs file:text-zinc-200" %>
+        <div class="flex items-center justify-between gap-3">
+          <p class="text-xs text-zinc-500">One clear picture of one person. Free.</p>
+          <%= form.submit "Add", class: small_button_classes %>
+        </div>
+      <% end %>
+    </div>
+
+    <%# The user's characters %>
+    <section class="space-y-3" aria-labelledby="characters-heading">
+      <h2 id="characters-heading" class="studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500">
+        Characters <span class="text-zinc-600"><%= @characters.size %> / <%= Character::LIMIT %></span>
+      </h2>
+      <% if @characters.empty? %>
+        <div class="studio-grid rounded-2xl border border-dashed border-white/10 px-6 py-16 text-center">
+          <p class="studio-display text-2xl font-extrabold uppercase">No characters yet</p>
+          <p class="mx-auto mt-2 max-w-sm text-sm text-zinc-400">Describe one on the left, or press Save as character on any of your images in Image studio.</p>
+        </div>
+      <% else %>
+        <ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4" role="list">
+          <% @characters.each do |character| %>
+            <li id="<%= dom_id(character) %>" class="space-y-2">
+              <div class="relative aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-[#161920]">
+                <% if character.picture.attached? %>
+                  <%= image_tag rails_blob_path(character.picture, disposition: "inline"), alt: character.name, class: "size-full object-cover", loading: "lazy" %>
+                <% elsif character.failed? %>
+                  <div class="flex size-full flex-col items-center justify-center gap-2 p-4 text-center" role="alert">
+                    <p class="text-sm font-medium text-red-300">Couldn't draw this one</p>
+                    <p class="line-clamp-4 text-xs text-zinc-400"><%= character.portrait.error %></p>
+                    <p class="text-xs text-zinc-500">Credits refunded.</p>
+                    <%= button_to "Try again", retry_character_path(character), class: small_button_classes %>
+                  </div>
+                <% else %>
+                  <div class="flex size-full animate-pulse flex-col items-center justify-center gap-3 bg-gradient-to-br from-amber-400/10 to-transparent text-amber-300" role="status">
+                    <%= render "scenes/spinner" %>
+                    <span class="text-sm font-medium">Drawing...</span>
+                  </div>
+                <% end %>
+              </div>
+              <div class="flex items-start justify-between gap-2 px-0.5">
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-medium text-zinc-100"><%= character.name %></p>
+                  <% if character.description %><p class="line-clamp-2 text-xs text-zinc-500" title="<%= character.description %>"><%= character.description %></p><% end %>
+                </div>
+                <%= button_to "Remove", character_path(character), method: :delete, form: { data: { turbo_confirm: "Remove #{character.name}? Images already made with them stay." } },
+                      class: "shrink-0 text-xs font-medium text-zinc-500 hover:text-red-300" %>
+              </div>
+              <% if character.picture.attached? %>
+                <%= link_to "Use in Image studio", creations_path("image", character: character.id, anchor: "creation_form"),
+                      class: "#{small_button_classes} block text-center" %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    </section>
+  </div>
+</div>

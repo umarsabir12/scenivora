@@ -19,6 +19,8 @@ class GenerateCreationJob < ApplicationJob
     end
 
     creation.update!(status: :ready)
+    # A character drawn on the Characters page gets this picture.
+    Character.where(portrait: creation).find_each { |character| character.copy_picture(creation) }
   rescue StandardError => e
     Rails.logger.error("Creation #{creation.id} failed: #{e.class}: #{e.message}")
     refund(creation)
