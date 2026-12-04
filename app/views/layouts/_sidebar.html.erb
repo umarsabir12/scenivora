@@ -55,8 +55,13 @@
       <% CreationsController::TITLES.each do |kind, label| %>
         <%= nav_link.call(label, creations_path(kind), icons[kind], (controller_name == "creations" && params[:kind] == kind) || (kind == "video" && controller_name == "films"),
                         (soon if CreationModels.for(kind).empty?)) %>
+        <%# Characters belong to Image studio, so they sit under it. %>
+        <% if kind == "image" %>
+          <div class="ml-5 border-l border-white/10 pl-1.5 text-[13px]">
+            <%= nav_link.call("Create characters", characters_path, icons[:characters], controller_name == "characters") %>
+          </div>
+        <% end %>
       <% end %>
-      <%= nav_link.call("Characters", characters_path, icons[:characters], controller_name == "characters") %>
       <%= nav_link.call("My media", media_path, icons[:media], controller_name == "media") %>
     </div>
 

@@ -21,7 +21,7 @@ class CharactersControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=file][name=picture]"
     assert_select "##{dom_id(character)}", text: /Old Captain/
     assert_select "a[href=?]", creations_path("image", character: character.id, anchor: "creation_form"), text: "Use in Image studio"
-    assert_select "nav a[href=?]", characters_path
+    assert_select "#sidebar a[href=?][aria-current=page]", characters_path, text: "Create characters"
   end
 
   test "a drawn character charges an image, makes a portrait, and gets its picture when the portrait is ready" do

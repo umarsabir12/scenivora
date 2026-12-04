@@ -17,20 +17,14 @@
 <% chip = "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2 py-2 text-sm text-zinc-300 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10 has-[:checked]:text-white" %>
 
 <div class="studio space-y-8">
-  <header class="flex flex-wrap items-end justify-between gap-4">
-    <div>
-      <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
-        <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Image studio
-      </p>
-      <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
-        Make an <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">AI image</span>
-      </h1>
-      <p class="mt-2 max-w-xl text-sm text-zinc-400">Describe a picture, pick a look and a shape. It's ready in about 20 seconds. Separate from your YouTube projects.</p>
-    </div>
-    <%= link_to characters_path, class: "#{secondary_button_classes} flex items-center gap-2" do %>
-      <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.1a7.5 7.5 0 0 1 15 0A17.9 17.9 0 0 1 12 21.75c-2.68 0-5.22-.58-7.5-1.65Z"/></svg>
-      Create characters
-    <% end %>
+  <header>
+    <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-zinc-500">
+      <span class="studio-rec size-1.5 rounded-full bg-red-500"></span> Image studio
+    </p>
+    <h1 class="studio-display mt-1 text-5xl font-extrabold uppercase leading-none tracking-tight">
+      Make an <span class="bg-gradient-to-r from-[#f4b545] to-[#c9a7ff] bg-clip-text text-transparent">AI image</span>
+    </h1>
+    <p class="mt-2 max-w-xl text-sm text-zinc-400">Describe a picture, pick a look and a shape. It's ready in about 20 seconds. Separate from your YouTube projects.</p>
   </header>
 
   <%= form_with model: @creation, url: creations_path("image"), method: :post, id: "creation_form",

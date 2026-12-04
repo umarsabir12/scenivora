@@ -754,7 +754,7 @@ step headings are in `StudioHelper`.
     The viewer's **Animate** opens Video studio with that image as the starting picture.
     A result that failed has **Remove** (in all three studios); finished ones can't be removed there.
     **Characters** (since 2026-12-04): their own page, **Create > Characters** (`/create/characters`,
-    `CharactersController`, `Character`), also reached by **Create characters** in Image studio. A character
+    `CharactersController`, `Character`), in the sidebar as **Create characters** under Image studio. A character
     is drawn from a name, a description and a look (`Character.draw!`: a waist-up portrait facing the
     camera on a plain background, made as an Image studio creation on the first engine that takes
     characters and charged like an image; the job copies the picture in when it's ready; a failed one has

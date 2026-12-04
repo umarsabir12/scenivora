@@ -100,7 +100,8 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h1", /Make an AI image/i
     steps = css_select("form p.studio-mono").map(&:text).grep(/\A0\d —/).map(&:squish)
     assert_equal [ "01 — Describe the picture", "02 — Look", "03 — Shape", "04 — Engine the AI model that makes it" ], steps
-    assert_select "a[href=?]", characters_path, text: /Create characters/
+    assert_select "main a[href=?]", characters_path, count: 0
+    assert_select "#sidebar a[href=?]", characters_path, text: "Create characters"
     assert_select "details summary [data-image-studio-target=lookName]", "Documentary photo"
     assert_select "[data-image-studio-target=engineCard]", CreationModels.for("image").size
     assert_select "[data-key=openai-gpt-image-1-mini]" do
