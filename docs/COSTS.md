@@ -99,8 +99,8 @@ length, or several hundred scripts with no voice-over.
   at 1344×768 in 9 seconds (2026-12-04), the same as without one. Runware's pages hint at extra charges per
   reference picture on Seedream 5.5 (about $0.008) and Nano Banana 2.1, and a higher image-to-image price on
   Ideogram 4.6; unconfirmed, so those engines don't take characters yet.
-- **Suggest with AI (character description):** one gpt-4o-mini call per click, about $0.0002 (estimated
-  from AI Enhance, same model and size); free to the user, recorded as `suggest_character`.
+- **Suggest with AI (character description):** one gpt-4o-mini call per click, measured about $0.00008
+  (2026-12-04); free to the user, recorded as `suggest_character`.
 
 ## Opening clip
 
@@ -268,6 +268,7 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-12-01 | Picture fixes on project 43 (copy of 42): new picture step, then 3 runs of AI pictures with the period look and check on FLUX klein, then 2 on gpt-image-1-mini | $0.1849 | Picture step $0.080 (planner $0.003, 25 checks $0.052, scout $0.025): 17 real photos, 7 left for AI (was 11). Klein, 35 images $0.039 and checks $0.034: 0 of 6 scenes usable in the last two runs (modern parkas, AK-style rifles), all caught by the check. gpt-image-1-mini: 2 images $0.026, both period-correct, checks $0.003 |
 | 2026-12-01 | Home page showcase: 4 look samples animated in Video studio (Draft, MiniMax H3 Lite, 768p, 5 s, from the picture; creations 23–26) | $0.40 | $0.10 each, as the fox clip; watercolour street, clay baker, pixel castle, anime rooftop, all usable first time. The Thermopylae shots and the hero loop were free (existing clips, ffmpeg) |
 | 2026-12-04 | Character test: 1 FLUX 3.1 image on Runware with the Documentary photo sample as the reference picture | $0.015 | Same face, glasses, cap and jacket in a new scene (a boat in a storm); 9 s. No extra charge for the reference |
+| 2026-12-04 | Suggest with AI tests: 4 gpt-4o-mini calls (Old Captain, Nurse Amina twice, Napoleon) | $0.0003 | About $0.00008 a call (less than estimated). Captain good; Nurse began with her name and feelings until the instructions were tightened; Napoleon came out as the real Napoleon |
 |            |                                   |              |                                |
 
 ## Revision history

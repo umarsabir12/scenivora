@@ -20,9 +20,11 @@ module Ai
       - The person is made up. If the name belongs to a real, famous person, describe an unnamed person
         in a similar role and era instead, not that person.
       - If the name is the Prophet Muhammad or one of his Companions, reply with #{REFUSAL} only.
-      - Only how they look: no pose, background, story, mood words or art style. No text or logos.
+      - Only what a camera can see: no pose, background, story, personality or feelings ("warm",
+        "kind", "a nurturing presence"), and no art style. No text or logos.
 
-      Reply with the description only: no name, title, quotes or notes.
+      Start with the person ("A woman in her thirties...", "An elderly man..."), never with their name,
+      and never use the name anywhere. Reply with the description only: no title, quotes or notes.
     PROMPT
 
     Result = Data.define(:description, :provider, :model, :cost_usd)
