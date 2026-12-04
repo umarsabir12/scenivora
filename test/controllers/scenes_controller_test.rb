@@ -435,6 +435,18 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#swap input[type=submit][value=?]", "Generate · #{CreditPricing.ai_image} credits"
   end
 
+  test "the AI tab starts from the prompt the app would use, not the planner's raw idea (project 51)" do
+    confirmed_track
+    @project.update!(settings: @project.settings.merge("ai_look" => "whiteboard", "image_mode" => "ai_all"))
+    scene = @project.scenes.create!(position: 1, text: "Housing costs repeat every month.", start_ms: 0, duration_ms: 60_000,
+                                    plan: { "visual_intent" => "Close-up of a monthly bill statement showing housing expenses" })
+
+    get project_scenes_url(@project, scene: scene.id, source: "ai")
+
+    assert_select "#swap textarea[name=prompt]", text: /\AOne simple scene with a person acting out what this means/
+    assert_select "#swap textarea[name=prompt]", text: /bill statement/, count: 0
+  end
+
   test "the AI tab shows progress while generating and the refund note after a failure" do
     confirmed_track
     scene = @project.scenes.create!(position: 1, text: "Tides follow the moon.", start_ms: 0, duration_ms: 60_000,
