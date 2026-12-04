@@ -7,6 +7,7 @@
     its face. The page refreshes itself as drafts finish. %>
 <% field = "block w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-[#f4b545]/60 focus:outline-none focus:ring-4 focus:ring-[#f4b545]/10" %>
 <% batch_cost = @draft_model.credits_per_image.to_i * Character::DRAFTS %>
+<% angles_cost = Character::ANGLE_CREDITS * Character::DRAFTS %>
 <% short = batch_cost > current_user.credits_balance %>
 <% tab = "flex-1 cursor-pointer rounded-lg px-4 py-2.5 text-center text-sm text-zinc-400 transition hover:text-zinc-100 has-[:checked]:bg-white/[.07] has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40" %>
 
@@ -115,7 +116,7 @@
                     <%= form.radio_button :creation_id, draft.id, checked: draft == @picked, class: "sr-only", id: "draft_#{draft.id}" %>
                     <%= image_tag rails_blob_path(draft.file, disposition: "inline"), alt: "Draft #{number}", class: "size-full object-cover", loading: "lazy" %>
                     <span class="studio-mono absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/80 to-transparent px-4 pt-8 pb-3 text-xs uppercase tracking-wider text-zinc-200">
-                      Draft <%= number %>
+                      <span>Draft <%= number %><% if draft.options["angle"] %> · <%= draft.options["angle"] %><% end %></span>
                       <span class="hidden text-[#f4b545] group-has-[:checked]/draft:inline">Selected</span>
                     </span>
                   </label>
@@ -142,11 +143,13 @@
               <%= form.label :name, "Name", for: "pick_name", class: "text-xs font-medium text-zinc-300" %>
               <%= form.text_field :name, id: "pick_name", value: @name, required: true, maxlength: Character::MAX_NAME, class: field %>
             </div>
-            <%= form.button "More like this one · #{pluralize(batch_cost, "credit")}", type: "submit", formaction: drafts_characters_path,
-                  formnovalidate: true, name: "more", value: "1", disabled: short, class: "#{secondary_button_classes} py-2.5 disabled:opacity-50" %>
+            <%= form.button "More like this one · #{pluralize(angles_cost, "credit")}", type: "submit", formaction: drafts_characters_path,
+                  formnovalidate: true, name: "more", value: "1", disabled: angles_cost > current_user.credits_balance,
+                  class: "#{secondary_button_classes} py-2.5 disabled:opacity-50" %>
             <%= form.button type: "submit", class: "studio-generate rounded-xl px-6 py-2.5 text-sm font-bold text-zinc-950" do %>Save character<% end %>
           </div>
-          <p class="text-xs text-zinc-500">More like this one keeps the picked face and draws four variations of it.</p>
+          <p class="text-xs text-zinc-500">More like this one draws the picked face from four angles (3/4 left and right, side, smiling).
+            Save character keeps the picked face as the front, with its angles that are ready. The other faces stay here; you can save any of them as its own character.</p>
         <% end %>
       <% end %>
     </section>

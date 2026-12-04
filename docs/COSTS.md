@@ -101,7 +101,8 @@ length, or several hundred scripts with no voice-over.
   Ideogram 4.6; unconfirmed, so those engines don't take characters yet.
 - **Character drafts (FLUX 3 Klein, 2026-12-04):** a draft face measured **$0.0024**; with the picked face
   as a reference picture ("More like this one") **$0.0059**, more than twice as much. Four of each: $0.0096
-  and $0.024. Charged 1 credit a draft either way for now.
+  and $0.024. A face is 1 credit, an angle ("More like this one") 2. FLUX 3.1 with five reference pictures
+  (front and four angles) measured $0.015, the same as with one.
 - **Suggest with AI (character description):** one gpt-4o-mini call per click, measured about $0.00008
   (2026-12-04); free to the user, recorded as `suggest_character`.
 
@@ -273,6 +274,7 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-12-04 | Character test: 1 FLUX 3.1 image on Runware with the Documentary photo sample as the reference picture | $0.015 | Same face, glasses, cap and jacket in a new scene (a boat in a storm); 9 s. No extra charge for the reference |
 | 2026-12-04 | Suggest with AI tests: 4 gpt-4o-mini calls (Old Captain, Nurse Amina twice, Napoleon) | $0.0003 | About $0.00008 a call (less than estimated). Captain good; Nurse began with her name and feelings until the instructions were tightened; Napoleon came out as the real Napoleon |
 | 2026-12-04 | Character drafts on the user's account (session test-old-captain): 4 Klein faces, then More like this one (4 Klein with the 2nd as reference) | $0.0332 | Faces: $0.0024 each, four different men matching the description, plain background. More like this one: $0.0059 each, the face kept exactly but all four near copies (same pose and expression) |
+| 2026-12-04 | Character angles on the user's account: More like this one from draft 71 (3/4 left, 3/4 right, side, smiling on Klein), then "Captain Test" saved with them and one FLUX 3.1 image with all 5 pictures | $0.0386 | Angles $0.0059 each: the same man, really turned. The FLUX 3.1 image (a storm at the wheel) kept the face, cap and coat, $0.015, no extra for 5 reference pictures |
 |            |                                   |              |                                |
 
 ## Revision history

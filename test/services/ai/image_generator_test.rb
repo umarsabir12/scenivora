@@ -121,14 +121,14 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
       end
     end.new
     provider.class.const_set(:NAME, "runware")
-    character = Struct.new(:name, :data_uri).new("Old Captain", "data:image/jpeg;base64,AAA")
+    character = Struct.new(:name, :reference_uris).new("Old Captain", [ "data:image/jpeg;base64,AAA", "data:image/jpeg;base64,BBB" ])
     generator = Ai::ImageGenerator.new(provider: "runware")
     generator.instance_variable_set(:@provider, provider)
 
     generator.call(prompt: "He steers through a storm at night", character: character)
 
-    assert provider.prompt.start_with?("Old Captain is the person in the reference picture: keep the same face")
-    assert_equal [ "data:image/jpeg;base64,AAA" ], provider.references
+    assert provider.prompt.start_with?("Old Captain is the person in the reference pictures: keep the same face")
+    assert_equal [ "data:image/jpeg;base64,AAA", "data:image/jpeg;base64,BBB" ], provider.references
     assert_no_match(/looks like no real/, provider.prompt)
   end
 

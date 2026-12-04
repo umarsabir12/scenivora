@@ -43,8 +43,21 @@
   <ul class="grid gap-5 sm:grid-cols-2" role="list">
     <% @characters.each do |character| %>
       <li id="<%= dom_id(character) %>" class="overflow-hidden rounded-2xl border border-white/10 bg-[#161920]">
-        <%= link_to character_path(character), class: "block aspect-[16/10] bg-black", tabindex: -1, aria: { hidden: true } do %>
-          <%= image_tag rails_blob_path(character.picture, disposition: "inline"), alt: "", class: "size-full object-cover object-[50%_20%]", loading: "lazy" %>
+        <%# The front large; beside it two more angles of the same person, when the character has them. %>
+        <% views = character.angle_views %>
+        <% side = [ views["3/4 left"] || views["3/4 right"], views["Side"] ].compact %>
+        <% side = (side + views.values.excluding(side)).first(2) %>
+        <%= link_to character_path(character), class: "grid aspect-[16/10] gap-0.5 bg-black #{"grid-cols-[3fr_2fr] grid-rows-2" if side.any?}", tabindex: -1, aria: { hidden: true } do %>
+          <span class="relative <%= "row-span-2" if side.any? %>">
+            <%= image_tag rails_blob_path(character.picture, disposition: "inline"), alt: "", class: "absolute inset-0 size-full object-cover object-[50%_20%]", loading: "lazy" %>
+            <% if side.any? %><span class="studio-mono absolute bottom-2.5 left-3 text-[11px] uppercase tracking-wider text-white/90 drop-shadow">Front</span><% end %>
+          </span>
+          <% side.each do |angle| %>
+            <span class="relative <%= "row-span-2" if side.one? %>">
+              <%= image_tag rails_blob_path(angle, disposition: "inline"), alt: "", class: "absolute inset-0 size-full object-cover object-[50%_20%]", loading: "lazy" %>
+              <span class="studio-mono absolute bottom-2 left-3 text-[11px] uppercase tracking-wider text-white/90 drop-shadow"><%= angle.blob.metadata["angle"] %></span>
+            </span>
+          <% end %>
         <% end %>
         <div class="space-y-3 p-5">
           <div class="flex items-start justify-between gap-3">

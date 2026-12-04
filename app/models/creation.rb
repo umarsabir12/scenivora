@@ -59,9 +59,10 @@ class Creation < ApplicationRecord
   def draft? = options["draft"] == true
 
   # Charges the user and queues the work. Raises User::InsufficientCredits when the balance is too low.
-  def self.start!(user, attributes)
+  # credits: a price other than the model's (a character's angle drafts, Character.make_drafts!).
+  def self.start!(user, attributes, credits = nil)
     creation = user.creations.build(attributes)
-    creation.credits_charged = creation.model ? CreationModels.credits_for(creation.model, creation.prompt, creation.options) : 0
+    creation.credits_charged = credits || (creation.model ? CreationModels.credits_for(creation.model, creation.prompt, creation.options) : 0)
     return creation unless creation.valid?
 
     transaction do

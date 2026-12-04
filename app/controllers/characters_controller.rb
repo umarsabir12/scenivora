@@ -8,7 +8,7 @@ class CharactersController < ApplicationController
              with: -> { render json: { error: "Too many tries. Wait a minute and try again." }, status: :too_many_requests }
 
   def index
-    characters = current_user.characters.recent.includes(:portrait).with_attached_picture.to_a
+    characters = current_user.characters.recent.includes(:portrait).with_attached_picture.with_attached_angles.to_a
     @looks = characters.filter_map(&:style).uniq
     @look = params[:look].presence_in(@looks)
     @query = params[:q].to_s.strip

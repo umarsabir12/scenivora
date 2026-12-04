@@ -78,7 +78,7 @@ class CharactersControllerTest < ActionDispatch::IntegrationTest
 
     get new_character_url(session: "s1")
     assert_select "form#pick_character input[type=radio][name=creation_id][value=?][checked]", draft.id.to_s
-    assert_select "form#pick_character button[formaction=?]", drafts_characters_path, text: /More like this one · 4 credits/
+    assert_select "form#pick_character button[formaction=?]", drafts_characters_path, text: /More like this one · 8 credits/
 
     assert_difference -> { @user.characters.count }, 1 do
       post characters_url, params: { session: "s1", creation_id: draft.id, name: "Old Captain" }
@@ -88,15 +88,22 @@ class CharactersControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "Sea captain in his 60s, grey beard.", "photo", draft ], [ character.description, character.style, character.portrait ]
   end
 
-  test "More like this one draws four drafts that keep the picked face" do
+  test "More like this one draws the picked face from four angles, at 2 credits each" do
     draft = ready_draft
 
     post drafts_characters_url, params: { session: "s1", creation_id: draft.id, more: "1", name: "Old Captain",
                                           description: "Sea captain in his 60s, grey beard.", style: "photo" }
 
-    more = @user.creations.character_drafts.where.not(id: draft.id).to_a
+    more = @user.creations.character_drafts.where.not(id: draft.id).order(:id).to_a
     assert_equal 4, more.size
     assert_equal [ draft.id ], more.map { |entry| entry.options["like"] }.uniq
+    assert_equal [ "3/4 left", "3/4 right", "Side", "Front, smiling" ], more.map { |entry| entry.options["angle"] }
+    assert_includes more.third.prompt, "in side profile, facing left"
+    assert_equal [ 2 ], more.map(&:credits_charged).uniq
+    assert_equal 12, @user.reload.credits_balance
+
+    get new_character_url(session: "s1")
+    assert_select "form#pick_character button", text: /More like this one · 8 credits/
 
     images = Struct.new(:calls) do
       def call(**kwargs)
@@ -109,8 +116,31 @@ class CharactersControllerTest < ActionDispatch::IntegrationTest
 
     reference = images.calls.sole[:character]
     assert_equal "Old Captain", reference.name
-    assert_equal "data:image/jpeg;base64,#{Base64.strict_encode64("\xFF\xD8jpeg".b)}", reference.data_uri
+    assert_equal [ "data:image/jpeg;base64,#{Base64.strict_encode64("\xFF\xD8jpeg".b)}" ], reference.reference_uris
     assert_not reference.persisted?
+  end
+
+  test "a saved face keeps its angles, which show on the card and all go along with an image" do
+    front = ready_draft
+    angles = [ "3/4 left", "Side" ].map do |angle|
+      @user.creations.create!(kind: "image", model_key: Character::DRAFT_MODEL, prompt: "p", status: "ready",
+                              options: front.options.merge("like" => front.id, "angle" => angle, "batch" => "b2")).tap { _1.file.attach(jpeg) }
+    end
+    other = ready_draft(name: "Someone else")
+
+    post characters_url, params: { session: "s1", creation_id: angles.second.id, name: "Old Captain" }
+
+    character = @user.characters.last
+    assert_equal angles.second, character.portrait
+    assert_equal [ "3/4 left", "Front" ], character.angles.map { |angle| angle.blob.metadata["angle"] }
+    assert_equal 3, character.reference_uris.size
+    assert_not_includes character.angles.map(&:blob_id), other.file.blob_id
+
+    get characters_url
+    assert_select "##{dom_id(character)} span", text: "Front"
+    assert_select "##{dom_id(character)} span", text: "3/4 left"
+    get character_url(character)
+    assert_select "ul[aria-label='Other angles'] li", 2
   end
 
   test "drafts need a description and enough credits for all four" do

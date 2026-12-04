@@ -760,8 +760,11 @@ step headings are in `StudioHelper`.
     **Describe** (name, description, **Suggest with AI**, look) then **Make 4 faces**: four draft portraits on
     FLUX 3 Klein, 1 credit each, all charged or none (`Character.make_drafts!`; one person, waist up, facing
     the camera, plain background). Pick one, then **Save character** (a copy of its picture; the draft keeps
-    the description and look) or **More like this one** (four more drafts with the picked face sent as the
-    reference picture, `options["like"]`). Drafts belong to a `session` and show only there, not in Image
+    the description and look, and brings the ready drafts of the same face as **angles**, up to four) or
+    **More like this one** (the picked face drawn from four angles: 3/4 left, 3/4 right, side, smiling; 2
+    credits each since Klein costs more with a reference picture; `options["like"]` points at the face's
+    first draft). The card shows the front with a 3/4 and a side view; Image studio sends the front and
+    every angle as reference pictures. Drafts belong to a `session` and show only there, not in Image
     studio or My media. Or **Upload a photo** (JPEG, PNG or WebP, under 10 MB, free), or **Save as
     character** in Image studio's viewer. **Suggest with AI** (`Ai::CharacterDescriber`, one gpt-4o-mini call,
     free to the user) writes the description from the name and any notes, never for the Prophet ﷺ or his

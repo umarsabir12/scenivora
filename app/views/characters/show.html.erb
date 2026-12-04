@@ -7,8 +7,22 @@
   <%= link_to "← My characters", characters_path, class: "text-sm font-medium text-[#f0b95a] hover:text-amber-300" %>
 
   <div class="grid gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-    <div class="self-start overflow-hidden rounded-2xl border border-white/10 bg-black">
-      <%= image_tag rails_blob_path(@character.picture, disposition: "inline"), alt: @character.name, class: "w-full object-contain" %>
+    <div class="space-y-2 self-start">
+      <div class="overflow-hidden rounded-2xl border border-white/10 bg-black">
+        <%= image_tag rails_blob_path(@character.picture, disposition: "inline"), alt: @character.name, class: "w-full object-contain" %>
+      </div>
+      <% if @character.angles.attached? %>
+        <ul class="grid grid-cols-4 gap-2" role="list" aria-label="Other angles">
+          <% @character.angles.each do |angle| %>
+            <li class="relative overflow-hidden rounded-lg border border-white/10 bg-black">
+              <%= image_tag rails_blob_path(angle, disposition: "inline"), alt: "#{@character.name}, #{angle.blob.metadata["angle"]}",
+                    class: "aspect-[2/3] w-full object-cover", loading: "lazy" %>
+              <span class="studio-mono absolute inset-x-0 bottom-0 bg-black/60 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-zinc-200"><%= angle.blob.metadata["angle"] %></span>
+            </li>
+          <% end %>
+        </ul>
+        <p class="text-xs text-zinc-500">All <%= @character.angles.size + 1 %> pictures go along with every image, so the face stays the same.</p>
+      <% end %>
     </div>
 
     <div class="space-y-6">
