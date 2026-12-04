@@ -32,10 +32,16 @@ module Ai
       @generator = generator
     end
 
-    # jpeg: the picture's preview. period: Project#period_look, if written.
-    def call(jpeg:, narration:, period: nil)
+    # jpeg: the picture's preview. period: Project#period_look, if written. look: the picture's look
+    # (Ai::ImageGenerator::LOOKS key or "custom"); told a drawn look, it stops failing whiteboard
+    # sketches for "a plain drawing that lacks detail and realism" (project 51).
+    def call(jpeg:, narration:, period: nil, look: nil)
       prompt = "Narration: #{narration}"
       prompt += period.present? ? "\nPeriod: #{period}" : "\nPeriod: none, the story is set today."
+      if look.present? && !ImageGenerator::PHOTO_LOOKS.include?(look)
+        name = ImageGenerator::LOOKS.fetch(look, "the video's own style")
+        prompt += "\nLook: #{name}, a drawing. Simple lines, flat colour and little detail or realism are its style, never a problem."
+      end
       # High detail: at low detail it passed two of six pictures with the same AK-style rifles it
       # failed in the other four (project 43).
       result = @generator.call(system_prompt: SYSTEM_PROMPT, user_prompt: prompt, temperature: 0, json: true, images: [ jpeg ],

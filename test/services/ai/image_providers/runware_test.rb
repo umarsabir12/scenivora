@@ -145,6 +145,19 @@ class Ai::ImageProviders::RunwareTest < ActiveSupport::TestCase
     assert waits.second.between?(10, 15)
   end
 
+  test "money held for running requests is waited out, not an empty account (project 51)" do
+    held = [ 400, { "errors" => [ { "code" => "insufficientBalance", "message" => "Insufficient available balance. 3.3327 credits " \
+             "are currently reserved for requests in progress, and this request needs 0.1587 credits. Please wait for those " \
+             "requests to complete before submitting another request." } ] } ]
+    http = SequenceHttp.new(held, [ 200, image_body ])
+
+    result = Ai::ImageGenerator.new(provider: "runware", client: http, ffmpeg: FakeFfmpeg.new, wait: ->(_) { })
+                               .call(prompt: "A lighthouse")
+
+    assert_equal "trimmed:".b + JPG, result.image
+    assert_equal 2, http.posts.size
+  end
+
   test "a Runware that stays busy fails after four tries" do
     http = SequenceHttp.new(BUSY)
 

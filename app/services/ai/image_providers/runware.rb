@@ -29,7 +29,16 @@ module Ai
       # 5 at random, so images started together don't all come back at once).
       MAX_ATTEMPTS = 4
       RETRY_SECONDS = 5
-      BUSY_MESSAGE = /temporarily unavailable|high demand|try again|retry/i
+      # "Insufficient available balance. 3.3327 credits are currently reserved for requests in progress":
+      # Runware holds money for every request still running (about $2 for a clip), so a low balance
+      # turns new ones away until those finish (project 51 lost its clip and two AI images that way).
+      BUSY_MESSAGE = /temporarily unavailable|high demand|try again|retry|currently reserved|wait for those requests/i
+
+      # Whether a reply turns the request away for now (busy, or money held for running requests).
+      def self.busy?(status, body)
+        status == 429 || status >= 500 ||
+          Array(body["errors"]).any? { |error| error["message"].to_s.match?(BUSY_MESSAGE) }
+      end
 
       attr_reader :model
 
@@ -70,15 +79,10 @@ module Ai
           loop do
             attempts += 1
             status, body = client.post([ task.merge(taskUUID: SecureRandom.uuid) ])
-            return body unless busy?(status, body) && attempts < MAX_ATTEMPTS
+            return body unless self.class.busy?(status, body) && attempts < MAX_ATTEMPTS
 
             @wait.call(RETRY_SECONDS * attempts + rand(RETRY_SECONDS))
           end
-        end
-
-        def busy?(status, body)
-          status == 429 || status >= 500 ||
-            Array(body["errors"]).any? { |error| error["message"].to_s.match?(BUSY_MESSAGE) }
         end
 
         def trim_border(image)

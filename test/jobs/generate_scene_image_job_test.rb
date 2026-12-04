@@ -41,7 +41,7 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
       @calls = []
     end
 
-    def call(jpeg:, narration:, period: nil)
+    def call(jpeg:, narration:, period: nil, look: nil)
       @calls << { jpeg: jpeg, narration: narration, period: period }
       problem = @problems[[ @calls.size - 1, @problems.size - 1 ].min]
       Ai::AiPictureCheck::Result.new(ok: problem.empty?, problem: problem, total_tokens: 300, cost_usd: BigDecimal("0.0005"))

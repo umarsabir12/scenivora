@@ -72,8 +72,7 @@ module Ai
       text = "#{prompt.strip}\n\n#{rules} #{NO_MARKS}"
       return deep_infra_clip(text, resolution, shape, duration) if spec.provider == DeepInfraVideo::PROVIDER
 
-      task_uuid = SecureRandom.uuid
-      task = { taskType: "videoInference", taskUUID: task_uuid, model: spec.model,
+      task = { taskType: "videoInference", model: spec.model,
                positivePrompt: text, duration: duration,
                outputFormat: "MP4", includeCost: true, deliveryMethod: "async" }
       # With a starting picture some engines take the quality instead of a size (picture_sets_size),
@@ -93,7 +92,7 @@ module Ai
       end
       task[:inputs] = { frameImages: [ "data:#{image_type};base64,#{Base64.strict_encode64(image)}" ] } if image
 
-      _status, body = client.post([ task ])
+      task_uuid, body = submit(task)
       raise_error(body["errors"]) if body["errors"].present?
 
       item = finished_task(task_uuid)
@@ -102,6 +101,20 @@ module Ai
     end
 
     private
+      # Sends the task, trying again while Runware turns it away for now (ImageProviders::Runware.busy?),
+      # each time with a new taskUUID. Returns [the last taskUUID, the last reply's body].
+      def submit(task)
+        attempts = 0
+        loop do
+          attempts += 1
+          task_uuid = SecureRandom.uuid
+          status, body = client.post([ task.merge(taskUUID: task_uuid) ])
+          return [ task_uuid, body ] unless ImageProviders::Runware.busy?(status, body) && attempts < ImageProviders::Runware::MAX_ATTEMPTS
+
+          @wait.call(ImageProviders::Runware::RETRY_SECONDS * attempts)
+        end
+      end
+
       # Text only: DeepInfra's engines here take no starting picture or sound switch. Its own cost
       # when it says, else the list price (DeepInfraVideo::CLIP_PRICES).
       def deep_infra_clip(prompt, resolution, shape, duration)

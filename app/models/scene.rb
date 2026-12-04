@@ -162,6 +162,9 @@ class Scene < ApplicationRecord
                     question\s+marks?|comparisons?|side[-\s]by[-\s]side|split[-\s]screen|title\s+cards?|
                     captions?|visual\s+(?:representation|metaphor)|alongside\s+(?:historical\s+)?accounts|
                     logos?|emblems?|wordmarks?|trademarks?|brand\s+names?|branding|signage|nameplates?|
+                    pay\s?stubs?|payslips?|(?:bank|bill|credit\s+card|account)\s+statements?|statements?\s+showing|receipts?|
+                    invoices?|spreadsheets?|account\s+balances?|(?:screens?|apps?|dashboards?|monitors?)\s+(?:showing|displaying)|
+                    (?:bar|pie|line)\s+(?:charts?|graphs?)|(?:charts?|graphs?)\s+showing|
                     (?:service|military|war)\s+records?|citations?|certificates?|maps?|books?|notebooks?|
                     diar(?:y|ies)|memoirs?|journals?|notes|pages?|covers?|records?\s+of|acts?\s+of\s+parliament)\b/ix
     TEXT_FREE_MOMENT = "The people and place of this moment, with no newspapers, letters, signs or any writing in view:".freeze
@@ -171,8 +174,9 @@ class Scene < ApplicationRecord
     # stick figures standing in an empty frame. A drawing shows a person acting the moment out instead.
     MEDICAL_IMAGE = /\b(?:x-?rays?|mri|ct\s+scans?|scans?|ultrasounds?|radiographs?|imaging)\b/i
     DRAWN_CANNOT_SHOW = Regexp.union(TEXT_SUBJECT, MEDICAL_IMAGE, /\b(?:visual\s+summary|concept|illustrating|showing\s+how)\b/i)
-    PERSON_MOMENT = "One simple scene with a person acting out what this means (holding a stiff neck, walking unsteadily, " \
-                    "stretching, a doctor talking with a patient), with no writing, labels, charts or diagrams anywhere:".freeze
+    PERSON_MOMENT = "One simple scene with a person acting out what this means (holding a stiff neck, looking worried at a " \
+                    "pile of bills, carrying shopping bags, a doctor talking with a patient), with no writing, numbers, labels, " \
+                    "screens, charts or diagrams anywhere:".freeze
 
     # A picture idea showing violence, wounds or the dead. The planner is told never to plan them,
     # but project 42 still asked for "a soldier being hit in the face" and "a pile of corpses". Such a
@@ -199,9 +203,10 @@ class Scene < ApplicationRecord
     # with scribbled pseudo-words.
     WRITING_CLAUSE = /,?\s*(?:with|showing|that says|saying|reading|listing)\s+[^,.;]*?\b(?:written|writing|words?|text|labels?|
                       messages?|reminders?|formulas?|equations?|quotes?|slogans?|titles?|captions?|notes?)\b[^,.;]*/ix
+    # "A bar chart" became "a bar simple drawing" (project 51) before the chart's kind was swapped with it.
     WRITING_SWAPS = { /\b(?:hand)?written\b/i => "blank", /\b(?:labell?ed)\b/i => "plain",
-                      /\ban?\s+(?:animated\s+)?(?:diagram|chart|graph|infographic)\b/i => "a simple drawing",
-                      /\b(?:animated\s+)?(?:diagram|chart|graph|infographic)\b/i => "simple drawing",
+                      /\ban?\s+(?:animated\s+)?(?:(?:bar|pie|line|flow)\s+)?(?:diagram|chart|graph|infographic)\b/i => "a simple drawing",
+                      /\b(?:animated\s+)?(?:(?:bar|pie|line|flow)\s+)?(?:diagram|chart|graph|infographic)\b/i => "simple drawing",
                       /\b(?:formula|equation)\b/i => "idea" }.freeze
 
     def without_writing(intent)

@@ -71,6 +71,27 @@ class Ai::VideoGeneratorTest < ActiveSupport::TestCase
     assert_equal [ "runware", "bfl:flux@3-video", "video/mp4" ], [ result.provider, result.model, result.content_type ]
   end
 
+  test "a clip turned away while money is held for running requests is sent again (project 51)" do
+    http = SequenceHttp.new
+    def http.post(tasks)
+      @posts << tasks
+      if @posts.size == 1
+        return [ 400, { "errors" => [ { "message" => "Insufficient available balance. 3.3327 credits are currently reserved " \
+                                                       "for requests in progress, and this request needs 2 credits." } ] } ]
+      end
+      return [ 200, { "data" => [ { "taskType" => "videoInference" } ] } ] if @posts.size == 2
+
+      uuid = @posts.second.first[:taskUUID]
+      [ 200, { "data" => [ { "taskUUID" => uuid, "status" => "success", "videoURL" => "https://vm.runware.ai/clip.mp4", "cost" => 0.06 } ] } ]
+    end
+
+    result = call(generator(http))
+
+    assert_equal 2, http.posts.count { |tasks| tasks.first[:taskType] == "videoInference" }
+    assert_not_equal http.posts.first.first[:taskUUID], http.posts.second.first[:taskUUID]
+    assert_equal BigDecimal("0.06"), result.cost_usd
+  end
+
   test "a starting picture is sent as the first frame, and sound can be switched off" do
     http = http_finishing_after(0)
 

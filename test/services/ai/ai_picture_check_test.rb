@@ -39,6 +39,16 @@ class Ai::AiPictureCheckTest < ActiveSupport::TestCase
     assert_includes generator.args[:system_prompt].squish, "Never reject a picture for being a loose, symbolic or simple fit"
   end
 
+  test "a drawn look is named, so a plain sketch isn't failed for lacking realism (project 51); a photo look isn't" do
+    generator = FakeGenerator.new({ ok: true }.to_json)
+    Ai::AiPictureCheck.new(generator: generator).call(jpeg: "jpeg", narration: "An old apartment feels fine.", look: "whiteboard")
+    assert_includes generator.args[:user_prompt], "Look: Whiteboard sketch, a drawing."
+    assert_includes generator.args[:user_prompt], "never a problem"
+
+    Ai::AiPictureCheck.new(generator: generator).call(jpeg: "jpeg", narration: "An old apartment feels fine.", look: "photo")
+    assert_not_includes generator.args[:user_prompt], "Look:"
+  end
+
   test "says what is wrong with a bad one" do
     result, = check({ ok: false, problem: "  a modern assault rifle  " })
 

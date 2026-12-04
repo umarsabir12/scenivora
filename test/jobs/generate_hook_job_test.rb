@@ -46,7 +46,7 @@ class GenerateHookJobTest < ActiveJob::TestCase
       @calls = 0
     end
 
-    def call(jpeg:, narration:, period: nil)
+    def call(jpeg:, narration:, period: nil, look: nil)
       @calls += 1
       Ai::AiPictureCheck::Result.new(ok: @problem.empty?, problem: @problem, total_tokens: 300, cost_usd: BigDecimal("0.0014"))
     end

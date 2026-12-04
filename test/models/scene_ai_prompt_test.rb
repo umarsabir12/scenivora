@@ -72,6 +72,28 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     assert scene({ "visual_intent" => "An MRI scan of the neck." }, text: narration).suggested_ai_prompt.start_with?("An MRI scan of the neck.")
   end
 
+  test "paystubs, statements, app screens and charts are writing: a drawing shows a person instead (project 51)" do
+    @project.update!(settings: @project.settings.merge("ai_look" => "whiteboard", "image_mode" => "ai_all"))
+    narration = "That paystub shows more income, but spending rises right beside it."
+    [ "Close-up of a paystub with an arrow pointing to the increased income amount",
+      "Close-up of a smartphone showing a bank account balance on a banking app",
+      "Close-up of a monthly bill statement showing housing expenses",
+      "Close-up of a laptop screen displaying a budgeting spreadsheet",
+      "Close-up of a bar chart showing housing, transport, and dining expenses" ].each do |idea|
+      prompt = scene({ "visual_intent" => idea }, text: narration).suggested_ai_prompt
+
+      assert prompt.start_with?(Scene::PERSON_MOMENT), idea
+    end
+    assert scene({ "visual_intent" => "Close-up of a hand holding shiny new car keys" }, text: narration)
+      .suggested_ai_prompt.start_with?("Close-up of a hand holding shiny new car keys")
+  end
+
+  test "a chart's kind goes with it when a drawing's writing is swapped out" do
+    @project.update!(settings: @project.settings.merge("ai_look" => "whiteboard", "image_mode" => "ai_all"))
+
+    assert_equal "A simple drawing of rising costs.", scene({}).send(:without_writing, "A bar chart of rising costs.")
+  end
+
   test "the shot leads; a story set in the past adds only its short era tag, not the narration (project 47)" do
     @project.update!(settings: @project.settings.merge("period_look" => "England, 1936. Anyone in view wears dark suits. Nothing modern."))
     prompt = scene({ "visual_intent" => "Show a vintage radio setup, symbolizing Edward's broadcast." },
