@@ -11,12 +11,6 @@
   <%= link_to root_path, class: "md:hidden", aria: { label: "Scenivora home" } do %><%= render "layouts/logo", size: "1.1rem" %><% end %>
 
   <div class="ml-auto flex items-center gap-4">
-    <%= link_to credits_path, class: "hidden items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-sm text-zinc-200 hover:bg-white/10 sm:flex", title: "Credit balance" do %>
-      <span class="text-[#f0b95a]" aria-hidden="true">&#9889;</span>
-      <span data-testid="credits-balance"><%= number_with_delimiter(current_user.credits_balance) %></span>
-      <span class="text-zinc-500">credits</span>
-    <% end %>
-
     <details class="relative">
       <summary class="flex cursor-pointer list-none items-center gap-2 rounded-full p-1 pr-2 hover:bg-white/5">
         <span class="flex size-8 items-center justify-center rounded-full bg-[#f0b95a] text-sm font-semibold text-zinc-950">

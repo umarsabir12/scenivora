@@ -36,6 +36,8 @@ class UsersRegistrationsControllerTest < ActionDispatch::IntegrationTest
     get root_url
 
     assert_response :success
-    assert_select "[data-testid='credits-balance']", text: "0"
+    # Only the sidebar shows it; the top bar has no balance.
+    assert_select "#sidebar [data-testid='credits-balance']", text: "0"
+    assert_select "header [data-testid='credits-balance']", count: 0
   end
 end
