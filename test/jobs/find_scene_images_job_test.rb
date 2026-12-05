@@ -1015,6 +1015,16 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
     assert @project.reload.scenes.first.selected_image.video?
   end
 
+  test "category footage must name the article or the scene's subject: a company's category holds its railway (project 50)" do
+    trains = video("salmon-bay", title: "Seattle — Freight train moves across the Salmon Bay Bridge")
+    videos = FakeVideoSearch.new(videos: [ trains ])
+    planner = FakePlanner.new(beat_articles: { 1 => [ "Berkshire Hathaway" ] })
+
+    run_job(planner: planner, videos: videos, categories: FakeCategories.new(videos: { "Berkshire Hathaway" => %(deepcategory:"Berkshire Hathaway") }))
+
+    assert @project.reload.scenes.first.images.none?(&:video?), "no train footage"
+  end
+
   test "a library picture is still used only once per video" do
     portrait = article_picture("Tesla_portrait", description: "Portrait of Nikola Tesla")
     planner = FakePlanner.new(articles: [ "Nikola Tesla" ], queries: [ "Tesla portrait" ], subject_type: "historical_event")

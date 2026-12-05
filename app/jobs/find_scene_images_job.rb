@@ -606,13 +606,18 @@ class FindSceneImagesJob < ApplicationJob
       ENV["PIXABAY_API_KEY"].presence
     end
 
+    # The category search reaches every subcategory, so a clip's title must name the article or share
+    # words with one of the scene's queries: Berkshire Hathaway's category holds its railway, and project
+    # 50 offered freight trains in Seattle for scenes about Warren Buffett.
     def category_videos(scene)
+      queries = [ scene.search_query, *scene.plan["search_queries"] ].compact_blank
       Array(scene.plan["articles"]).each do |article|
         query = @article_images&.video_query(article)
         next unless query
 
-        videos = Media::CommonsVideoSearch.new.search(query, limit: MAX_VIDEOS)
-        return videos if videos.any?
+        videos = Media::CommonsVideoSearch.new.search(query, limit: MAX_VIDEOS * 3)
+                                          .select { |video| [ article, *queries ].any? { |words| relevant_title?(video.title, words) } }
+        return videos.first(MAX_VIDEOS) if videos.any?
       rescue Media::Error => e
         Rails.logger.warn("Category video search failed for scene #{scene.id}: #{e.message}")
       end

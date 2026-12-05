@@ -57,6 +57,8 @@ class Ai::ImageVerifierTest < ActiveSupport::TestCase
     assert_includes generator.args[:user_prompt], "Suggested picture: The Wright Flyer taking off in 1903"
     assert_includes generator.args[:user_prompt], "B: [image] Memorial 2013 (taken 1903)"
     assert_includes generator.args[:system_prompt], "Judge by the narration"
+    assert_includes generator.args[:system_prompt].squish, "a baby or childhood photo never fits a scene about their adult life"
+    assert_includes generator.args[:system_prompt].squish, "shows another country than the scene's own place"
   end
 
   test "no choice means no candidate fits" do

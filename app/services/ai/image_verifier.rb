@@ -44,7 +44,11 @@ module Ai
       - it has a large watermark, burned-in subtitles or channel branding;
       - it is graphic or disturbing;
       - it is blurry, tiny or badly damaged;
-      - it has visible text (map labels, captions, signs) in a language other than English.
+      - it has visible text (map labels, captions, signs) in a language other than English;
+      - it shows a real person at a clearly different age than the scene's moment: a baby or childhood
+        photo never fits a scene about their adult life, nor an old man's photo a scene about his youth;
+      - it shows another country than the scene's own place: a factory in Italy or a mill in England is
+        not a company's mill in Massachusetts, however alike they look.
       A symbolic picture is fine only when the scene itself is about an idea rather than a specific
       moment, and it must still fit the scene's era. When the scene is about lasting effects or today,
       a modern photo of the subject is right. A scene set in a real place may show that same place's
