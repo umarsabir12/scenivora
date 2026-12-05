@@ -37,6 +37,8 @@ class Ai::AiPictureCheckTest < ActiveSupport::TestCase
     assert_includes generator.args[:user_prompt], "Period: none, the story is set today."
     assert_includes generator.args[:system_prompt], "modern people, clothes and places are right"
     assert_includes generator.args[:system_prompt].squish, "Never reject a picture for being a loose, symbolic or simple fit"
+    # Project 52's Keynes sketch was flagged as "image of a real person".
+    assert_includes generator.args[:system_prompt].squish, "never reject a picture for showing a real or famous person"
   end
 
   test "a drawn look is named, so a plain sketch isn't failed for lacking realism (project 51); a photo look isn't" do

@@ -443,8 +443,8 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
 
     get project_scenes_url(@project, scene: scene.id, source: "ai")
 
-    assert_select "#swap textarea[name=prompt]", text: /\AOne simple scene with a person acting out what this means/
-    assert_select "#swap textarea[name=prompt]", text: /bill statement/, count: 0
+    assert_select "#swap textarea[name=prompt]", text: /\A#{Regexp.escape(Scene::DRAWN_MOMENT)} Close-up of (?:#{Scene::DRAWN_MONEY.map { Regexp.escape(_1) }.join("|")})\z/
+    assert_select "#swap textarea[name=prompt]", text: /bill statement|Housing costs/, count: 0
   end
 
   test "the AI tab shows progress while generating and the refund note after a failure" do

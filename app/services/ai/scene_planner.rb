@@ -79,6 +79,9 @@ module Ai
         "the context of": an image model can't draw an idea.
       - Vary the shots: mostly close-ups and medium shots of one person, hands, an object or a room. At
         most one wide shot in any three beats, and a crowd only when the narration is about many people.
+        People talking, discussing or explaining at most twice in the whole video: show the thing they
+        talk about instead (for a bigger mortgage, keys to a large house; for a raise, coins dropping
+        into a jar).
       - Do not use the same subject_type for more than 3 beats in a row.
       - Depiction of revered religious figures: use "no_figure" for any scene that involves a prophet
         (for example the Prophet Muhammad, Jesus or Moses): they must not be shown in any form. Use

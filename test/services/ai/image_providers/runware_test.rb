@@ -51,6 +51,15 @@ class Ai::ImageProviders::RunwareTest < ActiveSupport::TestCase
 
   JPG = "\xFF\xD8\xFF fake bytes".b
 
+  # The default model, whatever .env picks for the app (RUNWARE_IMAGE_MODEL).
+  setup do
+    @env_model = ENV.delete("RUNWARE_IMAGE_MODEL")
+  end
+
+  teardown do
+    ENV["RUNWARE_IMAGE_MODEL"] = @env_model if @env_model
+  end
+
   def image_body(cost: 0.0006)
     { "data" => [ { "taskType" => "imageInference", "imageBase64Data" => Base64.strict_encode64(JPG), "cost" => cost } ] }
   end

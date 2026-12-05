@@ -20,8 +20,9 @@ module Ai
       - wounds, blood, bodies or graphic violence;
       - badly malformed people (extra limbs, melted faces) or a picture with no clear subject.
       Never reject a picture for being a loose, symbolic or simple fit to the narration, or for being a
-      plain drawing in its style. Do not judge whether a real person looks like themselves, and do not
-      reject for small details.
+      plain drawing in its style. Real, named people may be shown, faces included: never reject a
+      picture for showing a real or famous person, and do not judge whether they look like themselves.
+      Do not reject for small details.
 
       Return only JSON:
       {"ok": true | false,

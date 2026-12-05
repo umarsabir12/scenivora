@@ -18,6 +18,12 @@ class ScriptWriter
       shot of the video, shown with one picture: one or two sentences, about 15 to 35 words, about
       one subject.
     - No titles, headings, scene directions, camera notes, sound cues, speaker labels, timestamps, or markdown.
+    - Never a chart, graph, spreadsheet, table, icon, diagram or screen: the pictures can't show one,
+      so tell the idea through people, places and things instead.
+    - Narrate to the viewer; never direct the picture: no "Now look at", "Picture", "Imagine a",
+      "Start with", "Here we see" or "This shows".
+    - Name a thing in full the first time, then call it something short ("the upgraded 4-bedroom
+      house", then "the new house"); never repeat a long name word for word.
     - Match the requested tone.
   PROMPT
 

@@ -54,7 +54,7 @@ module Ai
       {"facts": [{"fact": "<a short fact with its date>",
                   "sources": ["<the full URL of each page you read that states it>"]}],
        "articles": ["<up to 12 exact English Wikipedia article titles about the topic's subjects>"],
-       "visual_subjects": [{"name": "<a concrete thing a viewer could be shown>",
+       "visual_subjects": [{"name": "<a concrete thing a viewer could be shown: a person, place, building, vehicle or everyday object; never a chart, graph, spreadsheet, table, icon, diagram, illustration or screen>",
                             "kind": "person" | "place" | "ship" | "building" | "object" | "document" | "event",
                             "article": "<its exact Wikipedia article title, or null>",
                             "year": "<the year that matters for this video, or null>"}],
@@ -220,9 +220,17 @@ module Ai
         { "status" => check["status"].presence_in(STORY_STATUSES) || "verified", "note" => check["note"].to_s.squish.first(300) }
       end
 
+      # A graphic isn't something to show: project 52's research listed "Monthly budget spreadsheet",
+      # "Graph of consumption vs. disposable income", "Icons for recurring costs" and "Stacked bar
+      # showing raise split", the script named one in every paragraph ("A stacked bar showing ... makes
+      # the idea simple"), and the pictures came out covered in writing.
+      GRAPHIC = /\b(?:charts?|graphs?|spreadsheets?|tables?\s+(?:of|showing)|icons?|diagrams?|illustrations?|infographics?|
+                  stacked\s+bars?|bar\s+(?:charts?|graphs?)|screens?\s+(?:showing|displaying)|slides?)\b/ix
+
       def subjects_from(list)
         Array(list).filter_map do |subject|
           next unless subject.is_a?(Hash) && subject["name"].to_s.squish.present?
+          next if subject["name"].to_s.match?(GRAPHIC)
 
           { "name" => subject["name"].to_s.squish, "kind" => subject["kind"].presence_in(KINDS) || "object",
             "article" => subject["article"].to_s.squish.presence, "year" => subject["year"].to_s.squish.presence }

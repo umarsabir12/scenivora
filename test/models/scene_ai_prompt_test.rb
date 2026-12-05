@@ -57,22 +57,22 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     assert_equal "Focus on Kollaa.", @project.instructions
   end
 
-  test "a drawn look shows a person acting out what it can't draw: scans, X-rays, infographics (project 46)" do
+  test "a drawn look shows what it can't draw with people and things, never the narration: scans, X-rays, infographics (project 46)" do
     @project.update!(settings: @project.settings.merge("ai_look" => "stickman", "image_mode" => "ai_all"))
     narration = "The danger sign is an MRI showing canal narrowing."
     [ "A labeled cervical X-ray highlighting areas of wear.", "An MRI scan showing canal narrowing in the cervical spine.",
       "An infographic explaining cervical spondylosis.", "A visual summary of a graded movement plan." ].each do |idea|
       prompt = scene({ "visual_intent" => idea }, text: narration).suggested_ai_prompt
 
-      assert prompt.start_with?(Scene::PERSON_MOMENT), idea
-      assert_includes prompt, narration
+      assert prompt.start_with?(Scene::DRAWN_MOMENT), idea
+      assert_not_includes prompt, narration, "FLUX 3 Klein wrote the narration out on the picture (project 52)"
     end
 
     @project.update!(settings: @project.settings.merge("ai_look" => "photo", "image_mode" => "real_first"))
     assert scene({ "visual_intent" => "An MRI scan of the neck." }, text: narration).suggested_ai_prompt.start_with?("An MRI scan of the neck.")
   end
 
-  test "paystubs, statements, app screens and charts are writing: a drawing shows a person instead (project 51)" do
+  test "paystubs, statements, app screens and charts are writing: a drawing shows money things instead (projects 51, 52)" do
     @project.update!(settings: @project.settings.merge("ai_look" => "whiteboard", "image_mode" => "ai_all"))
     narration = "That paystub shows more income, but spending rises right beside it."
     [ "Close-up of a paystub with an arrow pointing to the increased income amount",
@@ -82,8 +82,18 @@ class SceneAiPromptTest < ActiveSupport::TestCase
       "Close-up of a bar chart showing housing, transport, and dining expenses" ].each do |idea|
       prompt = scene({ "visual_intent" => idea }, text: narration).suggested_ai_prompt
 
-      assert prompt.start_with?(Scene::PERSON_MOMENT), idea
+      assert prompt.start_with?(Scene::DRAWN_MOMENT), idea
+      assert_no_match(/paystub|statement|screen|spreadsheet|chart|showing|displaying|shopping bags|doctor/i,
+                      prompt.delete_prefix(Scene::DRAWN_MOMENT), idea)
+      assert_not_includes prompt, narration
     end
+    # Project 52's planner shots, each now one drawable thing.
+    assert_match(/\AClose-up of a worker's hand holding (?:#{Scene::DRAWN_MONEY.map { Regexp.escape(_1) }.join("|")})\z/,
+                 scene({ "visual_intent" => "Close-up of a worker's hand holding a paystub with a highlighted raise amount" }, text: narration)
+                   .suggested_ai_prompt.delete_prefix("#{Scene::DRAWN_MOMENT} "))
+    assert_equal "Close-up of stacks of coins of different heights",
+                 scene({ "visual_intent" => "Close-up of a graph showing the relationship between consumption and disposable income" })
+                   .suggested_ai_prompt.delete_prefix("#{Scene::DRAWN_MOMENT} ")
     assert scene({ "visual_intent" => "Close-up of a hand holding shiny new car keys" }, text: narration)
       .suggested_ai_prompt.start_with?("Close-up of a hand holding shiny new car keys")
   end
@@ -167,7 +177,7 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     assert_not_includes prompt, "emu war", "quoted words stay out"
 
     @project.update!(settings: @project.settings.merge("ai_look" => "stickman", "image_mode" => "ai_all"))
-    assert scene({ "visual_intent" => "A telegram from the front" }).suggested_ai_prompt.start_with?(Scene::PERSON_MOMENT)
+    assert scene({ "visual_intent" => "A telegram from the front" }).suggested_ai_prompt.start_with?(Scene::DRAWN_MOMENT)
   end
 
   test "graphics, timelines, montages and comparisons show the moment instead (project 37's garbled pictures)" do

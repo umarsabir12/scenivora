@@ -72,6 +72,8 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
         { name: "HMS Calypso", kind: "ship", article: "HMS Calypso (D61)", year: "1922" },
         { name: "Orange crate cot", kind: "furniture", article: "Made Up Crate", year: nil },
         { name: "hms calypso", kind: "ship" },
+        { name: "Monthly budget spreadsheet (showing mortgage lines)", kind: "document" },
+        { name: "Stacked bar showing raise split into spent vs saved", kind: "object" },
         "not a hash"
       ],
       uncertain: [ "That he was hidden as cargo is a later embellishment." ],
@@ -106,7 +108,7 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
     ENV["OPENAI_RESEARCH_MODEL"] = previous
   end
 
-  test "keeps facts and subjects, and only real article titles" do
+  test "keeps facts and subjects (never charts, graphs or spreadsheets: project 52), and only real article titles" do
     result, = research
 
     assert_equal [ "Philip was born at Mon Repos, Corfu, on 10 June 1921.", "HMS Calypso evacuated the family in December 1922." ],

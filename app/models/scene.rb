@@ -85,7 +85,7 @@ class Scene < ApplicationRecord
     intent = concrete(plan["visual_intent"])
     return with_context(without_quotes(text)) if intent.blank?
     return with_context("#{CALM_MOMENT} #{without_quotes(text)}") if intent.match?(VIOLENT_SUBJECT)
-    return "#{PERSON_MOMENT} #{without_quotes(text)}" if drawn_look? && intent.match?(DRAWN_CANNOT_SHOW)
+    return "#{DRAWN_MOMENT} #{drawable(intent)}" if drawn_look? && intent.match?(DRAWN_CANNOT_SHOW)
     return with_context("#{TEXT_FREE_MOMENT} #{without_quotes(text)}") if intent.match?(TEXT_SUBJECT)
     return without_writing(intent) if drawn_look?
 
@@ -171,12 +171,39 @@ class Scene < ApplicationRecord
 
     # What a drawn look can't show: writing and graphics (TEXT_SUBJECT), scans and X-rays. Project 46's
     # stickman explainer asked for "a labeled cervical X-ray", "an MRI scan" and "an infographic", and got
-    # stick figures standing in an empty frame. A drawing shows a person acting the moment out instead.
+    # stick figures standing in an empty frame. A drawing shows the idea with people and things instead,
+    # from the shot with those words taken out. Never from the narration: FLUX 3 Klein wrote it out on
+    # the picture word for word (project 52, 13 of 28 scenes). And no examples to copy: given "carrying
+    # shopping bags, a doctor talking with a patient", it drew the same woman with shopping bags and a
+    # man in a white coat in 8 scenes.
     MEDICAL_IMAGE = /\b(?:x-?rays?|mri|ct\s+scans?|scans?|ultrasounds?|radiographs?|imaging)\b/i
-    DRAWN_CANNOT_SHOW = Regexp.union(TEXT_SUBJECT, MEDICAL_IMAGE, /\b(?:visual\s+summary|concept|illustrating|showing\s+how)\b/i)
-    PERSON_MOMENT = "One simple scene with a person acting out what this means (holding a stiff neck, looking worried at a " \
-                    "pile of bills, carrying shopping bags, a doctor talking with a patient), with no writing, numbers, labels, " \
-                    "screens, charts or diagrams anywhere:".freeze
+    DRAWN_CANNOT_SHOW = Regexp.union(TEXT_SUBJECT, MEDICAL_IMAGE, /\b(?:visual\s+summary|concept|illustrating|showing\s+how)\b/i,
+                                     /\b(?:bills?|polic(?:y|ies)|tax\s+forms?|graphs?|charts?|icons?)\b/i)
+    DRAWN_MOMENT = "One simple drawing that shows this with people, objects and actions, with no writing, numbers, " \
+                   "labels, paper, screens, charts or diagrams anywhere:".freeze
+    # Words that describe the paper itself ("monthly budget", "home insurance policy"), not where it is
+    # or who holds it, so the swap keeps "Close-up of" and "a worker's hand holding".
+    DESCRIBING = "(?!(?:of|on|in|at|with|from|holding|holds|reading|over|under|beside|by)\\b)".freeze
+    # The things in a shot that are writing, swapped for something a drawing can show: "Close-up of a
+    # computer screen displaying a monthly budget spreadsheet" becomes "Close-up of a pile of coins".
+    # Paper becomes one of these (by scene, so a run of paperwork scenes doesn't all draw the same thing),
+    # a chart stacks of coins.
+    DRAWN_MONEY = [ "a pile of coins", "a piggy bank", "a worn leather wallet", "a glass jar of coins", "a set of house keys",
+                    "a small cardboard house" ].freeze
+    PAPER = /\b(?:an?\s+|the\s+|various\s+)?(?:#{DESCRIBING}[\w'-]+\s+){0,3}?(?:spreadsheets?|statements?|bills?|invoices?|receipts?|
+              pay\s?stubs?|payslips?|documents?|forms?|letters?|newspapers?|books?|notebooks?|pages?)\b/ix
+    GRAPHIC = /\b(?:an?\s+|the\s+)?(?:#{DESCRIBING}[\w'-]+\s+){0,3}?(?:charts?|graphs?|infographics?|diagrams?|icons?|timelines?)\b/i
+    SCREEN = /\b(?:an?\s+|the\s+)?(?:computer\s+|phone\s+|laptop\s+|tv\s+)?(?:screens?|monitors?|apps?|dashboards?)\s+(?:showing|displaying|of)\s+/i
+    # What the writing says: "showing the relationship between...", "with a highlighted raise amount".
+    WHAT_IT_SAYS = /\s+(?:showing|displaying|highlighting|illustrating|listing|with\s+(?:an?\s+)?highlighted)\b[^,.;]*/i
+
+    def drawable(intent)
+      shot = intent.to_s.gsub(SCREEN, "").gsub(GRAPHIC, "stacks of coins of different heights")
+      money = DRAWN_MONEY[position.to_i % DRAWN_MONEY.size]
+      # "a monthly bill statement" is two paper words, one thing.
+      shot = shot.gsub(PAPER, money).gsub(/#{Regexp.escape(money)}(?:\s+#{Regexp.escape(money)})+/, money).gsub(WHAT_IT_SAYS, "")
+      without_writing(shot.squish)
+    end
 
     # A picture idea showing violence, wounds or the dead. The planner is told never to plan them,
     # but project 42 still asked for "a soldier being hit in the face" and "a pile of corpses". Such a

@@ -109,6 +109,11 @@ class ScriptWriterTest < ActiveSupport::TestCase
     assert_includes generator.received[:system_prompt], "first 15 seconds"
     assert_includes generator.received[:system_prompt], "Plain narration text only"
     assert_includes generator.received[:system_prompt].squish, "Each paragraph is one shot of the video"
+    # Project 52 narrated "A stacked bar showing ... makes the idea simple" and "Now look at a monthly
+    # budget spreadsheet", and said "the upgraded 4-bedroom suburban house" six times.
+    assert_includes generator.received[:system_prompt].squish, "Never a chart, graph, spreadsheet, table, icon, diagram or screen"
+    assert_includes generator.received[:system_prompt].squish, "never direct the picture: no \"Now look at\""
+    assert_includes generator.received[:system_prompt].squish, "never repeat a long name word for word"
     assert_includes generator.received[:user_prompt], "The hidden engineering of suspension bridges"
     assert_includes generator.received[:user_prompt], "Tone: dramatic"
     assert_includes generator.received[:user_prompt], "4 minutes (about 620 words)"
