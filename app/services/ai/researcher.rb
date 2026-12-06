@@ -8,23 +8,25 @@ module Ai
     # story_check: whether the brief's own story holds up: { "status" => "verified" | "attributed" | "unverified", "note" }.
     # check: how the facts were checked: { "checked", "articles", "confirmed", "corrected", "unconfirmed" }.
     # check_cost_usd / check_tokens: the fact check's call, recorded apart from the research.
+    # niche: the ResearchNiche key it searched. sources: how many of the facts' sources came from each
+    # search site, and from sites outside the list ("outside"), which never count towards a fact.
+    # niche_cost_usd: the niche picker's call.
     Research = Data.define(:facts, :articles, :visual_subjects, :uncertain, :story_check, :total_tokens, :cost_usd,
-                           :searches, :dropped_articles, :check, :check_tokens, :check_cost_usd) do
+                           :searches, :dropped_articles, :check, :check_tokens, :check_cost_usd, :niche, :sources, :niche_cost_usd) do
       def initialize(story_check: { "status" => "verified", "note" => "" }, check: { "checked" => false }, check_tokens: 0,
-                     check_cost_usd: 0, **rest)
+                     check_cost_usd: 0, niche: ResearchNiche::GENERAL, sources: {}, niche_cost_usd: 0, **rest)
         super
       end
 
       def to_settings(key)
         { "key" => key, "facts" => facts, "articles" => articles, "visual_subjects" => visual_subjects, "uncertain" => uncertain,
-          "story_check" => story_check, "check" => check }
+          "story_check" => story_check, "check" => check, "niche" => niche, "sources" => sources }
       end
     end
 
-    # Wikipedia first. The news and reference sites cover what Wikipedia leaves out, above all what
-    # people said in interviews, so a story the subject told can be attributed rather than dropped.
-    DOMAINS = %w[en.wikipedia.org britannica.com bbc.com bbc.co.uk theguardian.com reuters.com apnews.com nytimes.com
-                 washingtonpost.com npr.org espn.com smithsonianmag.com nationalgeographic.com history.com].freeze
+    # Wikipedia first, then the video's niche sites (ResearchNiche, picked by Ai::NichePicker): at most 10,
+    # all fitting the topic. One list of 14 news and history sites for every video researched a finance
+    # Short on ESPN and History.com and kept 7 facts (project 50).
     STORY_STATUSES = %w[verified attributed unverified].freeze
     # A small model with a few searches is enough to gather facts and article titles: about $0.05
     # a video, against $0.40 with gpt-5.5. OPENAI_RESEARCH_MODEL overrides it.
@@ -85,11 +87,12 @@ module Ai
     end
 
     def initialize(generator: Ai::ResearchGenerator.new(model: Researcher.model), titles: Media::WikipediaTitles.new,
-                   texts: Media::WikipediaText.new, checker: Ai::FactChecker.new)
+                   texts: Media::WikipediaText.new, checker: Ai::FactChecker.new, picker: Ai::NichePicker.new)
       @generator = generator
       @titles = titles
       @texts = texts
       @checker = checker
+      @picker = picker
     end
 
     # Identifies "this brief": research is reused while the brief and instructions stay the same.
@@ -102,8 +105,10 @@ module Ai
     end
 
     def call(project)
-      response = @generator.call(instructions: PROMPT, input: input_for(project), domains: DOMAINS, max_searches: MAX_SEARCHES,
-                                 effort: "low")
+      picked = @picker.call(brief: [ project.prompt, project.instructions ].compact_blank.join(". "), video_type: project.video_type.name)
+      @niche = picked.niche
+      response = @generator.call(instructions: PROMPT, input: input_for(project), domains: @niche.search_domains,
+                                 max_searches: MAX_SEARCHES, effort: "low")
       data = parse_json(response.text)
       articles, subjects, dropped = with_real_articles(strings(data["articles"], MAX_ARTICLES), subjects_from(data["visual_subjects"]))
       facts = facts_from(data["facts"])
@@ -112,7 +117,8 @@ module Ai
       Research.new(facts: confirmed, articles: articles, visual_subjects: subjects,
                    uncertain: strings(data["uncertain"], MAX_UNCERTAIN) + unconfirmed, story_check: story_check_from(data["story_check"]),
                    total_tokens: response.total_tokens, cost_usd: response.cost_usd, searches: response.searches,
-                   dropped_articles: dropped, check: check, check_tokens: cost.total_tokens, check_cost_usd: cost.cost_usd)
+                   dropped_articles: dropped, check: check, check_tokens: cost.total_tokens, check_cost_usd: cost.cost_usd,
+                   niche: @niche.key, sources: tally(facts), niche_cost_usd: picked.cost_usd)
     end
 
     private
@@ -186,16 +192,17 @@ module Ai
 
       # Distinct publishers among the sources, counting only the sites research may search.
       def independent_sources(urls)
-        urls.filter_map do |url|
-          host = URI.parse(url).host.to_s.delete_prefix("www.")
-          SAME_SOURCE.fetch(host, host) if DOMAINS.include?(host)
-        rescue URI::InvalidURIError
-          nil
-        end.uniq.size
+        urls.filter_map { |url| @niche.site_for(url) }.map { |site| SAME_SOURCE.fetch(site, site) }.uniq.size
+      end
+
+      # How many of the facts' sources came from each search site, and from elsewhere ("outside").
+      def tally(facts)
+        facts.flat_map(&:sources).map { |url| @niche.site_for(url) || "outside" }.tally
       end
       def input_for(project)
         type = project.video_type
-        lines = [ "Video type: #{type.name}. #{type.research}", "Brief: #{project.prompt}" ]
+        lines = [ "Video type: #{type.name}. #{type.research}", "Brief: #{project.prompt}",
+                  "Niche: #{@niche.name}. Search only these sites: #{@niche.search_domains.join(", ")}." ]
         lines << "The creator's instructions: #{project.instructions}" if project.instructions.present?
         lines << "Target length: #{project.target_length_minutes} minutes"
         lines.join("\n")

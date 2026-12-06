@@ -1,0 +1,54 @@
+# The sites research may search, by niche (ResearchNiche, Ai::NichePicker). Every video searches the
+# base sites plus its niche's, so at most 10: fewer, fitting sites keep the facts clean (2026-12-07,
+# after a finance video was researched on ESPN and History.com and kept 7 facts). A niche has at most
+# 5 sites; "general" is the fallback when no niche fits or the picker fails.
+#
+#   key:         stored on the research; don't rename one that's been used
+#   name:        shown to the user
+#   description: what belongs in it, for the picker
+#   domains:     sites without "www."; a site's subdomains count too (nih.gov covers ncbi.nlm.nih.gov)
+
+base:
+  domains: [en.wikipedia.org, britannica.com, reuters.com, apnews.com, bbc.com]
+
+niches:
+  - key: finance
+    name: Money & business
+    description: personal finance, investing, markets, companies, the economy, jobs, housing costs, taxes
+    domains: [investopedia.com, sec.gov, federalreserve.gov, bls.gov, cnbc.com]
+  - key: health
+    name: Health & body
+    description: the body, medicine, illness, fitness, exercise, diet, sleep, mental health
+    domains: [nih.gov, cdc.gov, who.int, mayoclinic.org, nhs.uk]
+  - key: history
+    name: History & biography
+    description: past events, wars, empires, famous people's lives, religions and their history, inventions of the past
+    domains: [smithsonianmag.com, nationalgeographic.com, history.com, loc.gov, nationalarchives.gov.uk]
+  - key: science
+    name: Science, space & technology
+    description: physics, chemistry, space, astronomy, technology, computers, AI, engineering, inventions today
+    domains: [nasa.gov, nature.com, scientificamerican.com, newscientist.com, space.com]
+  - key: nature
+    name: Nature & animals
+    description: animals, plants, oceans, weather, climate, natural disasters, the environment
+    domains: [nationalgeographic.com, worldwildlife.org, noaa.gov, iucnredlist.org, smithsonianmag.com]
+  - key: sports
+    name: Sports
+    description: athletes, teams, matches, the Olympics, football, cricket, boxing, motorsport
+    domains: [espn.com, olympics.com, fifa.com, icc-cricket.com, theguardian.com]
+  - key: crime
+    name: True crime & mysteries
+    description: crimes, trials, scams, disappearances, unsolved cases, strange events
+    domains: [fbi.gov, justice.gov, theguardian.com, nytimes.com, smithsonianmag.com]
+  - key: entertainment
+    name: Film, music & celebrities
+    description: movies, TV, music, games, celebrities, internet culture
+    domains: [variety.com, hollywoodreporter.com, rollingstone.com, billboard.com, theguardian.com]
+  - key: travel
+    name: Places & travel
+    description: countries, cities, landmarks, cultures, food around the world, geography
+    domains: [nationalgeographic.com, unesco.org, lonelyplanet.com, cia.gov, smithsonianmag.com]
+  - key: general
+    name: General
+    description: anything that fits no other niche
+    domains: [theguardian.com, nytimes.com, washingtonpost.com, npr.org]

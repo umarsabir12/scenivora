@@ -42,6 +42,20 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
   end
 
   # Returns the verdicts given, or raises.
+  # Picks the niche it's given (general unless said), at the picker's real cost.
+  class FakePicker
+    attr_reader :args
+
+    def initialize(key = "general")
+      @key = key
+    end
+
+    def call(**args)
+      @args = args
+      Ai::NichePicker::Result.new(niche: ResearchNiche.find(@key), provider: "openai", model: "gpt-4o-mini", cost_usd: BigDecimal("0.0001"))
+    end
+  end
+
   class FakeChecker
     attr_reader :args
 
@@ -83,14 +97,15 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
 
   def research(titles: FakeTitles.new({ "Prince Philip" => "Prince Philip, Duke of Edinburgh", "HMS Calypso (D61)" => "HMS Calypso (D61)" }))
     generator = FakeGenerator.new(answer)
-    [ Ai::Researcher.new(generator: generator, titles: titles, texts: FakeTexts.new({})).call(@project), generator ]
+    [ Ai::Researcher.new(picker: FakePicker.new, generator: generator, titles: titles, texts: FakeTexts.new({})).call(@project), generator ]
   end
 
   test "searches Wikipedia first, then news and reference sites, with the brief and instructions" do
     _research, generator = research
 
     assert_equal "en.wikipedia.org", generator.args[:domains].first
-    assert_includes generator.args[:domains], "bbc.co.uk"
+    assert_equal ResearchNiche.general.search_domains, generator.args[:domains]
+    assert_includes generator.args[:input], "Niche: General. Search only these sites: en.wikipedia.org, britannica.com"
     assert_equal Ai::Researcher::MAX_SEARCHES, generator.args[:max_searches]
     assert_equal "low", generator.args[:effort]
     assert_includes generator.args[:input], "Brief: Prince Philip: the baby smuggled"
@@ -106,6 +121,23 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
     assert_equal "gpt-5.5", Ai::Researcher.model
   ensure
     ENV["OPENAI_RESEARCH_MODEL"] = previous
+  end
+
+  test "searches only the picked niche's sites (at most 10), and says where the facts came from" do
+    picker = FakePicker.new("finance")
+    generator = FakeGenerator.new(sourced_answer)
+    result = Ai::Researcher.new(picker: picker, generator: generator, titles: FakeTitles.new({}), texts: FakeTexts.new({})).call(@project)
+
+    assert_equal "Prince Philip: the baby smuggled out of Greece in an orange box. Focus on the escape.", picker.args[:brief]
+    assert_equal ResearchNiche.find("finance").search_domains, generator.args[:domains]
+    assert_operator generator.args[:domains].size, :<=, ResearchNiche::MAX_DOMAINS
+    assert_includes generator.args[:domains], "sec.gov"
+    assert_not_includes generator.args[:domains], "espn.com"
+    assert_equal "finance", result.niche
+    # Guardian, history.com and a made-up site aren't finance search sites.
+    assert_equal({ "en.wikipedia.org" => 4, "outside" => 4, "bbc.com" => 1 }, result.sources)
+    assert_equal BigDecimal("0.0001"), result.niche_cost_usd
+    assert_equal "finance", result.to_settings("k")["niche"]
   end
 
   test "keeps facts and subjects (never charts, graphs or spreadsheets: project 52), and only real article titles" do
@@ -125,7 +157,7 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
 
   test "a missing or unknown story check counts as verified" do
     generator = FakeGenerator.new({ facts: [ "A fact." ], story_check: { status: "probably" } }.to_json)
-    result = Ai::Researcher.new(generator: generator, titles: FakeTitles.new({}), texts: FakeTexts.new({})).call(@project)
+    result = Ai::Researcher.new(picker: FakePicker.new, generator: generator, titles: FakeTitles.new({}), texts: FakeTexts.new({})).call(@project)
 
     assert_equal({ "status" => "verified", "note" => "" }, result.story_check)
     assert_equal "verified", result.to_settings("key")["story_check"]["status"]
@@ -155,7 +187,7 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
   def sourced_research(checker)
     texts = FakeTexts.new({ "Henry Tandey" => "Tandey text", "Battle of Cambrai (1918)" => "Cambrai text", "Adolf Hitler" => "Hitler text" })
     titles = FakeTitles.new({ "Battle of Cambrai (1918)" => "Battle of Cambrai (1918)", "Adolf Hitler" => "Adolf Hitler" })
-    result = Ai::Researcher.new(generator: FakeGenerator.new(sourced_answer), titles: titles, texts: texts, checker: checker).call(@project)
+    result = Ai::Researcher.new(picker: FakePicker.new, generator: FakeGenerator.new(sourced_answer), titles: titles, texts: texts, checker: checker).call(@project)
     [ result, texts ]
   end
 
@@ -205,14 +237,14 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
                         "Short daily movement helps (reporting & clinical guidance synthesis, accessed 1 Dec 2026).",
                         "Breathing engages the core (National Geographic & Core stability, accessed 1 Dec 2026).",
                         "Sitting folds the hips (article discussion & reporting, accessed 1 Dec 2026)." ] }.to_json
-    result = Ai::Researcher.new(generator: FakeGenerator.new(answer), titles: FakeTitles.new({}), texts: FakeTexts.new({})).call(@project)
+    result = Ai::Researcher.new(picker: FakePicker.new, generator: FakeGenerator.new(answer), titles: FakeTitles.new({}), texts: FakeTexts.new({})).call(@project)
 
     assert_equal [ "Tight hamstrings can pull on the pelvis.", "Short daily movement helps.", "Breathing engages the core.",
                    "Sitting folds the hips." ], result.facts
   end
 
   test "an answer without facts is an error" do
-    researcher = Ai::Researcher.new(generator: FakeGenerator.new("{\"articles\": []}"), titles: FakeTitles.new({}), texts: FakeTexts.new({}))
+    researcher = Ai::Researcher.new(picker: FakePicker.new, generator: FakeGenerator.new("{\"articles\": []}"), titles: FakeTitles.new({}), texts: FakeTexts.new({}))
 
     assert_raises(Ai::Error) { researcher.call(@project) }
   end

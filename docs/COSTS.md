@@ -103,6 +103,8 @@ length, or several hundred scripts with no voice-over.
   as a reference picture ("More like this one") **$0.0059**, more than twice as much. Four of each: $0.0096
   and $0.024. A face is 1 credit, an angle ("More like this one") 2. FLUX 3.1 with five reference pictures
   (front and four angles) measured $0.015, the same as with one.
+- **Research niche (Ai::NichePicker, 2026-12-07):** one gpt-4o-mini call per new research, about $0.0001
+  (estimated from Suggest with AI, same model and size), recorded as `research_niche`.
 - **Suggest with AI (character description):** one gpt-4o-mini call per click, measured about $0.00008
   (2026-12-04); free to the user, recorded as `suggest_character`.
 

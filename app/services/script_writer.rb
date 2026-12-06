@@ -193,6 +193,10 @@ class ScriptWriter
       research = Ai::Researcher.new.call(project)
       project.api_usages.create!(provider: Ai::ResearchGenerator::PROVIDER, operation: "research",
                                  units: research.total_tokens, cost_usd: research.cost_usd)
+      if research.niche_cost_usd.positive?
+        project.api_usages.create!(provider: Ai::ResearchGenerator::PROVIDER, operation: "research_niche", units: 1,
+                                   cost_usd: research.niche_cost_usd)
+      end
       if research.check_cost_usd.positive?
         project.api_usages.create!(provider: Ai::ResearchGenerator::PROVIDER, operation: "fact_check",
                                    units: research.check_tokens, cost_usd: research.check_cost_usd)

@@ -349,9 +349,15 @@ before the storyboard keep the old order (script → voice → scenes).
 
 `ScriptWriter`:
 
-1. **Research first** (`Ai::Researcher`, `gpt-5-mini` with up to 6 searches, about $0.03): it
-   searches English Wikipedia, then trusted news and reference sites, for the brief and its
-   instructions, and returns up to 20 dated facts with the pages that state them, checked article
+1. **Research first** (`Ai::Researcher`, `gpt-5-mini` with up to 6 searches, about $0.03). First
+   `Ai::NichePicker` (one gpt-4o-mini call, about $0.0001) sorts the brief into one niche of
+   `config/research_niches.yml` (`ResearchNiche`: finance, health, history, science, nature, sports,
+   crime, entertainment, travel, or general when none fits or the call fails). The research then
+   searches only the 5 base sites (Wikipedia, Britannica, Reuters, AP, BBC) and that niche's own (at
+   most 5), so never more than 10: a finance Short had been researched on ESPN and History.com. Only
+   those sites count as a fact's sources; how many came from each, and from elsewhere ("outside"),
+   is saved with the research (`settings["research"]["niche"]` and `["sources"]`). It looks for the
+   brief and its instructions, and returns up to 20 dated facts with the pages that state them, checked article
    titles, up to 25 showable "visual subjects" (people, places, ships, buildings, documents),
    uncertain claims and whether the brief's own story holds up.
 2. **Fact check** (`Ai::FactChecker`, about $0.01): the text of the 3 Wikipedia articles the facts
