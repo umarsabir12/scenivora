@@ -40,8 +40,17 @@ module Ai
     # The channel rule: a fact needs two independent sources, unless its Wikipedia article confirms
     # it word for word (the article itself cites its sources).
     MIN_SOURCES = 2
-    # The articles whose text the facts are checked against: the ones the facts cite most.
-    MAX_CHECKED_ARTICLES = 3
+    # The articles whose text the facts are checked against: the ones the facts cite most. With 3, true
+    # events stated in a 4th article were dropped as "not confirmed by two sources" (Shackleton test,
+    # 2026-12-07: 6 of 14 facts, including the boats' launch and the landing at King Haakon Bay).
+    # The articles are free to fetch; the check reads about 60,000 tokens more, about $0.01.
+    MAX_CHECKED_ARTICLES = 6
+    # Facts asked for: a video of 3 minutes or more needs this many to tell its story without padding
+    # (the same test kept 5 to 10). Shorter videos ask for MIN_FACTS_SHORT. Longer ones also research
+    # with medium effort: at low effort it made 2 searches.
+    LONG_VIDEO_MINUTES = 3
+    MIN_FACTS_LONG = 15
+    MIN_FACTS_SHORT = 8
     # The same publisher under two domains counts once.
     SAME_SOURCE = { "bbc.co.uk" => "bbc.com" }.freeze
 
@@ -108,14 +117,16 @@ module Ai
       picked = @picker.call(brief: [ project.prompt, project.instructions ].compact_blank.join(". "), video_type: project.video_type.name)
       @niche = picked.niche
       response = @generator.call(instructions: PROMPT, input: input_for(project), domains: @niche.search_domains,
-                                 max_searches: MAX_SEARCHES, effort: "low")
+                                 max_searches: MAX_SEARCHES, effort: long?(project) ? "medium" : "low")
       data = parse_json(response.text)
       articles, subjects, dropped = with_real_articles(strings(data["articles"], MAX_ARTICLES), subjects_from(data["visual_subjects"]))
       facts = facts_from(data["facts"])
+      uncertain = strings(data["uncertain"], MAX_UNCERTAIN)
+      facts, doubted = without_doubted(facts, uncertain)
       confirmed, unconfirmed, check, cost = checked(facts, articles)
 
       Research.new(facts: confirmed, articles: articles, visual_subjects: subjects,
-                   uncertain: strings(data["uncertain"], MAX_UNCERTAIN) + unconfirmed, story_check: story_check_from(data["story_check"]),
+                   uncertain: uncertain + doubted + unconfirmed, story_check: story_check_from(data["story_check"]),
                    total_tokens: response.total_tokens, cost_usd: response.cost_usd, searches: response.searches,
                    dropped_articles: dropped, check: check, check_tokens: cost.total_tokens, check_cost_usd: cost.cost_usd,
                    niche: @niche.key, sources: tally(facts), niche_cost_usd: picked.cost_usd)
@@ -128,12 +139,18 @@ module Ai
       # Facts as { "fact", "sources" }, or plain strings (no sources).
       # Notes about the source the model sometimes tacks on, such as "(accessed 1 Dec 2026)" or
       # "(synthesis from sources, accessed ...)": project 44's script then opened "on a yoga mat in 2026".
-      SOURCE_NOTE = /\s*\((?:[^()]*;\s*|[^()]*,\s*)?accessed\b[^()]*\)|\s*\((?:synthesis|reporting|article discussion)[^()]*\)/i
+      # The neck-pain test (2026-12-07) wrote "(Wikipedia: Forward head posture)" and "(Mayo Clinic; NHS)"
+      # into facts the script would read out.
+      SOURCE_NAMES = /Wikipedia|Britannica|Reuters|\bAP\b|Associated Press|BBC|Mayo Clinic|NHS|WHO|CDC|NIH|Investopedia|CNBC|
+                      Smithsonian|National Geographic|History\.com|ESPN|Guardian|New York Times|Washington Post|NPR|NASA|
+                      \bcites?\b|according to the|pathogenesis/x
+      SOURCE_NOTE = /\s*\((?:[^()]*;\s*|[^()]*,\s*)?accessed\b[^()]*\)|\s*\((?:synthesis|reporting|article discussion)[^()]*\)|
+                     \s*\((?=[^()]*(?:#{SOURCE_NAMES}))[^()]*\)/ix
 
       def facts_from(list)
         Array(list).filter_map do |item|
           text, sources = item.is_a?(Hash) ? [ item["fact"], item["sources"] ] : [ item, [] ]
-          text = text.to_s.gsub(SOURCE_NOTE, "").squish
+          text = text.to_s.gsub(SOURCE_NOTE, "").squish.sub(/\.{2,}\z/, ".")
           Fact.new(text: text, sources: Array(sources).map(&:to_s)) if text.present?
         end.uniq(&:text).first(MAX_FACTS)
       end
@@ -190,6 +207,26 @@ module Ai
         nil
       end
 
+      # Facts the research itself lists as doubtful, moved to the doubtful ones: the neck-pain test kept
+      # "about 10 pounds of extra load per inch" as a fact while calling the "10 pounds per inch" rule
+      # uncertain. A fact is the same claim when it shares a number (not a year) and a word that means
+      # something with a doubt.
+      def without_doubted(facts, uncertain)
+        doubted, kept = facts.partition { |fact| uncertain.any? { |doubt| same_claim?(fact.text, doubt) } }
+        [ kept, doubted.map { |fact| "Doubted by the research itself: #{fact.text}" } ]
+      end
+
+      def same_claim?(fact, doubt)
+        numbers = ->(text) { text.scan(/\d+(?:[.,]\d+)?/).reject { |number| number.match?(/\A(?:1[5-9]|20)\d\d\z/) } }
+        words = ->(text) { text.downcase.scan(/[a-z]{5,}/).uniq - COMMON_WORDS }
+        (numbers.call(fact) & numbers.call(doubt)).any? && (words.call(fact) & words.call(doubt)).any?
+      end
+
+      COMMON_WORDS = %w[about after before their there these those which while other could would should years first since
+                        about around nearly almost under every claim claims source sources widely often reported].freeze
+
+      def long?(project) = project.target_length_minutes.to_i >= LONG_VIDEO_MINUTES
+
       # Distinct publishers among the sources, counting only the sites research may search.
       def independent_sources(urls)
         urls.filter_map { |url| @niche.site_for(url) }.map { |site| SAME_SOURCE.fetch(site, site) }.uniq.size
@@ -205,6 +242,7 @@ module Ai
                   "Niche: #{@niche.name}. Search only these sites: #{@niche.search_domains.join(", ")}." ]
         lines << "The creator's instructions: #{project.instructions}" if project.instructions.present?
         lines << "Target length: #{project.target_length_minutes} minutes"
+        lines << "Facts: at least #{long?(project) ? MIN_FACTS_LONG : MIN_FACTS_SHORT}, up to #{MAX_FACTS}, covering the whole story."
         lines.join("\n")
       end
 
@@ -232,7 +270,8 @@ module Ai
       # showing raise split", the script named one in every paragraph ("A stacked bar showing ... makes
       # the idea simple"), and the pictures came out covered in writing.
       GRAPHIC = /\b(?:charts?|graphs?|spreadsheets?|tables?\s+(?:of|showing)|icons?|diagrams?|illustrations?|infographics?|
-                  stacked\s+bars?|bar\s+(?:charts?|graphs?)|screens?\s+(?:showing|displaying)|slides?)\b/ix
+                  stacked\s+bars?|bar\s+(?:charts?|graphs?)|screens?\s+(?:showing|displaying)|slides?|
+                  leaflets?|brochures?|pamphlets?|handouts?|information\s+sheets?)\b/ix
 
       def subjects_from(list)
         Array(list).filter_map do |subject|

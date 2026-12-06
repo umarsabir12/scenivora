@@ -107,7 +107,7 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
     assert_equal ResearchNiche.general.search_domains, generator.args[:domains]
     assert_includes generator.args[:input], "Niche: General. Search only these sites: en.wikipedia.org, britannica.com"
     assert_equal Ai::Researcher::MAX_SEARCHES, generator.args[:max_searches]
-    assert_equal "low", generator.args[:effort]
+    assert_equal "medium", generator.args[:effort], "a 5-minute video researches at medium effort"
     assert_includes generator.args[:input], "Brief: Prince Philip: the baby smuggled"
     assert_includes generator.args[:input], "Video type: Documentary. Research the story the brief asks for"
     assert_includes generator.args[:input], "The creator's instructions: Focus on the escape."
@@ -138,6 +138,35 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
     assert_equal({ "en.wikipedia.org" => 4, "outside" => 4, "bbc.com" => 1 }, result.sources)
     assert_equal BigDecimal("0.0001"), result.niche_cost_usd
     assert_equal "finance", result.to_settings("k")["niche"]
+  end
+
+  test "a 3-minute video asks for 15 facts at medium effort; a Short for 8 at low" do
+    _result, generator = research
+    assert_includes generator.args[:input], "Facts: at least 15, up to 20"
+    assert_equal "medium", generator.args[:effort]
+
+    @project.target_length_minutes = 1
+    _result, generator = research
+    assert_includes generator.args[:input], "Facts: at least 8, up to 20"
+    assert_equal "low", generator.args[:effort]
+  end
+
+  test "source notes leave the facts, and a fact the research itself doubts moves to the doubtful ones (neck-pain test)" do
+    answer = { facts: [
+                 { fact: "Forward head posture is linked to neck pain. (Wikipedia: Forward head posture).", sources: [] },
+                 { fact: "Symptoms include muscle tightness (Mayo Clinic; NHS).", sources: [] },
+                 { fact: "Each inch adds about 10 pounds of extra load on the neck.", sources: [] },
+                 { fact: "About 10% of episodes become chronic.", sources: [] }
+               ],
+               uncertain: [ "The popular 10 pounds per inch rule is repeated widely but rests on one model." ],
+               visual_subjects: [ { name: "NHS patient information leaflet", kind: "document" }, { name: "A physiotherapist", kind: "person" } ] }.to_json
+    result = Ai::Researcher.new(picker: FakePicker.new("health"), generator: FakeGenerator.new(answer), titles: FakeTitles.new({}),
+                                texts: FakeTexts.new({})).call(@project)
+
+    assert_equal [ "Forward head posture is linked to neck pain.", "Symptoms include muscle tightness.",
+                   "About 10% of episodes become chronic." ], result.facts
+    assert_includes result.uncertain, "Doubted by the research itself: Each inch adds about 10 pounds of extra load on the neck."
+    assert_equal [ "A physiotherapist" ], result.visual_subjects.map { |subject| subject["name"] }
   end
 
   test "keeps facts and subjects (never charts, graphs or spreadsheets: project 52), and only real article titles" do
