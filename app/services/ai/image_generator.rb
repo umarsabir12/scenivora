@@ -23,7 +23,7 @@ module Ai
                       "puts words in quotes, show exactly those words once as a big, bold, clean title in at most five " \
                       "words; otherwise no text. No logos, watermarks or signatures.".freeze
     # The sentences of the style rules that forbid all writing, dropped for a thumbnail.
-    NO_WRITING = /(?:Never draw words[^.]*\.|No text, captions[^.]*\.|any note,[^.]*\.)/
+    NO_WRITING = /(?:No words, letters or numbers[^.]*\.|No text, captions[^.]*\.)/
 
     # The looks a user can pick, for Image studio and for a video's AI images. Keys are stored on
     # creations and projects, so don't rename one. "illustration" is the oil painting.
@@ -42,8 +42,10 @@ module Ai
     # Drawn looks keep to one simple style, so a video's pictures look like one set, and draw no
     # writing: in project 33 notes, calendars, diagrams and speech bubbles all came out with gibberish
     # words. Said at the start too (WORDLESS_LEAD), where the image model pays most attention.
-    SAME_STYLE = "Keep the same simple style throughout. Never draw words, letters or numbers: any note, " \
-                 "sign, screen, calendar, chart, checklist or speech bubble is blank or shows simple icons.".freeze
+    # The objects aren't named any more: told "any note, sign, calendar, checklist or speech bubble is blank
+    # or shows simple icons", FLUX 3 Klein put blank flags, bubbles, calendars and checklists in the
+    # corners of most whiteboard pictures (projects 53, 54).
+    SAME_STYLE = "Keep the same simple style throughout. No words, letters or numbers anywhere.".freeze
     WORDLESS_LEAD = "Wordless".freeze
     # Said again before the subject for the drawn looks: the image model weighs the start of a prompt
     # most, and with the style only at the end it drew "stick figures" with clothed, filled-in bodies.
@@ -59,8 +61,11 @@ module Ai
     }.freeze
 
     # Added to every prompt. Signatures are banned because FLUX copies painters' marks.
-    NO_MARKS = "No text, captions, signs, logos, watermarks or signatures; flags and banners are plain, " \
-               "with no writing or symbols. No graphic violence or injuries.".freeze
+    NO_MARKS = "No text, captions, logos, watermarks or signatures. No graphic violence or injuries.".freeze
+    # Said only when the picture has a flag or banner in it: named in every prompt, they were drawn into
+    # pictures that had none.
+    FLAG_RULE = "Flags and banners are plain, with no writing or symbols.".freeze
+    FLAG_WORDS = /\b(?:flags?|banners?|standards?|pennants?)\b/i
     STYLE_RULES = {
       "photo" => "Photorealistic documentary still. No text, captions, signs, logos, watermarks, signatures, " \
                  "flags or religious symbols. No graphic violence or injuries.",
@@ -82,8 +87,8 @@ module Ai
       # whiteboard on a wall, with its frame, tray and the room around it, and small doodles lost in it.
       "whiteboard" => "A whiteboard-explainer sketch: black and dark-blue marker line drawings with light colour " \
                       "fills, large and filling most of the picture, on a plain white background that is the whole " \
-                      "picture. Never a photo of a whiteboard: no board frame, marker tray, wall, room or edges. No " \
-                      "words, letters, numbers, arrows with labels or diagrams with writing. #{SAME_STYLE} #{NO_MARKS}",
+                      "picture. Never a photo of a whiteboard: no board frame, marker tray, wall, room or edges. " \
+                      "#{SAME_STYLE} #{NO_MARKS}",
       "cartoon" => "A flat 2D cartoon illustration: bold clean outlines, bright flat colours, simple shapes and " \
                    "expressive characters, like a modern animated explainer. #{SAME_STYLE} #{NO_MARKS}",
       "anime" => "A hand-drawn anime-style illustration: clean line art, cel shading, expressive characters and " \
@@ -164,6 +169,7 @@ module Ai
           STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown image style: #{style}" }
         end
       rules = "#{ANONYMOUS_RULE} #{rules}" if FACE_RULE_STYLES.include?(style) && prompt.match?(PEOPLE_WORDS) && !real_person && !character
+      rules = "#{rules} #{FLAG_RULE}" if prompt.match?(FLAG_WORDS)
       shape = SIZES.fetch(size) { raise ArgumentError, "Unknown image size: #{size}" }
       thumbnail = shape == :thumbnail
       rules = "#{rules.gsub(NO_WRITING, "").squish} #{THUMBNAIL_RULES}" if thumbnail

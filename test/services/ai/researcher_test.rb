@@ -106,6 +106,9 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
     assert_equal "en.wikipedia.org", generator.args[:domains].first
     assert_equal ResearchNiche.general.search_domains, generator.args[:domains]
     assert_includes generator.args[:input], "Niche: General. Search only these sites: en.wikipedia.org, britannica.com"
+    # Project 55 cited only Wikipedia, and its subjects ("a modest used economy sedan") were repeated word for word.
+    assert_includes generator.args[:instructions].squish, "Use the niche's own sites, not only Wikipedia"
+    assert_includes generator.args[:instructions], "named in 2 to 5 words"
     assert_equal Ai::Researcher::MAX_SEARCHES, generator.args[:max_searches]
     assert_equal "medium", generator.args[:effort], "a 5-minute video researches at medium effort"
     assert_includes generator.args[:input], "Brief: Prince Philip: the baby smuggled"

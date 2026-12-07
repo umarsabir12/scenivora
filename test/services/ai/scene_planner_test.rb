@@ -71,6 +71,8 @@ class Ai::ScenePlannerTest < ActiveSupport::TestCase
     assert_match "Beat 2 (10.0 s): He moved to New York.", call[:user_prompt]
     # Project 52 planned "a family discussing..." in 10 of 29 scenes.
     assert_includes call[:system_prompt].squish, "People talking, discussing or explaining at most twice in the whole video"
+    # Project 54 drew "Blockbuster" signs in 12 scenes, some misspelt.
+    assert_includes call[:system_prompt].squish, "visual_intent never names a brand, company, product name, logo"
   end
 
   test "maps each beat's queries and flags onto the matching scene" do

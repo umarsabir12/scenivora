@@ -53,4 +53,13 @@ class StoryboardScenesTest < ActiveSupport::TestCase
   test "joins scene texts back into a script, one paragraph each" do
     assert_equal "First shot.\n\nSecond shot.", StoryboardScenes.script_for([ " First  shot. ", "", "Second shot." ])
   end
+
+  test "the first scene is never cut inside a quote (project 54)" do
+    text = "How did Blockbuster look at Netflix, hear “fifty million dollars,” and still walk away? The answer is the stores."
+
+    first, second = StoryboardScenes.new(text, first_max_ms: 3_600).scenes.map(&:text)
+
+    assert_equal "How did Blockbuster look at Netflix,", first
+    assert second.start_with?("hear “fifty million dollars,” and still walk away?")
+  end
 end

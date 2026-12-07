@@ -60,11 +60,29 @@ class StoryboardScenes
         kept.join(" ")
       else
         limit = words.first(@first_max_words).join(" ")
-        comma = limit.rindex(",")
-        comma && comma > limit.length / 3 ? limit[0..comma] : limit
+        comma = last_comma_outside_quotes(limit)
+        cut = comma && comma > limit.length / 3 ? limit[0..comma] : limit
+        outside_quotes?(cut) ? cut : before_open_quote(cut)
       end
       rest = text.delete_prefix(head).squish
       rest.empty? ? [ head ] : [ head, *pieces(rest) ]
+    end
+
+    # No cut inside a quote: project 54 opened 'How did Blockbuster look at Netflix, hear “fifty million
+    # dollars,' and its second scene began with the closing quote mark.
+    def outside_quotes?(text)
+      text.count("“") == text.count("”") && text.count('"').even?
+    end
+
+    def last_comma_outside_quotes(text)
+      text.enum_for(:scan, ",").map { Regexp.last_match.begin(0) }.reverse.find { |index| outside_quotes?(text[0..index]) }
+    end
+
+    # Up to the quote that is still open, or the text when that would leave nothing.
+    def before_open_quote(text)
+      open = [ text.rindex("“"), text.count('"').odd? ? text.rindex('"') : nil ].compact.max
+      head = open ? text[0...open].strip : ""
+      head.split.size >= 3 ? head : text
     end
 
     def pieces(paragraph)

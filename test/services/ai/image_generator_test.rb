@@ -227,7 +227,13 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
       assert_includes images.parameters[:prompt], "looks like no real or famous individual", look
     end
     generator_with(images).call(prompt: "A heart pumping blood", style: "whiteboard")
-    assert_includes images.parameters[:prompt], "No words, letters, numbers"
+    assert_includes images.parameters[:prompt], "No words, letters or numbers anywhere"
+    # Named, they were drawn: blank flags, bubbles, calendars and checklists in most whiteboard
+    # pictures of projects 53 and 54.
+    assert_no_match(/flags?|banners?|speech bubble|calendar|checklist|note|icons?|arrows?|diagram/i, images.parameters[:prompt])
+
+    generator_with(images).call(prompt: "Riders carrying a flag across a river", style: "whiteboard")
+    assert_includes images.parameters[:prompt], Ai::ImageGenerator::FLAG_RULE
   end
 
   test "a whiteboard picture is the drawing itself, never a photo of a board in a room (project 51)" do
@@ -245,7 +251,7 @@ class Ai::ImageGeneratorTest < ActiveSupport::TestCase
 
     generator_with(images).call(prompt: "A man thinking at his desk", style: "stickman")
     assert images.parameters[:prompt].start_with?("Wordless stick-figure drawing, every person drawn with thin single black lines: A man thinking at his desk")
-    assert_includes images.parameters[:prompt], "Never draw words, letters or numbers"
+    assert_includes images.parameters[:prompt], "No words, letters or numbers anywhere"
 
     generator_with(images).call(prompt: "A man thinking at his desk", style: "custom", custom_style: "Paper cut-out")
     assert images.parameters[:prompt].start_with?("Wordless illustration in the style described below: A man thinking")

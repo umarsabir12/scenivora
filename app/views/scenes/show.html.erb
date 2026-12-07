@@ -149,8 +149,14 @@
               (FinishVideoJob: voice, music, render). Finish waits for the voice. %>
           <% if @project.storyboard? %>
             <%= render "scenes/voice_picker", project: @project %>
+            <%# Flagged pictures don't stop the render, but Finish names them first (project 50 rendered two). %>
+            <% flagged = @scenes.select { |scene| scene.media_check == "ai_flagged" }.map(&:position) %>
             <%= button_to finish_project_scenes_path(@project), method: :post, disabled: !ready || @project.voice_name.nil?,
-                  title: (@project.voice_name.nil? ? "Choose a voice first" : nil), class: approve_classes do %>
+                  title: (@project.voice_name.nil? ? "Choose a voice first" : nil), class: approve_classes,
+                  form: { data: { turbo_confirm: (if flagged.any?
+                    "The picture check flagged #{flagged.one? ? "scene" : "scenes"} #{flagged.to_sentence}. Finish anyway? " \
+                      "You can redraw #{flagged.one? ? "it" : "them"} first with Generate."
+                  end) } } do %>
               Finish my video <span aria-hidden="true">→</span>
             <% end %>
           <% elsif ready %>

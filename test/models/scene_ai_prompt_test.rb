@@ -84,7 +84,7 @@ class SceneAiPromptTest < ActiveSupport::TestCase
 
       assert prompt.start_with?(Scene::DRAWN_MOMENT), idea
       assert_no_match(/paystub|statement|screen|spreadsheet|chart|showing|displaying|shopping bags|doctor/i,
-                      prompt.delete_prefix(Scene::DRAWN_MOMENT), idea)
+                      prompt.delete_prefix(Scene::DRAWN_MOMENT).sub(Scene::TURNED_AWAY, ""), idea)
       assert_not_includes prompt, narration
     end
     # Project 52's planner shots, each now one drawable thing.
@@ -96,6 +96,30 @@ class SceneAiPromptTest < ActiveSupport::TestCase
                    .suggested_ai_prompt.delete_prefix("#{Scene::DRAWN_MOMENT} ")
     assert scene({ "visual_intent" => "Close-up of a hand holding shiny new car keys" }, text: narration)
       .suggested_ai_prompt.start_with?("Close-up of a hand holding shiny new car keys")
+  end
+
+  test "a drawing gets something it can draw for paper, screens and books, keeping who does what (projects 52-55)" do
+    @project.update!(settings: @project.settings.merge("ai_look" => "comic", "image_mode" => "ai_all"))
+    money = Regexp.union(Scene::DRAWN_MONEY)
+    book = Regexp.union(Scene::BOOK_VIEWS)
+    {
+      "Close-up of a vintage book cover of 'The Theory of the Leisure Class' by Thorstein Veblen." => /\AClose-up of #{book}\.?\z/,
+      "Close-up of a young professional smiling while reading a raise notification email" =>
+        /\AClose-up of a young professional smiling while looking at a smartphone with its screen turned away\z/,
+      "Close-up of a real estate listing on a smartphone with images of a larger house" => /\AClose-up of a smartphone with its screen turned away\z/,
+      "Medium shot of a calculator displaying monthly mortgage payments" => /\AMedium shot of a calculator with a blank display\z/,
+      "Close-up of a person signing mortgage loan documents at a table" => /\AClose-up of a person holding #{money} at a table\z/,
+      "Medium shot of a person looking overwhelmed while sorting through a stack of bills" =>
+        /\AMedium shot of a person looking overwhelmed while holding #{money}\z/,
+      "Close-up of various bills (property tax, insurance, maintenance) laid out on a table" => /\AClose-up of #{money} laid out on a table\z/,
+      "Close-up of a newspaper headline announcing Blockbuster's bankruptcy." => /\AClose-up of #{money}\.\z/,
+      "Close-up of a computer screen displaying a monthly budget spreadsheet" => /\AClose-up of #{money}\z/
+    }.each do |idea, expected|
+      prompt = scene({ "visual_intent" => idea }).suggested_ai_prompt
+      assert_match expected, prompt.delete_prefix("#{Scene::DRAWN_MOMENT} "), idea
+      assert_no_match(/Veblen|Leisure Class|notification|email|listing|mortgage|bills|newspaper|headline|spreadsheet/i,
+                      prompt.delete_prefix(Scene::DRAWN_MOMENT), idea)
+    end
   end
 
   test "a chart's kind goes with it when a drawing's writing is swapped out" do

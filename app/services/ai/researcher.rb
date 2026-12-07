@@ -65,7 +65,7 @@ module Ai
       {"facts": [{"fact": "<a short fact with its date>",
                   "sources": ["<the full URL of each page you read that states it>"]}],
        "articles": ["<up to 12 exact English Wikipedia article titles about the topic's subjects>"],
-       "visual_subjects": [{"name": "<a concrete thing a viewer could be shown: a person, place, building, vehicle or everyday object; never a chart, graph, spreadsheet, table, icon, diagram, illustration or screen>",
+       "visual_subjects": [{"name": "<a concrete thing a viewer could be shown, named in 2 to 5 words (a modest sedan, the street): a person, place, building, vehicle or everyday object; never a chart, graph, spreadsheet, table, icon, diagram, illustration or screen>",
                             "kind": "person" | "place" | "ship" | "building" | "object" | "document" | "event",
                             "article": "<its exact Wikipedia article title, or null>",
                             "year": "<the year that matters for this video, or null>"}],
@@ -77,7 +77,8 @@ module Ai
       - Up to 20 facts, in story order, one event each. Read the Wikipedia article of the main person, place or event
         first: take dates of birth, death, joining, ages and numbers from it, never from memory.
       - A fact's sources are only pages you actually read that state it. Two independent sources
-        (Wikipedia and a news or reference site) are best.
+        (Wikipedia and a news or reference site) are best. Use the niche's own sites, not only
+        Wikipedia: most facts should cite one of them too.
       - Research the story the brief asks for: most facts are about that story and its moment.
         Add at most a few facts about what came before or after, as context.
       - A story someone told about themselves (in an interview, a book, a speech) is attributable:

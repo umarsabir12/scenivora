@@ -15,7 +15,8 @@ module Ai
       - when a period is given: anything from a later era (modern weapons, gear, clothing, vehicles
         or buildings) or the wrong side (another country's uniforms, insignia or helmets). Look at
         every gun: a curved magazine, a pistol grip or a rail on a rifle means a modern assault rifle.
-        With no period the story is set today, and modern people, clothes and places are right;
+        With no period the story is set today, and modern people, clothes and places are right; but
+        when the narration names a past year or era for this scene, things of that time are right too;
       - writing of any kind: letters, scribbles, signs, labels, pages of text, a map with names;
       - wounds, blood, bodies or graphic violence;
       - badly malformed people (extra limbs, melted faces) or a picture with no clear subject.

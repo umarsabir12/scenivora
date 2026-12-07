@@ -538,6 +538,20 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     assert_select "header", text: /Script ready/, count: 0
   end
 
+  test "Finish names the flagged pictures and asks first; with none flagged it just finishes" do
+    scene = storyboard!
+    scene.images.create!(provider: "wikimedia_commons", image_url: "https://upload.wikimedia.org/a.jpg", credit: "x", license: "CC0", selected: true)
+    @project.update!(voice_name: "onyx")
+
+    get project_scenes_url(@project)
+    assert_select "form[action=?]:not([data-turbo-confirm])", finish_project_scenes_path(@project)
+
+    scene.update!(media_check: "ai_flagged", media_note: "The AI picture check found: writing.")
+    get project_scenes_url(@project)
+    assert_select "form[action=?][data-turbo-confirm=?]", finish_project_scenes_path(@project),
+                  "The picture check flagged scene 1. Finish anyway? You can redraw it first with Generate."
+  end
+
   test "a failed opening clip is a pop-up in plain words, and work in progress a label" do
     storyboard!
     @project.merge_settings!({ "hook" => { "status" => "failed",

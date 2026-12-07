@@ -178,27 +178,63 @@ class Scene < ApplicationRecord
     # man in a white coat in 8 scenes.
     MEDICAL_IMAGE = /\b(?:x-?rays?|mri|ct\s+scans?|scans?|ultrasounds?|radiographs?|imaging)\b/i
     DRAWN_CANNOT_SHOW = Regexp.union(TEXT_SUBJECT, MEDICAL_IMAGE, /\b(?:visual\s+summary|concept|illustrating|showing\s+how)\b/i,
-                                     /\b(?:bills?|polic(?:y|ies)|tax\s+forms?|graphs?|charts?|icons?)\b/i)
+                                     /\b(?:bills?|polic(?:y|ies)|tax\s+forms?|graphs?|charts?|icons?|emails?|notifications?|websites?|
+                                         web\s?pages?|homepages?|listings?|statements?|reports?|materials?|headlines?|promotional\s+art|
+                                         posters?|(?:laptops?|computers?|smartphones?|phones?|tablets?|calculators?)\s+
+                                         (?:showing|displaying|screens?)|on\s+(?:an?|the|their)\s+(?:laptop|computer|smartphone|phone|tablet))\b/ix)
     DRAWN_MOMENT = "One simple drawing that shows this with people, objects and actions, with no writing, numbers, " \
                    "labels, paper, screens, charts or diagrams anywhere:".freeze
     # Words that describe the paper itself ("monthly budget", "home insurance policy"), not where it is
     # or who holds it, so the swap keeps "Close-up of" and "a worker's hand holding".
-    DESCRIBING = "(?!(?:of|on|in|at|with|from|holding|holds|reading|over|under|beside|by)\\b)".freeze
+    DESCRIBING = "(?!(?:of|on|in|at|with|from|holds|over|under|beside|by|\\w+ing)\\b)".freeze
     # The things in a shot that are writing, swapped for something a drawing can show: "Close-up of a
     # computer screen displaying a monthly budget spreadsheet" becomes "Close-up of a pile of coins".
     # Paper becomes one of these (by scene, so a run of paperwork scenes doesn't all draw the same thing),
     # a chart stacks of coins.
     DRAWN_MONEY = [ "a pile of coins", "a piggy bank", "a worn leather wallet", "a glass jar of coins", "a set of house keys",
                     "a small cardboard house" ].freeze
-    PAPER = /\b(?:an?\s+|the\s+|various\s+)?(?:#{DESCRIBING}[\w'-]+\s+){0,3}?(?:spreadsheets?|statements?|bills?|invoices?|receipts?|
-              pay\s?stubs?|payslips?|documents?|forms?|letters?|newspapers?|books?|notebooks?|pages?)\b/ix
+    PAPER_WORDS = "(?:spreadsheets?|statements?|bills?|invoices?|receipts?|pay\\s?stubs?|payslips?|documents?|forms?|letters?|
+                   newspapers?|headlines?|notebooks?|pages?|reports?|materials?|art(?:work)?|posters?|ads?|adverts?|flyers?|brochures?)".freeze
+    PAPER = /\b(?:an?\s+|the\s+|various\s+)?(?:(?:stacks?|piles?|sheets?)\s+of\s+)?(?:#{DESCRIBING}[\w'-]+\s+){0,3}?#{PAPER_WORDS}
+             (?:\s+#{PAPER_WORDS})*\b/ix
+    # A book can be drawn: closed, with nothing on it. Its title and author never reach the prompt:
+    # project 55's "a vintage book cover of 'The Millionaire Next Door' by Thomas J. Stanley" came out
+    # with the title written on a box.
+    BOOK_VIEWS = [ "a closed old book with a plain cover on a wooden desk", "a stack of old books with plain spines beside a cup of tea",
+                   "a reader's hands holding a closed book with a plain cover", "an old book with a plain cover on a library shelf" ].freeze
+    BOOK = /\b(?:an?\s+|the\s+)?(?:#{DESCRIBING}[\w'-]+\s+){0,3}?books?(?:\s+covers?)?\b/i
+    TITLE = /(?:\s+(?:called|titled|entitled|named))?\s*(?:(?<=\s|\A)['‘][^'’]+['’]|[“"][^”"]+[”"])/
+    AUTHOR = /\s+by\s+(?:[A-Z][\w.'-]*\.?\s*(?:and\s+)?)+/
+    COVER_OF = /\b(?:front\s+)?covers?\s+of\s*/i
     GRAPHIC = /\b(?:an?\s+|the\s+)?(?:#{DESCRIBING}[\w'-]+\s+){0,3}?(?:charts?|graphs?|infographics?|diagrams?|icons?|timelines?)\b/i
     SCREEN = /\b(?:an?\s+|the\s+)?(?:computer\s+|phone\s+|laptop\s+|tv\s+)?(?:screens?|monitors?|apps?|dashboards?)\s+(?:showing|displaying|of)\s+/i
+    # What's on a screen is writing: a device is drawn with its screen turned away. Project 53 asked for
+    # "a raise notification email", "a real estate listing on a smartphone" and "a calculator displaying
+    # monthly mortgage payments", and got fake words and digits.
+    TURNED_AWAY = "with its screen turned away".freeze
+    SCREEN_WORDS = "(?:emails?|notifications?|websites?|web\\s?pages?|homepages?|listings?|messages?|posts?)".freeze
+    DEVICE = /\b(?:an?\s+|the\s+|their\s+|his\s+|her\s+)?(?:#{DESCRIBING}[\w'-]+\s+){0,2}?(?<device>laptop|computer|smartphone|phone|tablet)s?\b
+              (?!\s+#{TURNED_AWAY})(?:\s+(?:showing|displaying|with)\s+[^,.;]*)?/ix
+    ON_SCREEN = /\b(?:an?\s+|the\s+|their\s+)?(?:#{DESCRIBING}[\w'-]+\s+){0,3}?#{SCREEN_WORDS}(?:\s+#{SCREEN_WORDS})*\b
+                 (?:\s+on\s+(?:an?|the|their)\s+(?:[\w'-]+\s+)?(?:laptops?|computers?|smartphones?|phones?|tablets?)\b)?(?:\s+with\s+[^,.;]*)?/ix
+    # A person doing something with paper or a screen holds or looks at what replaces it instead.
+    PAPER_VERB = /\b(?:signing|reading|writing|reviewing|sorting\s+through|studying|checking|filling\s+(?:in|out))\s+
+                  (?=(?:[\w'-]+\s+){0,4}?#{PAPER_WORDS}\b)/ix
+    SCREEN_VERB = /\b(?:reading|browsing|scrolling|checking)\s+(?=(?:an?|the|their)\s+(?:[\w'-]+\s+){0,3}?(?:#{SCREEN_WORDS}|laptops?|smartphones?|phones?)\b)/i
+    CALCULATOR = /\b(calculators?)\s+(?:showing|displaying)\s+[^,.;]*/i
     # What the writing says: "showing the relationship between...", "with a highlighted raise amount".
-    WHAT_IT_SAYS = /\s+(?:showing|displaying|highlighting|illustrating|listing|with\s+(?:an?\s+)?highlighted)\b[^,.;]*/i
+    WHAT_IT_SAYS = /\s+(?:showing|displaying|highlighting|illustrating|listing|announcing|promoting|about|
+                     with\s+(?:an?\s+)?highlighted)\b[^,.;]*/ix
 
     def drawable(intent)
-      shot = intent.to_s.gsub(SCREEN, "").gsub(GRAPHIC, "stacks of coins of different heights")
+      shot = intent.to_s.gsub(/\s*\([^)]*\)/, "").gsub(TITLE, "").gsub(AUTHOR, " ").gsub(COVER_OF, "")
+      shot = shot.gsub(SCREEN_VERB, "looking at ").gsub(PAPER_VERB, "holding ")
+      # By the shot, not the position, so two book scenes rarely draw the same view.
+      shot = shot.gsub(BOOK, BOOK_VIEWS[Zlib.crc32(intent.to_s) % BOOK_VIEWS.size])
+      shot = shot.gsub(SCREEN, "").gsub(ON_SCREEN, "a smartphone #{TURNED_AWAY}")
+      shot = shot.gsub(DEVICE) { "a #{Regexp.last_match[:device]} #{TURNED_AWAY}" }
+      shot = shot.gsub(CALCULATOR, '\\1 with a blank display')
+      shot = shot.gsub(GRAPHIC, "stacks of coins of different heights")
       money = DRAWN_MONEY[position.to_i % DRAWN_MONEY.size]
       # "a monthly bill statement" is two paper words, one thing.
       shot = shot.gsub(PAPER, money).gsub(/#{Regexp.escape(money)}(?:\s+#{Regexp.escape(money)})+/, money).gsub(WHAT_IT_SAYS, "")
