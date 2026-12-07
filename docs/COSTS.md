@@ -110,7 +110,11 @@ length, or several hundred scripts with no voice-over.
 
 ## Opening clip
 
-- **Since 2026-12-03 on Draft (MiniMax H3 Lite, 768p): about $0.10 for 5 seconds, $0.20 for 10** (measured
+- **Since 2026-12-04: 5 seconds on MiniMax H3 Lite at 480p, $0.0625 measured** (project 50, Runware's 50%
+  promotion; $0.125 at list), 25 credits. FastWan 2.2 on DeepInfra makes the same 5-second clip at 720p
+  for $0.0225 (list, deepinfra.com 2026-12-04; Runware's cheapest, P-Video-2-Pro, is $0.05 at 480p) and is
+  configured to switch back to once the DeepInfra account has a balance.
+- 2026-12-03 to 12-04 on MiniMax H3 Lite at 768p: about $0.10 for 5 seconds, $0.20 for 10 (measured
   $0.10 per 5 s on four Video studio clips, with Runware's 50% promotion). It was Wan 3.0 at 720p: $1.00 per
   10-second clip once the Wan discount ended, about 85% of every video's cost (projects 44 to 48, $6.40 of
   $9.95 spent from 28 Nov to 2 Dec). The clip is now as long as scene 1's narration, usually 5 seconds.
@@ -173,10 +177,11 @@ length, or several hundred scripts with no voice-over.
   - AI images: 5 credits each, one for every scene with no fitting real picture, with no cap (the
     old 15-image cap was dropped on 2026-11-19). Our cost on Runware klein about $0.0011 each, so
     even every scene of a 10-minute video (about 60) is about $0.07.
-  - AI video hook: the Video studio price for a clip as long as scene 1 (up to 10 s) at 720p or the
-    engine's nearest. At 10 s: Fast (LTX) 60 credits (~$0.30 list), Draft (MiniMax 768p) 80 (~$0.40),
-    Balanced (Wan 720p) 200 (~$1.00), Cinematic (FLUX 720p) 340 (~$1.70). Plus one AI Enhance call
-    (~$0.0001). Fast keeps a run near the $0.50 budget; the others don't, which is why it's charged.
+  - Opening clip: 5 seconds at `Project::HOOK_QUALITY` (480p) on the hook engine, at the Video studio
+    rate: MiniMax H3 Lite 25 credits (~$0.125 list, $0.0625 on promotion); FastWan on DeepInfra would be
+    5 credits ($0.0225). Plus one AI Enhance call (~$0.0001) and one picture check (~$0.002). Until
+    2026-12-04 it was as long as scene 1 (up to 10 s) at 720p or the engine's nearest: Draft (MiniMax
+    768p) 80 credits at 10 s, Balanced (Wan 720p) 200 (~$1.00).
   - AI thumbnail: 5 credits; one image, about $0.0011 on Runware.
 - **Create video credits:** 1 credit = $0.01 to the user, and a second costs 2x the list price,
   rounded up: Cinematic (FLUX) 34 at 720p / 58 at 1080p, Balanced (Wan) 10 / 20 / 40, Fast (LTX) 6,

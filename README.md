@@ -15,7 +15,8 @@ music and a rendered MP4. The creator uploads the video to YouTube themselves.
 | 5    | Render MP4                             | Done (1080p, local ffmpeg)  |
 | 6    | Title, description, tags, publish      | Done (AI details, credits footer, downloads) |
 
-All six wizard steps work. One-click YouTube upload and analytics come later (see `docs/TODO.md`).
+All six wizard steps work. Connected YouTube channels get one-click upload (private or scheduled) and
+a channel insights page (below).
 
 ## Requirements
 
@@ -78,7 +79,9 @@ If port 3000 is taken, run `PORT=3100 bin/dev`.
 | ----------------- | --------------------- | --------------------------------------------- |
 | OpenAI            | `OPENAI_API_KEY`      | Scripts, voices, scene planner, AI images, YouTube details |
 | Wikimedia Commons | None                  | Scene images and background music             |
-| Runware           | `RUNWARE_API_KEY`     | Optional: AI images with `IMAGE_PROVIDER=runware` |
+| Runware           | `RUNWARE_API_KEY`     | AI images with `IMAGE_PROVIDER=runware`, and the opening clip (prepaid; keep a balance) |
+| DeepInfra         | `DEEPINFRA_API_KEY`   | Optional: the FastWan opening clip engine (`deepinfra-fastwan-2-2`), once the account has a balance |
+| Google            | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Connecting YouTube channels (upload and insights) |
 | Pixabay           | `PIXABAY_API_KEY`     | Optional, currently skipped                   |
 | ffmpeg            | None (local install)  | Joining narration, rendering the MP4          |
 
@@ -105,6 +108,8 @@ from the real environment. `.env.example` lists every setting.
 | `FFMPEG_BIN`, `FFPROBE_BIN` | No | ffmpeg-full if installed, else `ffmpeg`/`ffprobe` on PATH | Which ffmpeg build to use |
 | `PORT`               | No       | `3000`        | Port for `bin/dev`                                   |
 | `PIXABAY_API_KEY`    | No       | none          | Enables Pixabay in scene image search (free account) |
+| `DEEPINFRA_API_KEY`  | For `deepinfra` engines | none | Authenticates DeepInfra (FastWan opening clips, `Ai::DeepInfraVideo`) |
+| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | For YouTube | none | The Google OAuth client that connects YouTube channels (`Youtube::Oauth`). While the Google app is in Testing mode, a login expires after 7 days; publish the app to keep them |
 
 Production also needs `SCENIVORA_DATABASE_PASSWORD` (see `config/database.yml`).
 
@@ -189,18 +194,23 @@ the page shows "Generating..." or "Starting..." until it starts.
    - AI images aren't an option: every scene with no fitting real picture gets one while the
      user's credits last (no cap; about $0.001 each on Runware).
    - **Opening clip** (every video, long or Short, since 2026-12-01; a choice on the form before): a
-     AI clip on Draft (MiniMax H3 Lite, 768p, `Project::HOOK_ENGINE_KEY`, about $0.02 a second; it was Wan 3.0
-     at $1.00 a clip until 2026-12-03) that replaces scene 1's picture, 5 or 10 seconds: the shortest that
-     covers scene 1's narration with half a second to spare (`Project::HOOK_MARGIN_MS`). Scene 1 is kept
-     under 9.5 seconds of narration (4.5 in a Short, whose clip is 5 seconds, `Project#first_scene_max_ms`): a longer first paragraph is split at a sentence, else a comma, else a
+     5-second AI clip that replaces scene 1's picture (`Project::HOOK_MAX_SECONDS`), on
+     `Project::HOOK_ENGINE_KEY` at `Project::HOOK_QUALITY`: since 2026-12-04 MiniMax H3 Lite on Runware at
+     480p, $0.0625 measured on project 50 (Runware's 50% promotion; $0.125 at list). FastWan 2.2 on DeepInfra
+     ($0.0225 at 720p, text only, always 5 s; in the `opening` list of `config/creation_models.yml`, kept out of
+     Video studio, `CreationModels.find_video`) is the engine to switch back to once the DeepInfra account
+     has a balance: its first real call answered "You need positive balance". It was Wan 3.0 at $1.00 a clip
+     until 2026-12-03. Scene 1 is kept under 4.5 seconds of narration, half a second inside the clip
+     (`Project::HOOK_MARGIN_MS`, `Project#first_scene_max_ms`): a longer first paragraph is split at a sentence, else a comma, else a
      word (`StoryboardScenes` `first_max_ms`), so the voice never outlasts the clip. If the measured voice
      still runs longer, the render slows the clip to fill the scene, up to 1.6×, instead of freezing its
      last frame (`Media::Ffmpeg#video_clip` `stretch:`). The clip is in a look the app picks (`Project#ai_hook_look`): a drawn video's own look,
      painted when scene 1 is about a real person (so it can't pass as real footage of them), else
      cinematic. `GenerateHookJob` turns the scene's plan into a shot with AI Enhance and makes the clip,
      never by animating a real photo, then shows a frame from its middle to the AI picture check
-     (`Media::Ffmpeg#frame_at`, `Ai::AiPictureCheck`); a clip that fails isn't used, its credits come
-     back and scene 1 keeps its picture. A revered figure's scene (Islamic topics) gets no clip. When the
+     (`Media::Ffmpeg#frame_at`, `Ai::AiPictureCheck`, told the clip's look); a clip that fails isn't used:
+     its credits come back, scene 1 keeps its picture, and the clip waits in scene 1's swap panel, since the
+     check is sometimes wrong (project 49's "nothing modern"). A revered figure's scene (Islamic topics) gets no clip. When the
      clip can't be paid for or fails, and scene 1 shows no real picture (none, or the filler shown while
      waiting), scene 1 gets its AI image instead (or a note when credits are short). A picture the user picks
      while an AI image or the clip is being made stays picked: the new one waits in the swap panel, and the
@@ -279,6 +289,15 @@ the page shows "Generating..." or "Starting..." until it starts.
    refused with `<` or `>` or over 500 characters in all, and cleaned again before upload. After a
    storyboard edit Publish says the video is out of date and sends you to render again (free). A link
    goes back to Render to change the voice, music or captions.
+
+**YouTube channels** (sidebar, `/youtube`): **Connect a channel** signs in with Google
+(`YoutubeChannelsController#connect` and `#callback`, `Youtube::Oauth`, scopes `youtube.upload` and
+`youtube.readonly`); the refresh token is stored encrypted (`YoutubeChannel`, Active Record encryption).
+Several channels can be connected; a channel is removed with its login revoked unless another uses it.
+Each channel's page (`/youtube_channels/:id`, `Youtube::Insights`, cached for an hour) shows its lifetime
+totals and, for 7, 28, 90 or 365 days, views by day, Shorts against long videos, where views come from,
+top videos, recent uploads, countries, ages and genders. YouTube's analytics arrive two to three days
+late, and impressions and click-through rate aren't in its API.
 
 The app uses a dark theme only. Colors are set in `app/helpers/application_helper.rb` (form
 fields and buttons) and in the views.
@@ -484,22 +503,33 @@ skipped). Each step's time is recorded
    Scenes whose planning failed stay empty, so the retry message shows.
 
 If the AI provider's account runs out of credit, the run stops (`Ai::OutOfCredits`) instead of
-keeping unchecked pictures, and **Create video** says so.
+keeping unchecked pictures, and **Create video** says so. Runware also holds money for every request
+still running (about $2 for a clip), so a low balance turns new ones away with "currently reserved for
+requests in progress": images and clips wait and try again, as when Runware is busy
+(`Ai::ImageProviders::Runware.busy?`); project 51 lost its clip and two AI images to it before.
 
 A picture is used once per video, whichever source it came from, and two files of one picture count as one: by
 caption, or by a free visual fingerprint of the preview (`Media::ImageFingerprint`, 256 bits, the same picture
 within 24; project 48 showed the abdication document twice, as two files with different names and captions), except that a scene about a real
-person may show one of their photos again 5 or more scenes away (`FindSceneImagesJob::PERSON_REUSE_GAP`):
-their real photo twice beats an AI stranger with their name. The picture check (`Ai::ImageVerifier`)
-judges a picture by the narration and treats the planner's description as a suggestion: a real period
-photo of the scene's own person, place, unit or event fits even when it shows another moment.
+person may show one of their photos again 5 or more scenes away (`FindSceneImagesJob::PERSON_REUSE_GAP`),
+and only when none of their unused photos fits (one more check among those first, about $0.002; project 50,
+a Short, showed two of Buffett's photos twice each): their real photo twice beats an AI stranger with their
+name. The picture check (`Ai::ImageVerifier`) judges a picture by the narration and treats the planner's
+description as a suggestion: a real period photo of the scene's own person, place, unit or event fits even
+when it shows another moment. It rejects a person at a clearly different age than the scene (project 50
+used Buffett as a baby for "Buffett took control of the company") and a place in another country (a 1962
+Italian factory and an English mill stood in for Berkshire's mill in New England). Footage from an
+article's Commons category must name the article or share words with the scene's queries: the category
+search reaches every subcategory, and Berkshire Hathaway's holds its railway (freight trains in Seattle
+were offered for eight scenes about Buffett).
 In an ordinary video the planner may mark a scene `no_face`/`no_figure` only when the topic, narration
 or picture idea names a revered figure (`Ai::ScenePlanner::REVERED`); project 42's planner hid Simo
 Häyhä's face, and five real photos of him were thrown out. A video whose topic is about a revered figure
 is never relaxed. The rule is also decided in code (`Project#required_depiction`, from the prompt,
-instructions and research facts): `no_figure` when they name a prophet ("the Prophet", "Prophet Musa", ﷺ),
-`no_face` for the Sahaba and the Ahl al-Bayt (a narrow list of full names, so "Omar Sharif" and "Muhammad
-Ali" stay normal). `Scene#depiction` takes the strictest of the scene's rule, the planner's and this one, so a
+instructions and research facts): `no_figure` when they name a prophet ("the Prophet", "Prophet Musa", ﷺ,
+"(SAW)", "Hazrat Musa", "Nabi Isa"), `no_face` for the Sahaba and the Ahl al-Bayt (full names, in any mix
+of ibn, bin and al-: "Khalid Bin Walid", "Hamza ibn Abdul-Muttalib", "Omar bin Khattab"; and Hazrat,
+Sayyiduna or "(RA)" on their own), so "Omar Sharif", "Muhammad Ali" and "Hasan Ali" stay normal. `Scene#depiction` takes the strictest of the scene's rule, the planner's and this one, so a
 Companion's video hides faces even when planning fails or the planner calls it normal.
 
 Scenes waiting for an AI image are generated one by one (AI generate tab); Create video already makes AI
@@ -534,15 +564,29 @@ are refused with the reason (`Project#busy_message`); Rewrite and Approve also w
 opening clip (`Project#busy?`). Create video checks for a run already going under a row lock, so a double
 click starts one, and gives the run an id (`settings["production_run"]`, passed to `ProduceVideoJob`): a run
 that isn't the latest stops at once, and the same run started again after a worker restart skips the script
-and scenes it already made, so they aren't paid for twice. The prompt is short and led by
+and scenes it already made, so they aren't paid for twice. Its opening clip and thumbnail are made once per
+run too. A worker that dies mid-job leaves its job failed in Solid Queue, never run again, so the step would
+show for ever and the busy guard would lock the project: the storyboard and render pages
+(`Project#recover_stopped_work!`) turn a step with no live job (`JobQueue.live_for?`) and no change for two
+minutes into a failure with **Try again**, and give back the credits of stopped AI images and opening clips
+once. Try again after a failed Create video goes on with the same run (`start_production!(resume: true)`),
+so the script isn't written again. The prompt is short and led by
 the scene's own shot: the planner writes one camera shot per scene (its size, one subject and what it does;
 mostly close-ups and medium shots, a wide shot at most once in three, a crowd only when the narration is about
 many people), and code drops ideas no model can draw ("symbolizing his reign", "a symbolic representation
-of", `Scene::VAGUE_CLAUSE`). For a story set in the past an era tag follows (`Project#period_look`, at most
+of", `Scene::VAGUE_CLAUSE`). For a story set in the past an era tag follows (`Scene#period_for`; none for a shot of today, "a modern
+office building", whose picture check isn't told the era either; `Project#period_look`, at most
 20 words from `Ai::PeriodLook`: the country and years and what anyone in view wears, then "Nothing modern.",
 and "No guns in view" for a story about fighting); for one set today, the narration as context; drawn looks
 get neither; then the look notes. A shot with nobody in it (an object, a building) says "No people in
-view" and drops the era's clothes (`Scene#without_people`): told what "anyone in view" wears, FLUX klein put
+view" and drops the era's clothes (`Scene#without_people`). A shot of writing (papers, paystubs, bank and
+bill statements, receipts, spreadsheets, app screens, charts, logos and brand names, `Scene::TEXT_SUBJECT`)
+shows the people and place of the moment instead, and in a drawn look a person acting it out
+(`Scene::PERSON_MOMENT`): project 51's whiteboard pictures of paystubs and bank apps came out with
+gibberish. The AI tab's box starts from this same prompt (`Scene#suggested_ai_prompt`), not the planner's
+raw idea, so "Make again" keeps the rules. The whiteboard look asks for large marker drawings on a plain
+white background (half of project 51's pictures were photos of a board on a wall), and the picture
+check is told a drawn look, so a plain sketch isn't failed for lacking realism: told what "anyone in view" wears, FLUX klein put
 people round a microphone, a church and a villa (project 48). Until 2026-12-03 a long period description (the place, season, light and
 people in suits) and a "setting first" line went into every prompt, and all 16 pictures of project 47
 became the same crowd on a castle lawn. Every AI
@@ -939,8 +983,9 @@ The same word timings drive the burned-in captions (see Render).
 
 ### Voice generation
 
-`VoicesController#create` stores the chosen voice and speed on the project's `AudioTrack` and
-enqueues `GenerateVoiceJob`. The job:
+`VoicesController#create` stores the chosen voice and speed on the project's `AudioTrack`, makes that
+voice the project's narrator (`voice_name`, so Finish my video keeps it instead of making it again in the
+storyboard pop-up's voice) and enqueues `GenerateVoiceJob`. The job:
 
 1. Splits the latest script into chunks of at most 4,096 characters, breaking only at sentence
    boundaries (`NarrationChunker`).
@@ -976,6 +1021,8 @@ can be swapped in one place:
 | ----------------- | ------------------------------ | ----------------------------------------- |
 | GET               | `/`                            | Home page (signed out), projects list (signed in) |
 | GET               | `/youtube`                     | YouTube page (signed out), YouTube channels (signed in) |
+| GET, DELETE       | `/youtube/:id`                 | A connected channel's insights (`?days=7/28/90/365`); disconnect |
+| POST, GET         | `/youtube/connect`, `/youtube/callback` | Google sign-in to connect a channel   |
 | GET, POST         | `/projects`, `/projects/new`   | List and create projects (`generate=1` also starts the script) |
 | GET               | `/projects/:id`                | Project page: script, wizard, narration voice |
 | POST, PATCH       | `/projects/:id/script`         | Generate or rewrite; autosave             |

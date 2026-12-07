@@ -223,6 +223,97 @@ Fix:
 - Lock the "Generate voice" button while a render is running (it broke a render).
 - Retry / "Try again" calls `store_candidates` in `FindSceneImagesJob`, which does a `destroy_all`
   that **deletes the user's uploads and AI images.** It should keep them.
+  - Done since: it now keeps uploads and AI images.
+
+### Task 7: Project flow fixes (from the audit of 2026-12-02)
+
+**Status: done.** Steps A to D: ac3d451, 88547e8, e05d88f, 844e67e. Follow-ups from the 2026-12-04 review:
+wider Islamic names rule and Try again for stopped work (522aff4), the Voice page sets the narrator
+(5615bb8). The README describes the result.
+
+The audit read the whole project flow: create → storyboard → pictures → voice → finish → render →
+publish → YouTube upload. Line numbers are from that day's working copy, so look again before you
+edit.
+
+Work in this order, **one commit per step**. Each step adds tests that reproduce the bug first.
+None of this needs a paid API call: test with fakes and a copied project.
+
+**Step A: Islamic depiction rule in code (most important)**
+- Today only the AI planner decides `topic_depiction`.
+  - When planning fails, `FindSceneImagesJob#plan_scenes` catches the error and goes on with every
+    scene "normal": faces, AI faces and the opening clip are all allowed.
+  - `ScenePlanner::REVERED` is only used to remove hiding, never to force it.
+- Add a rule in code: `Project#required_depiction`, which reads the prompt, instructions and
+  research facts.
+  - It returns `no_figure` when they name a prophet (Muhammad, ﷺ, "the Prophet", "Prophet <name>").
+  - It returns `no_face` for the Sahaba, the Ahl al-Bayt and so on.
+  - Use a narrow list of names, so "Omar Sharif" doesn't match.
+- `Scene#depiction` takes the strictest of: its own rule, `topic_depiction` and
+  `required_depiction`.
+- Hiding too much is acceptable. Showing a face that must be hidden is not.
+- Tests:
+  - planning fails on "Bilal ibn Rabah" → every scene `no_face`, no opening clip, and real pictures
+    with faces are rejected;
+  - a prophet topic → `no_figure`;
+  - "Omar Sharif" → normal.
+
+**Step B: one "busy" guard, plus refunds when scenes are deleted**
+- Add `Project#busy?`: producing, finishing, rendering, an AI image in progress, or the opening
+  clip in progress.
+- Refuse these while producing, finishing or rendering, with a clear message:
+  - in `StoryboardScenesController`: update, destroy, add_after;
+  - in `SceneImagesController`: create, select, clear, generate;
+  - in `ScenesController`: rewrite, approve, finish, generate_suggested, create.
+- Also refuse **Rewrite** and **Approve** while AI images or the opening clip are still being made.
+  Finish already does this.
+- **Refund rule: whoever moves `ai_status` away from "generating" gives the refund, exactly once.**
+  - Store the charged credits on the scene, in a new `ai_credits` column.
+  - `Scene before_destroy`: lock the row; if it's generating, refund `ai_credits`.
+  - `GenerateSceneImageJob`: add `discard_on ActiveJob::DeserializationError`, since the scene is
+    gone and was already refunded. In its rescue, refund only if the reloaded scene is still
+    "generating".
+- `start_production!` checks `producing?` inside `with_lock` (a double click starts two runs today).
+- Tests:
+  - an edit during a render is refused, and the project status is unchanged;
+  - a rewrite with an AI image in progress is refused;
+  - deleting a scene mid-generation refunds once, and the job then refunds nothing.
+
+**Step C: don't overwrite the user's choice; fill scene 1 when the clip fails**
+- `GenerateSceneImageJob` and `GenerateHookJob` remember which image was selected when the job
+  started. At the end:
+  - if that's still the selection (or there is none), select the new one;
+  - otherwise add it as a candidate, with the note "Your AI image is ready in the swap panel".
+- `GenerateHookJob` on failure: if scene 1 has no selected picture and is `ai_suggested?`, start
+  its AI image (rescue `InsufficientCredits` and leave a note).
+- Tests for both.
+
+**Step D: smaller fixes**
+- **Upload twice:** when `youtube_upload.status == "done"`, a new upload needs `again=1`, with a
+  confirm dialog: "Already uploaded (link). Upload a second copy?".
+- **Tags:**
+  - validate hand-edited `yt_tags` on Project: no `<` or `>`, 500 characters in total, as in the old
+    pipeline's `_sanitize_tags`;
+  - also clean them in `Youtube::Uploader#metadata`.
+- **Publish after an edit:** when the storyboard changed after a render, Publish should say "You
+  changed the storyboard after rendering, so the video is out of date. Render again (free)." Today
+  it only says "Render the video first".
+- **Re-run safety:** `ProduceVideoJob` gets a run id (set in `start_production!`, passed to the job).
+  - The job exits if the project's run id differs.
+  - On a re-run of the same id after a worker restart, steps already done (script written, scenes
+    built) are skipped, not paid for again.
+
+**Waiting for the user's decision (don't build until they answer):**
+- **Automatic AI spending:** today every scene with no real picture gets a paid AI image, with no
+  limit and no confirmation. The audit suggested a cap, with the rest shown as "suggested" and a
+  confirm button that names the cost.
+- **Opening clip:** should it stay paid and compulsory, or become a choice?
+- **Deleting projects:** add it (with a confirm, and the files removed)?
+
+**Needs a real check, not code:**
+- `Youtube::Uploader`'s comment says uploads from unverified Google projects aren't locked to
+  private.
+- To check: open a video uploaded through Scenivora in YouTube Studio. A "private (locked)" notice
+  means scheduled videos will never go public. Tell the user before relying on scheduling.
 
 ## 6. How to report to the user
 
