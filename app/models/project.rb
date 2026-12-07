@@ -58,9 +58,10 @@ class Project < ApplicationRecord
   end
 
   # The picture for this project's card: the first scene's chosen picture, skipping mood filler
-  # footage unless that's all there is.
+  # footage unless that's all there is. Clips with no poster frame (AI clips, the hook) are skipped:
+  # the card would show the look's sample picture in their place.
   def cover_image
-    chosen = scenes.filter_map(&:selected_image)
+    chosen = scenes.filter_map(&:selected_image).select { |image| !image.video? || image.poster_url.present? }
     chosen.find { |image| !image.filler? } || chosen.first
   end
 

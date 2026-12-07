@@ -29,6 +29,18 @@ class ProjectTest < ActiveSupport::TestCase
     assert_equal [ "100" ], @project.numbers_not_in_research
   end
 
+  test "the card picture skips a clip with no poster frame, like the AI hook" do
+    hook = @project.scenes.create!(position: 1, text: "Hook.", start_ms: 0, duration_ms: 4_000)
+    clip = hook.images.build(provider: "ai", media_type: "video", credit: "AI video", license: "AI video", selected: true)
+    clip.file.attach(io: StringIO.new("hook mp4"), filename: "hook.mp4", content_type: "video/mp4")
+    clip.save!
+    assert_nil @project.cover_image
+
+    second = @project.scenes.create!(position: 2, text: "Then.", start_ms: 4_000, duration_ms: 4_000)
+    picture = second.images.create!(provider: "wikipedia", image_url: "https://upload.wikimedia.org/car.jpg", selected: true)
+    assert_equal picture, @project.reload.cover_image
+  end
+
   test "defaults the title from the prompt when none is given" do
     assert_equal "How the Roman aqueducts still shape modern cities", @project.title
   end
