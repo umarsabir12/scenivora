@@ -100,7 +100,8 @@ module Ai
         visual_intent must already follow the rule (e.g. "cavalry silhouettes on a ridge at dawn").
       - visual_intent never names a brand, company, product name, logo or the words on a sign: describe the
         kind of place or thing instead ("a video rental store", "a red mail envelope", "a streaming
-        service on a TV"), because the picture would spell it out, often wrong.
+        service on a TV"), because the picture would spell it out, often wrong. Nor a team on a uniform
+        or jersey: "a 1940s baseball uniform", not "a Kansas City Monarchs uniform".
       - visual_intent never needs writing to make sense: no labelled diagrams, charts, notes or signs
         with messages, documents, calendars with dates, logos, brand names, or screens with text, because image models
         draw writing as gibberish. Show people, places, objects and actions instead (for "deadlines

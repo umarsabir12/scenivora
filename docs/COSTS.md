@@ -297,6 +297,7 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-12-08 | First media-first video, project 56 (Tariq ibn Ziyad, 3 min, to the storyboard) | $0.318 | Research $0.088, catalog $0.083 (240 pictures, 164 described), script $0.045, shot plan $0.022, scene plan $0.002, opening clip $0.063 (failed its check: no period look before 1500), its check $0.001. 9 minutes to the storyboard. All 23 scenes from the catalog, about 9 not matching; fixed after |
 | 2026-12-09 | Cast notes on project 58's script (5 gpt-4o-mini calls while fixing the prompt, nothing saved) | $0.0012 | $0.0002–0.0003 a call. First answers invented glasses and a moustache and two made-up people; now only sex, age, ethnicity and skin, and only names the text writes |
 | 2026-12-09 | Project 59 (Jackie Robinson, 3 min, media first) | $0.105 | Research $0.089, fact check $0.016, niche $0.0000. Stopped at the picture catalog: the OpenAI account ran out of credit (429 insufficient_quota) |
+| 2026-12-09 | Runware FLUX 3 Klein, 6 pictures of Jackie Robinson (2 rounds of 3, no picture check: OpenAI out of credit) | $0.0144 | $0.0024 each. Round 1: same person each time, but gibberish on a team jersey and men in fedoras crowding every shot. Round 2, after plain uniforms and no clothes list for named people: both fixed |
 |            |                                   |              |                                |
 
 ## Revision history

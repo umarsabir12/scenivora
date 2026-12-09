@@ -138,8 +138,21 @@ class Scene < ApplicationRecord
     return with_context(place_shot || "#{TEXT_FREE_MOMENT} #{without_quotes(text)}") if intent.match?(TEXT_SUBJECT)
     return without_writing(intent) if drawn_look?
 
+    intent = plain_uniforms(intent) unless fiction?
     intent = "#{intent.gsub(PORTRAIT_OF, "").strip.upcase_first} #{NOT_A_PORTRAIT}" if real_person?
     with_context(intent, narration: true)
+  end
+
+  # A team's uniform by name ("a Kansas City Monarchs uniform") is drawn with the name on the chest, in
+  # gibberish (project 59's test: "MONOHCIE"). It becomes a plain one; an army's or a country's stays,
+  # since the check looks at its side (the period look), and so does a film's (fiction).
+  TEAM_UNIFORM = /\b(?:an?\s+|the\s+)?((?:[A-Z][[:alnum:].'’&-]*\s+){1,4})(?:uniforms?|jerseys?|kits?)\b/
+  NOT_A_TEAM = /\b(?:Army|Navy|Air|Marines?|Corps|Guard|Police|Wehrmacht|SS|Red|Royal|Confederate|Union|Soviet|German|British|
+                 American|French|Japanese|Ottoman|Imperial|Italian|Russian|Finnish|Prussian|Austrian)\b/x
+  PLAIN_UNIFORM = "a plain sports uniform with no lettering, logos or numbers".freeze
+
+  def plain_uniforms(intent)
+    intent.gsub(TEAM_UNIFORM) { |uniform| Regexp.last_match(1).match?(NOT_A_TEAM) ? uniform : PLAIN_UNIFORM }
   end
 
   # Charges the user and queues an AI image. Returns false when one is already being generated.
@@ -357,7 +370,9 @@ class Scene < ApplicationRecord
 
       empty = !shows_real_person?(prompt) && plan["subject_type"] != "real_person" && !prompt.match?(Ai::ImageGenerator::PEOPLE_WORDS)
       period = period_for(prompt)
-      return "#{prompt} #{empty ? without_people(period) : period}" if period
+      return "#{prompt} #{without_people(period)}" if period && empty
+      return "#{prompt} #{without_wear(period)}" if period && shows_real_person?(prompt) && !prompt.match?(CROWD)
+      return "#{prompt} #{period}" if period
       return "#{prompt}#{" No people in view." if empty} Context: #{without_quotes(text)}" if narration
 
       prompt
@@ -367,9 +382,19 @@ class Scene < ApplicationRecord
     WEAR = /\b(?:anyone|wears?|wearing|dressed|clothes|clothing)\b/i
 
     def without_people(period)
-      sentences = period.split(/(?<=\.)\s+/)
-      era, *rest = sentences.reject { |sentence| sentence.match?(WEAR) && !sentence.match?(/\ANothing modern/i) }
+      era, *rest = without_wear(period).split(/(?<=\.)\s+/)
       [ era, "No people in view.", *rest ].compact.join(" ")
+    end
+
+    # A shot of named people, not a crowd. Told what "anyone in view" wears, FLUX klein filled project
+    # 59's test pictures with men in suits and fedoras around Jackie Robinson, and put a fedora on him
+    # at bat. The shot says what they wear; the era and "Nothing modern" stay.
+    CROWD = /\b(?:crowds?|fans|audiences?|spectators|onlookers|people|men|women|soldiers|troops|players|team(?:mates)?|
+             groups?|reporters|journalists|officials|guests|workers|villagers|passengers|students)\b/ix
+
+    # The era tag without its sentence on what people wear.
+    def without_wear(period)
+      period.split(/(?<=\.)\s+/).reject { |sentence| sentence.match?(WEAR) && !sentence.match?(/\ANothing modern/i) }.join(" ")
     end
 
     # Any of a cast member's names as a whole word, the longest first ("Martin Luther King Jr." before "King").

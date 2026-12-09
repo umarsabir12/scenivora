@@ -247,6 +247,28 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     assert shot.shows_real_person?(prompt)
   end
 
+  test "a team's uniform is drawn plain; an army's or a film's keeps its name (project 59)" do
+    team = scene({ "visual_intent" => "Medium shot of Jackie Robinson in a Kansas City Monarchs uniform, bat on his shoulder" })
+    army = scene({ "visual_intent" => "Medium shot of a soldier in a Red Army uniform" })
+    film = scene({ "visual_intent" => "Uhura in a Starfleet uniform at her console", "fiction" => true })
+
+    assert_includes team.suggested_ai_prompt, "Jackie Robinson in #{Scene::PLAIN_UNIFORM}, bat on his shoulder"
+    assert_includes army.suggested_ai_prompt, "a Red Army uniform"
+    assert_includes film.suggested_ai_prompt, "a Starfleet uniform"
+  end
+
+  test "a shot of named people gets the era but not its clothes list; a crowd keeps it (project 59)" do
+    @project.update!(settings: @project.settings.merge(
+      "period_look" => "Brooklyn, 1945. Anyone in view wears double-breasted suits and fedoras. Nothing modern.",
+      "cast" => [ { "name" => "Jackie Robinson", "also_called" => [ "Robinson" ], "looks" => "a 26-year-old man" } ]
+    ))
+    batting = scene({ "visual_intent" => "Medium shot of Jackie Robinson swinging a bat" }).suggested_ai_prompt
+    crowd = scene({ "visual_intent" => "Wide shot of fans cheering Robinson at Ebbets Field" }).suggested_ai_prompt
+
+    assert_equal "Medium shot of Jackie Robinson (a 26-year-old man) swinging a bat Brooklyn, 1945. Nothing modern.", batting
+    assert_includes crowd, "Anyone in view wears double-breasted suits and fedoras."
+  end
+
   test "after a possessive the looks follow the 's" do
     @project.merge_settings!({ "cast" => [ { "name" => "Jackie Robinson", "also_called" => [ "Robinson" ], "looks" => "a 26-year-old man" } ] })
     prompt = scene({ "visual_intent" => "Close-up of Jackie Robinson’s hands gripping a bat" }, text: "In 1947 he played.").suggested_ai_prompt
