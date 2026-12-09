@@ -45,11 +45,12 @@ pictures and AI images where needed, generates narration and music, and renders 
 The channels are Great Men Stories and Daily Body Repair.
 
 - Facts need 2+ independent sources. Never invent a quote, number or scene.
-- Islamic history: **never show the faces of the Prophet ﷺ or the Sahaba**, in any medium (the
-  `no_face` / `no_figure` depiction rules).
+- Islamic history: **never show the faces of the prophets, the Sahaba or the Islamic saints
+  (awliya)**, in any medium (the `no_face` / `no_figure` depiction rules). Christian saints and
+  Islamic scholars are shown normally (user's rule, 2026-12-09).
 - AI images and clips: people may show their faces, real named people included (user's rule from
-  2026-11-26), so shots look natural. Only Islamic topics hide faces: the Sahaba never with a face,
-  the Prophet ﷺ never shown at all. No text, logos or made-up scoreboards. Realistic AI imagery of
+  2026-11-26), so shots look natural. Only Islamic topics hide faces: the Sahaba and awliya never
+  with a face, the Prophet ﷺ and the other prophets never shown at all. No text, logos or made-up scoreboards. Realistic AI imagery of
   real people or events means YouTube's "altered or synthetic content" = Yes.
 - The user uploads, as private or scheduled, with "Made with AI" set to No. Realistic AI video
   footage may need Yes under YouTube's rules, so raise it before AI clips go into a video.

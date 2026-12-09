@@ -15,13 +15,14 @@ class GenerateHookJob < ApplicationJob
 
     selected_before = scene.selected_image
 
-    shot = Ai::PromptEnhancer.new.call(prompt: scene.suggested_ai_prompt, duration: seconds, shape: project.ai_shape)
+    idea = scene.suggested_ai_prompt
+    shot = Ai::PromptEnhancer.new.call(prompt: idea, duration: seconds, shape: project.ai_shape)
     project.api_usages.create!(provider: shot.provider, operation: "enhance_prompt", units: 1, cost_usd: shot.cost_usd)
     clip = Ai::VideoGenerator.new(spec: engine).call(prompt: shot.prompt, style: project.ai_hook_look, shape: project.ai_shape,
                                                      duration: seconds, resolution: quality, sound: false,
-                                                     real_person: scene.real_person?)
+                                                     real_person: scene.shows_real_person?(idea))
     project.api_usages.create!(provider: clip.provider, operation: "ai_hook", units: seconds, cost_usd: clip.cost_usd)
-    problem = check(project, scene, clip, seconds)
+    problem = check(project, scene, clip, seconds, shot.prompt, idea)
 
     image = scene.images.build(provider: SceneImage::AI_PROVIDER, media_type: "video", credit: "AI video",
                                license: "AI video", prompt: shot.prompt, poster_url: poster_for(selected_before))
@@ -58,15 +59,16 @@ class GenerateHookJob < ApplicationJob
 
     # What's wrong with a frame from the middle of the clip, by the AI picture check (project 40's opening
     # was a modern suburb at sunset for a 1918 story), or nil. A check that can't run lets the clip through.
-    def check(project, scene, clip, seconds)
+    # shot: the enhanced prompt the clip was made from. idea: the scene's own prompt, which names its people.
+    def check(project, scene, clip, seconds, shot, idea)
       jpeg = Dir.mktmpdir("hook-check") do |dir|
         video = File.join(dir, "clip.mp4")
         File.binwrite(video, clip.video)
         File.binread(Media::Ffmpeg.new.frame_at(video, File.join(dir, "frame.jpg"), seconds: seconds / 2.0))
       end
       check = begin
-        Ai::AiPictureCheck.new.call(jpeg: jpeg, narration: scene.text, period: scene.period_for(scene.suggested_ai_prompt),
-                                     look: project.ai_hook_look)
+        Ai::AiPictureCheck.new.call(jpeg: jpeg, narration: scene.text, period: scene.period_for(idea), look: project.ai_hook_look,
+                                     shot: shot, people: scene.people_notes(idea), fiction: scene.fiction?)
       rescue Ai::OutOfCredits
         raise
       rescue Ai::Error => e

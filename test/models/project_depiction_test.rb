@@ -37,10 +37,28 @@ class ProjectDepictionTest < ActiveSupport::TestCase
     end
   end
 
+  test "a prophet's story is never shown even when the topic doesn't say Prophet" do
+    [ "Story of Musa and Pharaoh", "Yusuf and his brothers in Egypt", "Noah’s Ark and the flood", "Yunus and the whale",
+      "The life of Ibrahim", "Stories of the Prophets" ].each do |prompt|
+      assert_equal "no_figure", project(prompt).required_depiction, prompt
+    end
+  end
+
+  test "the Islamic saints (awliya) hide faces; Christian saints and scholars are shown" do
+    [ "Abdul Qadir Jilani, the saint of Baghdad", "Data Ganj Bakhsh of Lahore", "Rumi and Shams of Tabriz",
+      "Khwaja Moinuddin Chishti in Ajmer", "Lal Shahbaz Qalandar", "Rabia Basri", "Ghous-e-Azam" ].each do |prompt|
+      assert_equal "no_face", project(prompt).required_depiction, prompt
+    end
+    [ "Saint Francis of Assisi", "Imam Abu Hanifa", "Imam Ghazali" ].each do |prompt|
+      assert_equal "normal", project(prompt).required_depiction, prompt
+    end
+  end
+
   test "ordinary people who share a name stay normal" do
     [ "Omar Sharif: Hollywood's Egyptian star", "Muhammad Ali's greatest fight", "Muhammad Ali Jinnah and the Lahore Resolution",
       "Ali Khan's cricket career", "The Hasan family restaurant", "Simo Häyhä: the White Death",
-      "Hasan Ali's best spell", "Bilal Hassan's startup", "Khalid Khan at the Olympics", "Moses Malone's MVP season" ].each do |prompt|
+      "Hasan Ali's best spell", "Bilal Hassan's startup", "Khalid Khan at the Olympics", "Moses Malone's MVP season",
+      "Mansa Musa the richest man", "Life of Ibrahim Lodi", "Harun al-Rashid in Baghdad", "Yusuf Islam (Cat Stevens)" ].each do |prompt|
       assert_equal "normal", project(prompt).required_depiction, prompt
     end
   end

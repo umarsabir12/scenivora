@@ -148,6 +148,16 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     assert_not_includes king, "No people in view"
   end
 
+  test "a shot the planner marks as today gets no era tag, even with no 'modern' in it (projects 58 and 59)" do
+    @project.update!(settings: @project.settings.merge("period_look" => "Brooklyn, 1945. Anyone in view wears fedoras. Nothing modern."))
+    historians = scene({ "visual_intent" => "Wide shot of a historian reading in a library", "present_day" => true },
+                       text: "Historians call that meeting the step that opened the game.")
+
+    assert_nil historians.period_for(historians.suggested_ai_prompt)
+    assert_not_includes historians.suggested_ai_prompt, "fedoras"
+    assert historians.suggested_ai_prompt.start_with?("Wide shot of a historian reading in a library")
+  end
+
   test "a shot of today in a story set in the past gets no era tag, and its check isn't told the era (project 50)" do
     period = "United States, 1965. Anyone in view wears 1960s business attire. Nothing modern."
     @project.update!(settings: @project.settings.merge("period_look" => period))
@@ -219,5 +229,35 @@ class SceneAiPromptTest < ActiveSupport::TestCase
       "Emus scatter as the soldiers approach" ].each do |intent|
       assert scene({ "visual_intent" => intent }).suggested_ai_prompt.start_with?(intent), intent
     end
+  end
+
+  test "each cast member's looks go right after the name the shot calls them by; the check gets them under that name (project 58)" do
+    @project.merge_settings!({ "cast" => [
+      { "name" => "Nichelle Nichols", "also_called" => [ "Nichols", "Uhura" ], "looks" => "a Black American woman in her mid-30s." },
+      { "name" => "Martin Luther King Jr.", "also_called" => [ "King" ], "looks" => "a Black American man of 38, thin moustache" }
+    ] })
+    shot = scene({ "visual_intent" => "Medium shot of Martin Luther King Jr. walking toward Uhura in a hall" }, text: "They met in 1967.")
+    prompt = shot.suggested_ai_prompt
+
+    assert prompt.start_with?("Medium shot of Martin Luther King Jr. (a Black American man of 38, thin moustache) walking " \
+                              "toward Uhura (a Black American woman in her mid-30s) in a hall"), prompt
+    assert_equal prompt, shot.with_looks(prompt), "added once"
+    assert_equal "Uhura (Nichelle Nichols): a Black American woman in her mid-30s. Martin Luther King Jr.: a Black American " \
+                 "man of 38, thin moustache.", shot.people_notes(prompt)
+    assert shot.shows_real_person?(prompt)
+  end
+
+  test "after a possessive the looks follow the 's" do
+    @project.merge_settings!({ "cast" => [ { "name" => "Jackie Robinson", "also_called" => [ "Robinson" ], "looks" => "a 26-year-old man" } ] })
+    prompt = scene({ "visual_intent" => "Close-up of Jackie Robinson’s hands gripping a bat" }, text: "In 1947 he played.").suggested_ai_prompt
+
+    assert_includes prompt, "Jackie Robinson’s (a 26-year-old man) hands gripping a bat"
+  end
+
+  test "a name inside another word isn't a cast member, and a scene that hides faces gets no looks" do
+    @project.merge_settings!({ "cast" => [ { "name" => "Martin Luther King Jr.", "also_called" => [ "King" ], "looks" => "a man" } ] })
+
+    assert_empty scene({}).cast_in("A Viking longship at dawn")
+    assert_empty scene({ "depiction" => "no_face" }).cast_in("King at the podium")
   end
 end

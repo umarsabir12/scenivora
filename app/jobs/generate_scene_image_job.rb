@@ -60,7 +60,7 @@ class GenerateSceneImageJob < ApplicationJob
     def checked_picture(project, scene, prompt, style)
       attempt = prompt
       TRIES.times do |try|
-        result = Ai::ImageGenerator.for_style(style).call(prompt: attempt, style: style, real_person: scene.real_person?,
+        result = Ai::ImageGenerator.for_style(style).call(prompt: attempt, style: style, real_person: scene.shows_real_person?(prompt),
                                                           custom_style: project.custom_look,
                                                           size: project.short? ? "1024x1536" : Ai::ImageGenerator::SIZE)
         project.api_usages.create!(provider: result.provider, operation: "ai_image", units: 1, cost_usd: result.cost_usd)
@@ -74,7 +74,8 @@ class GenerateSceneImageJob < ApplicationJob
     # What the check found wrong, or nil. A check that can't run lets the picture through, as before
     # the check existed.
     def problem_with(project, scene, result, prompt, style)
-      check = Ai::AiPictureCheck.new.call(jpeg: preview(result), narration: scene.text, period: scene.period_for(prompt), look: style)
+      check = Ai::AiPictureCheck.new.call(jpeg: preview(result), narration: scene.text, period: scene.period_for(prompt), look: style,
+                                          shot: prompt, people: scene.people_notes(prompt), fiction: scene.fiction?)
       project.api_usages.create!(provider: Ai::TextGenerator::PROVIDER, operation: "ai_image_check",
                                  units: check.total_tokens, cost_usd: check.cost_usd)
       check.problem.presence unless check.ok

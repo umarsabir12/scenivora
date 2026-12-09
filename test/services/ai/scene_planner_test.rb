@@ -96,6 +96,20 @@ class Ai::ScenePlannerTest < ActiveSupport::TestCase
     assert_equal true, result.plans[2].ai_fallback_allowed
   end
 
+  test "reads which beats show today or a film's world, defaulting to neither" do
+    text = { beats: [ { beat: 1, visual_intent: "Modern-day historians in a library", subject_type: "generic_scene",
+                        search_queries: [ "historians" ], present_day: true },
+                      { beat: 2, visual_intent: "Uhura at her console", subject_type: "real_person", search_queries: [ "Uhura" ],
+                        fiction: true } ] }.to_json
+
+    planner, generator = planner_for(text)
+    result = planner.call(topic: "Nikola Tesla", scenes: beats)
+
+    assert_equal [ true, false ], [ result.plans[1].present_day, result.plans[2].present_day ]
+    assert_equal [ false, true ], [ result.plans[1].fiction, result.plans[2].fiction ]
+    assert_includes generator.calls.first[:system_prompt].squish, "present_day is true when the beat shows today"
+  end
+
   test "a scene still skipped after the retry gets an empty plan that is not a mood scene" do
     text = { beats: [ { beat: 1, search_queries: [ "Tesla" ] } ] }.to_json
 

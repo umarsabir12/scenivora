@@ -41,8 +41,8 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
       @calls = []
     end
 
-    def call(jpeg:, narration:, period: nil, look: nil)
-      @calls << { jpeg: jpeg, narration: narration, period: period }
+    def call(jpeg:, narration:, period: nil, look: nil, shot: nil, people: nil, fiction: false)
+      @calls << { jpeg: jpeg, narration: narration, period: period, people: people, fiction: fiction }
       problem = @problems[[ @calls.size - 1, @problems.size - 1 ].min]
       Ai::AiPictureCheck::Result.new(ok: problem.empty?, problem: problem, total_tokens: 300, cost_usd: BigDecimal("0.0005"))
     end
@@ -56,11 +56,11 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
     end
   end
 
-  def run_job(generator, check: FakeCheck.new)
+  def run_job(generator, check: FakeCheck.new, prompt: "Old gym with a broken heater")
     with_stubbed_new(Ai::ImageGenerator, generator) do
       with_stubbed_new(Ai::AiPictureCheck, check) do
         with_stubbed_new(Media::Ffmpeg, FakeFfmpeg.new) do
-          GenerateSceneImageJob.perform_now(@scene, "Old gym with a broken heater", 5)
+          GenerateSceneImageJob.perform_now(@scene, prompt, 5)
         end
       end
     end
@@ -103,13 +103,27 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
     assert @scene.reload.selected_image.ai?
   end
 
+  test "a picture that names one of the cast is checked against how they look, and made as a real person" do
+    @project.merge_settings!({ "cast" => [ { "name" => "Joe Frazier", "also_called" => [ "Frazier" ],
+                                             "looks" => "a Black American man in his late 20s, short hair, stocky build" } ] })
+    @scene.update!(plan: { "fiction" => true })
+    check = FakeCheck.new
+    generator = FakeGenerator.new
+    run_job(generator, check: check, prompt: "Frazier hits the heavy bag")
+
+    assert_equal "Frazier (Joe Frazier): a Black American man in his late 20s, short hair, stocky build.", check.calls.first[:people]
+    assert_equal true, check.calls.first[:fiction]
+    assert_equal true, generator.real_person
+  end
+
   test "each AI picture is checked, and the check's cost recorded" do
     @project.merge_settings!({ "period_look" => "Philadelphia, 1975." })
     check = FakeCheck.new
     run_job(FakeGenerator.new, check: check)
 
     assert_equal "ai", @scene.reload.media_check
-    assert_equal [ { jpeg: "jpeg", narration: "A small gym with a broken heater.", period: "Philadelphia, 1975." } ], check.calls
+    assert_equal [ { jpeg: "jpeg", narration: "A small gym with a broken heater.", period: "Philadelphia, 1975.",
+                     people: "", fiction: false } ], check.calls
     assert_equal BigDecimal("0.0005"), @project.api_usages.find_by!(operation: "ai_image_check").cost_usd
   end
 

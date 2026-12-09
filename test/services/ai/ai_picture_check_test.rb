@@ -35,8 +35,8 @@ class Ai::AiPictureCheckTest < ActiveSupport::TestCase
     _, generator = check({ ok: true }, period: nil)
 
     assert_includes generator.args[:user_prompt], "Period: none, the story is set today."
-    assert_includes generator.args[:system_prompt], "modern people, clothes and places are right"
-    assert_includes generator.args[:system_prompt].squish, "Never reject a picture for being a loose, symbolic or simple fit"
+    assert_includes generator.args[:system_prompt].squish, "modern people, clothes and places are right"
+    assert_includes generator.args[:system_prompt].squish, "Never reject a picture that shows the shot's subject for being a loose, symbolic or simple fit"
     # Project 55's carriage, for Veblen's 1899 world, was flagged as "not suitable for a modern setting".
     assert_includes generator.args[:system_prompt].squish, "when the narration names a past year or era for this scene, things of that time are right too"
     # Project 52's Keynes sketch was flagged as "image of a real person".
