@@ -114,8 +114,9 @@ class FindSceneImagesJob < ApplicationJob
       scenes.each { |scene| suggest_ai(scene, "AI images were chosen for every scene.") }
     else
       @library = project.time_step!("picture_library") { build_library(project, scenes) }
-      project.time_step!("picture_search") { find_all_images(scenes) }
-      project.time_step!("picture_check") { check_pictures(project) }
+      searching = scenes.reject { |scene| from_catalog?(scene) }
+      project.time_step!("picture_search") { find_all_images(searching) }
+      project.time_step!("picture_check") { check_pictures(project, only: searching) }
       project.time_step!("picture_retry") do
         second_chance(project)
         fill_waiting_scenes(project)
@@ -205,6 +206,13 @@ class FindSceneImagesJob < ApplicationJob
     def record_usage(project, result, operation)
       project.api_usages.create!(provider: Ai::TextGenerator::PROVIDER, operation: operation,
                                  units: result.total_tokens, cost_usd: result.cost_usd)
+    end
+
+    # A scene showing the picture the video's catalog gave it (PictureCatalog) keeps it: the catalog
+    # already looked at the picture, and a new search would replace it.
+    def from_catalog?(scene)
+      @catalog_urls ||= Array(scene.project.settings["catalog"]).filter_map { |picture| picture["url"] }.to_set
+      scene.media_check == "verified" && @catalog_urls.include?(scene.selected_image&.image_url)
     end
 
     # One fetch per article for the whole video; costs nothing but a second per article.

@@ -15,6 +15,8 @@ class ProduceVideoJobTest < ActiveJob::TestCase
 
       project.scripts.create!(body: SCRIPT, version: project.next_script_version)
     end
+
+    def research(_project) = nil
   end
 
   setup do
@@ -116,6 +118,50 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     with_stubbed_new(Ai::PeriodLook, drawn) { ProduceVideoJob.new.send(:write_period_look, @project) }
     assert_equal 0, drawn.calls
   end
+
+# Stands in for Ai::CastNotes, counting its calls.
+class FakeCastNotes
+  attr_reader :calls
+
+  def initialize(error: nil)
+    @error = error
+    @calls = 0
+  end
+
+  def call(topic:, scenes:, research: nil)
+    @calls += 1
+    raise @error if @error
+
+    Ai::CastNotes::Result.new(people: [ { "name" => "Prince Philip", "also_called" => [ "Philip" ], "looks" => "a fair-haired baby boy" } ],
+                              total_tokens: 900, cost_usd: BigDecimal("0.0003"))
+  end
+end
+
+test "how the scenes' real people look is written once, its cost recorded, and a new storyboard writes it again" do
+  cast = FakeCastNotes.new
+  with_stubbed_new(Ai::CastNotes, cast) { produce }
+
+  @project.reload
+  assert_equal "a fair-haired baby boy", @project.cast.first["looks"]
+  assert_equal BigDecimal("0.0003"), @project.api_usages.find_by!(operation: "cast_notes").cost_usd
+  with_stubbed_new(Ai::CastNotes, cast) { ProduceVideoJob.new.send(:write_cast, @project) }
+  assert_equal 1, cast.calls, "kept once written"
+
+  ProduceVideoJob.new.send(:build_storyboard, @project)
+  assert_empty @project.reload.cast
+end
+
+test "a video that hides faces gets no cast notes, and a failed call leaves the pictures to be made as before" do
+  hidden = FakeCastNotes.new
+  @project.update!(prompt: "Umar ibn al-Khattab (RA) enters Jerusalem")
+  with_stubbed_new(Ai::CastNotes, hidden) { produce }
+  assert_equal 0, hidden.calls
+
+  @project.update!(prompt: "Prince Philip's escape")
+  @project.merge_settings!(remove: [ "cast" ])
+  with_stubbed_new(Ai::CastNotes, FakeCastNotes.new(error: Ai::Error.new("down"))) { ProduceVideoJob.new.send(:write_cast, @project) }
+  assert_not @project.reload.settings.key?("cast")
+end
 
   # Counts the scripts written, for the re-run tests.
   class CountingWriter < FakeWriter
@@ -303,5 +349,50 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     assert_operator first.duration_ms, :<=, Project::HOOK_MAX_SECONDS * 1000 - Project::HOOK_MARGIN_MS
     assert first.text.start_with?("In December 1936")
     assert_equal "#{long_opening} The crown passed to his brother.", @project.scenes.map(&:text).join(" ")
+  end
+
+  # Stands in for PictureCatalog, recording the order of the steps with the writer's.
+  class FakeCatalog
+    def initialize(steps) = @steps = steps
+
+    def build(project)
+      @steps << :catalog
+      project.merge_settings!({ "catalog" => [ { "id" => "m1", "usable" => true } ] })
+    end
+
+    def assign(project)
+      @steps << [ :assign, project.scenes.count ]
+    end
+  end
+
+  test "a long video of real pictures researches, gathers its pictures, then writes, then gives scenes their pictures" do
+    steps = []
+    writer = FakeWriter.new
+    writer.define_singleton_method(:research) { |_project| steps << :research }
+    writer.define_singleton_method(:write) { |project| steps << :script && project.scripts.create!(body: SCRIPT, version: 1) }
+    find = ->(_project) { steps << :search }
+
+    with_stubbed_new(PictureCatalog, FakeCatalog.new(steps)) do
+      with_stubbed_new(ScriptWriter, writer) do
+        with_stubbed_method(FindSceneImagesJob, :perform_now, find) { ProduceVideoJob.perform_now(@project) }
+      end
+    end
+
+    assert_equal [ :research, :catalog, :script, [ :assign, 4 ], :search ], steps
+    assert_equal "done", @project.reload.production_step
+  end
+
+  test "a Short or an all-AI video is written first as before, and an older catalog is dropped" do
+    [ -> { @project.update!(target_length_minutes: "short") }, -> { @project.update!(target_length_minutes: 3, image_mode: "ai_all") } ].each do |change|
+      change.call
+      @project.merge_settings!({ "catalog" => [ { "id" => "m1", "usable" => true } ], "catalog_key" => "k1" })
+      steps = []
+
+      with_stubbed_new(PictureCatalog, FakeCatalog.new(steps)) { produce }
+
+      assert_empty steps
+      assert_nil @project.reload.settings["catalog"]
+      assert_nil @project.settings["catalog_key"]
+    end
   end
 end

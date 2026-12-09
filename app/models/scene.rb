@@ -63,7 +63,54 @@ class Scene < ApplicationRecord
   # need none, and the narration's words ended up drawn as gibberish (project 33). Used for the AI
   # images, the opening clip and the thumbnail.
   def suggested_ai_prompt
-    [ scene_ai_prompt, ("Look: #{project.look_notes}" if project.look_notes) ].compact.join(" ")
+    [ with_looks(scene_ai_prompt), ("Look: #{project.look_notes}" if project.look_notes) ].compact_blank.join(" ")
+  end
+
+  # The real people of the video's cast (Project#cast) a prompt names, by name or another name.
+  def cast_in(prompt)
+    return [] unless depiction == "normal"
+
+    project.cast.select { |person| prompt.to_s.match?(name_pattern(person)) }
+  end
+
+  # The shot with each cast member's looks in brackets after the name it first calls them by:
+  # "Medium shot of Uhura (a Black American woman in her mid-30s...) at her station". Added at the end
+  # as "Nichelle Nichols: ...", the looks came after the era tag, where FLUX klein pays least heed, and
+  # under a name the shot didn't use (project 58's "Uhura"). After a possessive they follow the "'s"
+  # ("Jackie Robinson's (a 26-year-old...) hands", not "Jackie Robinson (...)'s hands"). A shot already
+  # carrying them is left as is.
+  def with_looks(prompt)
+    cast_in(prompt).reduce(prompt) do |text, person|
+      looks = person["looks"].to_s.squish.chomp(".")
+      text.include?("(#{looks})") ? text : text.sub(/#{name_pattern(person)}(?:['’]s(?![[:alnum:]]))?/) { |name| "#{name} (#{looks})" }
+    end
+  end
+
+  # How the real people a prompt names look, for the picture check, under the name the prompt uses:
+  # "Uhura (Nichelle Nichols): a Black American woman in her mid-30s...". Empty when it names none.
+  def people_notes(prompt)
+    cast_in(prompt).map do |person|
+      used = prompt.to_s[name_pattern(person)]
+      label = used.casecmp?(person["name"]) ? person["name"] : "#{used} (#{person["name"]})"
+      "#{label}: #{person["looks"].to_s.squish.chomp(".")}."
+    end.join(" ")
+  end
+
+  # Whether the picture stands in for a real, named person: the planner marked it so, or it names one
+  # of the cast. The image model is then not told everyone in it is made up.
+  def shows_real_person?(prompt)
+    real_person? || cast_in(prompt).any?
+  end
+
+  # A scene inside a film, TV show, play or game (the planner's "fiction"): the story's era doesn't
+  # dress it. Project 58's Uhura sat on the Enterprise bridge in a 1960s shift dress and hat.
+  def fiction?
+    plan["fiction"] == true
+  end
+
+  # A shot the planner marked as set today (present_day), in a story set in the past: historians now.
+  def present_day?
+    plan["present_day"] == true
   end
 
   # A shot of today in a story set in the past: project 50 (1965) asked for "a modern Berkshire Hathaway
@@ -74,6 +121,8 @@ class Scene < ApplicationRecord
   # with or without the tag already added (the tag's own "Nothing modern" doesn't count).
   def period_for(shot)
     period = project.period_look or return
+    return if fiction? || present_day?
+
     era = period.split(/(?<=\.)\s+/).first
     own = shot.to_s.include?(era) ? shot.to_s[0...shot.to_s.index(era)] : shot.to_s
     period unless own.match?(PRESENT_DAY)
@@ -83,10 +132,10 @@ class Scene < ApplicationRecord
     return plan["ai_prompt"] if plan["ai_prompt"].present?
 
     intent = concrete(plan["visual_intent"])
-    return with_context(without_quotes(text)) if intent.blank?
+    return with_context(place_shot || without_quotes(text)) if intent.blank?
     return with_context("#{CALM_MOMENT} #{without_quotes(text)}") if intent.match?(VIOLENT_SUBJECT)
     return "#{DRAWN_MOMENT} #{drawable(intent)}" if drawn_look? && intent.match?(DRAWN_CANNOT_SHOW)
-    return with_context("#{TEXT_FREE_MOMENT} #{without_quotes(text)}") if intent.match?(TEXT_SUBJECT)
+    return with_context(place_shot || "#{TEXT_FREE_MOMENT} #{without_quotes(text)}") if intent.match?(TEXT_SUBJECT)
     return without_writing(intent) if drawn_look?
 
     intent = "#{intent.gsub(PORTRAIT_OF, "").strip.upcase_first} #{NOT_A_PORTRAIT}" if real_person?
@@ -288,14 +337,25 @@ class Scene < ApplicationRecord
       intent.to_s.gsub(VAGUE_CLAUSE, "").sub(/\A\s*(?:show|display|depict)\s+/i, "").squish.sub(/\s+\.\z/, ".").upcase_first
     end
 
+    # The place of the moment, for a shot that can't be drawn (writing, a question mark) or wasn't
+    # planned. Told the narration instead ("But the mystery is the paper trail..."), the image model drew
+    # people posing in a row (project 58, scenes 15 and 18).
+    PLACE_SHOT = "Wide shot of %<place>s, as it was then, with no papers, signs or writing in view.".freeze
+
+    def place_shot
+      format(PLACE_SHOT, place: plan["place"].to_s.squish.sub(/\.\z/, "")) if plan["place"].present?
+    end
+
     # The era tag after the shot for a story set in the past; for one set today, the narration (it names
     # the place and time); a drawn look gets neither. A shot with nobody in it (an object, a building)
     # says "No people in view" and drops the era's clothes: told what "anyone in view" wears, FLUX klein
-    # put people in suits and hats around a microphone, a church and a villa (project 48).
+    # put people in suits and hats around a microphone, a church and a villa (project 48). A shot of a
+    # real person is never empty, named or not: project 58 asked for "Medium shot of Gene Roddenberry...
+    # No people in view" in 9 of 18 scenes, because no word of PEOPLE_WORDS was in them.
     def with_context(prompt, narration: false)
       return prompt if drawn_look?
 
-      empty = !real_person? && !prompt.match?(Ai::ImageGenerator::PEOPLE_WORDS)
+      empty = !shows_real_person?(prompt) && plan["subject_type"] != "real_person" && !prompt.match?(Ai::ImageGenerator::PEOPLE_WORDS)
       period = period_for(prompt)
       return "#{prompt} #{empty ? without_people(period) : period}" if period
       return "#{prompt}#{" No people in view." if empty} Context: #{without_quotes(text)}" if narration
@@ -310,6 +370,12 @@ class Scene < ApplicationRecord
       sentences = period.split(/(?<=\.)\s+/)
       era, *rest = sentences.reject { |sentence| sentence.match?(WEAR) && !sentence.match?(/\ANothing modern/i) }
       [ era, "No people in view.", *rest ].compact.join(" ")
+    end
+
+    # Any of a cast member's names as a whole word, the longest first ("Martin Luther King Jr." before "King").
+    def name_pattern(person)
+      names = [ person["name"], *Array(person["also_called"]) ].compact_blank.sort_by { |name| -name.length }
+      /(?<![[:alnum:]])(?:#{names.map { |name| Regexp.escape(name) }.join("|")})(?![[:alnum:]])/i
     end
 
     def without_quotes(narration)

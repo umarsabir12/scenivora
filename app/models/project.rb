@@ -80,6 +80,11 @@ class Project < ApplicationRecord
     self.settings = settings.merge("image_mode" => mode.presence_in(IMAGE_MODES) || "real_first")
   end
 
+  # A long video of real pictures gathers them before its script is written (PictureCatalog).
+  def media_first?
+    !short? && image_mode == "real_first"
+  end
+
   # The kind of video (VideoType): how its script is built. Documentary for projects from before types.
   def video_type
     VideoType.find(settings["video_type"]) || VideoType.all.first
@@ -126,9 +131,15 @@ class Project < ApplicationRecord
     settings["period_look"].presence
   end
 
+  # How the real people the AI pictures show look, written from the research (Ai::CastNotes):
+  # [{ "name", "also_called", "looks" }], or none.
+  def cast
+    Array(settings["cast"])
+  end
+
   # The Islamic depiction rule, decided in code from the prompt, instructions and research facts, so it
   # holds when the AI planner misses it or planning fails (FindSceneImagesJob then goes on with no
-  # topic rule). "no_figure" when they name a prophet, "no_face" for the Sahaba and the Ahl al-Bayt,
+  # topic rule). "no_figure" when they name a prophet, "no_face" for the Sahaba, the Ahl al-Bayt and the awliya,
   # else "normal". Scene#depiction takes the strictest rule; hiding too much is acceptable, showing a
   # face that must be hidden is not. The names are full forms (or carry an honorific such as Hazrat),
   # so "Omar Sharif" or "Muhammad Ali" stay normal. Spellings vary a lot ("Khalid Bin Walid", "Khalid
@@ -137,10 +148,35 @@ class Project < ApplicationRecord
                    jonah|sulayman|sulaiman|solomon|dawud|daud|david|adam|idris|hud|salih|lut|ismail|ishmael|ishaq|isaac|
                    yaqub|jacob|ayyub|job|zakariya|zakariyya|yahya|ilyas|harun|aaron|shuayb|shoaib'.freeze
   NAME_LINK = '(?:[\s-]+(?:ibnu?l?|bin|b\.)?[\s-]*(?:a[lrsz]|el|ul)?[\s-]?)'.freeze
+  # A prophet's story told without "Prophet" or (AS): "Story of Musa and Pharaoh", "Yusuf and his
+  # brothers", "Noah's Ark". A bare name isn't enough ("Mansa Musa", "Ibrahim Lodi", "Harun al-Rashid"),
+  # so the name comes with its story, or alone after "story/life of" with no surname following.
+  ARABIC_PROPHETS = 'musa|yusuf|isa|ibrahim|nuh|yunus|sulayman|sulaiman|dawud|daud|idris|hud|salih|lut|ismail|ishaq|yaqub|
+                     ayyub|zakariy?ya|yahya|ilyas|harun|shu[\'’]?ayb|shoaib'.freeze
+  PROPHET_STORIES = ('\b(?:musa|moses)\s+(?:and|vs\.?|versus)\s+(?:the\s+)?(?:pharaoh|fir[\'’]?a?wn|fir[\'’]?aun)\b|
+                     \b(?:pharaoh|fir[\'’]?a?wn|fir[\'’]?aun)\s+and\s+(?:musa|moses)\b|
+                     \b(?:yusuf|joseph)\s+and\s+(?:his\s+brothers|zulaikh?a|zulekha)\b|
+                     \b(?:nuh|noah)[\'’]?s?\s+ark\b|\bark\s+of\s+(?:nuh|noah)\b|\b(?:yunus|jonah)\s+and\s+the\s+(?:whale|big\s+fish|fish)\b|
+                     \b(?:ibrahim|abraham)\s+and\s+(?:nimrod|namrud|the\s+fire|the\s+idols)\b|
+                     \b(?:sulayman|sulaiman|solomon)\s+and\s+(?:the\s+queen\s+of\s+sheba|bilqis)\b|
+                     \b(?:dawud|daud|david)\s+and\s+(?:goliath|jalut)\b|\b(?:isa|jesus)\s+(?:ibn|son\s+of)\s+(?:maryam|mary)\b|
+                     \bstor(?:y|ies)\s+of\s+the\s+prophets\b|\bqasas\s+al-?anbiya\b|
+                     \b(?:story|life|tale)\s+of\s+(?:' + ARABIC_PROPHETS + ')\b(?=\s*(?:\z|[,.:;!?]|(?:and|in|the|from|to|with)\b))').freeze
+  # The Islamic saints (awliya), whose faces stay hidden like the Sahaba's: the words for them, or
+  # their full names. Christian saints and Islamic scholars (Imam Abu Hanifa) are shown normally.
+  AWLIYA = ('\b(?:awliya|auliya|aulia|wali\s?ullah|wali\s+allah|sufi\s+saints?|
+            abd(?:ul|[\s-]*al)?[\s-]*qa+dir' + NAME_LINK + '?(?:jilani|gilani|jeelani)|ghous(?:-?e|\s+al)?[\s-]*a[az]a+m|
+            data\s+ganj\s+ba[kx]h?sh|(?:ali\s+)?hujwiri|m[ou][ei]{1,2}n(?:uddin|[\s-]ud[\s-]din)\s+chishti|khwaja\s+gh?ar[ie]e?b\s+nawaz|
+            nizam(?:uddin|[\s-]ud[\s-]din)\s+auliya|baba\s+farid|farid(?:uddin|[\s-]ud[\s-]din)\s+ganj[\s-]?shakar|
+            baha(?:uddin|[\s-]ud[\s-]din)\s+zakariy?y?a|(?:lal\s+)?shahbaz\s+qalandar|sultan\s+bahu|bulleh?\s+shah|
+            shah\s+abdul\s+latif(?:\s+bhittai)?|(?:jalal(?:uddin|[\s-]ud[\s-]din|\s+al-din)\s+)?rumi|
+            shams(?:\s+of\s+|-?e-?|\s+al-?|\s+)tabri?zi?|rabi[a\'’]+h?\s+(?:al-?)?basri|junaid\s+(?:al-?)?baghdadi|
+            bayazid\s+bastami|hasan\s+(?:al-?)?basri|qutb(?:uddin|[\s-]ud[\s-]din)\s+bakhtiyar\s+kaki|mansur\s+al-?hallaj|
+            ibn\s+(?:al-?)?arabi|ahmad\s+sirhindi|mujaddid\s+alf\s+sani)\b').freeze
   PROPHET = /ﷺ|\(\s*(?:s\.?\s?a\.?\s?w\.?\s?s?\.?|p\.?\s?b\.?\s?u\.?\s?h\.?|a\.?\s?s\.?)\s*\)|
              \b(?:the\s+prophet|messenger\s+of\s+(?:allah|god)|rasul\s?ullah|pbuh|peace\s+be\s+upon\s+him|sallallahu|
              alayhi\s+(?:wa\s+)?sallam|alayhis?\s+salam)\b|
-             \b(?:prophet|nabi|hazrat|hadrat|sayyiduna|sayyidina)\s+(?:#{PROPHET_NAMES})\b/ix
+             \b(?:prophet|nabi|hazrat|hadrat|sayyiduna|sayyidina)\s+(?:#{PROPHET_NAMES})\b|#{PROPHET_STORIES}/ix
   REVERED = /\(\s*r\.?\s?a\.?\s*\)|
              \b(?:sahab(?:a|ah|i)|companions?\s+of\s+the\s+prophet|ahl\s+al-?bayt|rashidun|rightly[-\s]guided\s+caliphs?|
              hazrat|hadrat|sayyiduna|sayyidina|sayyidatuna|
@@ -155,7 +191,7 @@ class Project < ApplicationRecord
              salman#{NAME_LINK}fa?risi?|abu\s+hura[iy]rah?|
              sa['’]?a?d#{NAME_LINK}ab[iu]\s+waqq?as|zuba[iy]r#{NAME_LINK}awwam|talhah?#{NAME_LINK}uba[iy]dullah|
              abu\s+uba[iy]dah?|abdullah#{NAME_LINK}mas['’]?u+d|mu['’]?a(?:dh|z)#{NAME_LINK}jabal|ammar#{NAME_LINK}yasir|
-             mus['’]?ab#{NAME_LINK}umai?y?r|za[iy]d#{NAME_LINK}harithah?|abu\s+(?:dharr?|zarr?))\b/ix
+             mus['’]?ab#{NAME_LINK}umai?y?r|za[iy]d#{NAME_LINK}harithah?|abu\s+(?:dharr?|zarr?))\b|#{AWLIYA}/ix
 
   def required_depiction
     text = [ prompt, instructions, *Array(settings.dig("research", "facts")) ].join(" ")
@@ -305,9 +341,12 @@ class Project < ApplicationRecord
     storyboard? ? storyboard_approved? : !draft?
   end
 
-  # A storyboard's narration is voiced one paragraph (scene) at a time, so each scene takes its part's
-  # measured time. If the parts don't match the scenes one to one (a scene too long for one voice
-  # call), the estimated times are scaled to the voice's length instead.
+  # A storyboard's narration is voiced one paragraph at a time, so each scene takes its part's
+  # measured time. A paragraph split into several scenes (a long one, or an opening cut to fit the
+  # opening clip) shares its part: each scene starts when its first word is spoken
+  # (Captions::WordTimings). Project 56's split opening left 23 scenes for 22 parts, and scaling the
+  # estimates put its pictures up to 3 seconds off their sentences. Only when the scenes' words aren't
+  # the voice's are the estimated times scaled to the voice's length.
   def time_scenes_from_voice!
     track = voice_track
     timings = Array(track&.timings)
@@ -317,6 +356,11 @@ class Project < ApplicationRecord
     transaction do
       if timings.size == list.size
         list.zip(timings).each { |scene, timing| scene.update!(start_ms: timing["start_ms"], duration_ms: timing["end_ms"] - timing["start_ms"]) }
+      elsif (starts = scene_starts_from_words(track, list))
+        list.each_with_index do |scene, index|
+          ends = index == list.size - 1 ? track.duration_ms : starts[index + 1]
+          scene.update!(start_ms: starts[index], duration_ms: [ ends - starts[index], 1 ].max)
+        end
       else
         scale = track.duration_ms.to_f / list.sum(&:duration_ms)
         start_ms = 0
@@ -545,6 +589,26 @@ class Project < ApplicationRecord
   end
 
   private
+    # Each scene's start: its part's start for a scene opening a part, else when its first word is
+    # spoken. nil when the scenes' words aren't the voice's (the script changed since).
+    def scene_starts_from_words(track, list)
+      words = Captions::WordTimings.new(track, latest_script).words
+      return unless list.flat_map { |scene| scene.text.to_s.split } == words.map(&:text)
+
+      # The index of each part's first word => the part's start.
+      part_starts = {}
+      track.timings.inject(0) do |index, part|
+        part_starts[index] = part["start_ms"].to_i
+        index + part["text"].to_s.split.size
+      end
+      index = 0
+      list.map.with_index do |scene, position|
+        start = position.zero? ? 0 : part_starts.fetch(index) { words[index].start_ms }
+        index += scene.text.to_s.split.size
+        start
+      end
+    end
+
     # Hand-edited YouTube tags: YouTube refuses an upload whose tags have < or >, or run over 500
     # characters in all (the old pipeline's _sanitize_tags). Youtube::Uploader cleans them again.
     def yt_tags_fit_youtube

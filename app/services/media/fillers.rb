@@ -26,6 +26,13 @@ module Media
     # would show them as the past, so a video naming an earlier year keeps them out.
     MODERN_BEFORE = 2000
     YEAR = /(?<!\d)(1[5-9]\d\d|20[0-3]\d)(?!\d)/
+    # A story before 1500, which YEAR can't tell from any other number: "in 711" (not "in 300 days"), a
+    # year with AD or BC, the 1st to 19th century, medieval, ancient. Project 56 (Tariq ibn Ziyad, 711)
+    # got no period look, and the check failed its opening clip for "not fitting a modern setting".
+    EARLY = /\b(?:in|by|around|about|circa|c\.|until|before|after)\s+\d{3}\b(?!\s*(?:days?|weeks?|months?|years?|hours?|minutes?|
+             seconds?|men|people|soldiers|ships|km|miles|met(?:er|re)s?|feet|calories|mg|percent|%))|
+             \b\d{1,4}\s*(?:AD|CE|BCE?)\b|\b(?:AD|CE)\s*\d{1,4}\b|\b(?:[1-9]|1\d)(?:st|nd|rd|th)[\s-]century\b|
+             \b(?:medieval|ancient|middle\s+ages)\b/xi
     # A winter story (the Winter War, a polar expedition) gets snow before any other mood: project 42's
     # waiting scenes showed blue summer skies and an autumn wood in a Finnish winter.
     WINTER = /\b(?:winter|wintry|snow\w*|frozen|frost\w*|blizzards?|arctic|antarctic|polar|icy)\b/i
@@ -69,8 +76,9 @@ module Media
 
     # Whether a video is about a time before modern footage would fit, from the years it names.
     def self.historical?(*texts)
-      years = texts.join(" ").scan(YEAR).flatten.map(&:to_i)
-      years.any? && years.min < MODERN_BEFORE
+      text = texts.join(" ")
+      years = text.scan(YEAR).flatten.map(&:to_i)
+      (years.any? && years.min < MODERN_BEFORE) || text.match?(EARLY)
     end
 
     private

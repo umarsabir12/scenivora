@@ -165,4 +165,37 @@ class ProjectTest < ActiveSupport::TestCase
     assert_equal "done", settings.dig("hook", "status")
     assert @project.script_ready?
   end
+
+  test "a paragraph split into two scenes shares its voice part, each scene starting on its first word" do
+    @project.update!(settings: { "storyboard" => true })
+    @project.scripts.create!(body: "Tariq is famous for a fire that never happened.\n\nThe story says his ships burned.", version: 1)
+    texts = [ "Tariq is famous for a fire that never", "happened.", "The story says his ships burned." ]
+    texts.each_with_index { |text, index| @project.scenes.create!(position: index + 1, text: text, start_ms: index * 2_000, duration_ms: 2_000) }
+    @project.create_voice_track!(kind: "voice", voice_name: "ash", speed: 1.0, duration_ms: 8_000,
+                                 timings: [ { "text" => "Tariq is famous for a fire that never happened.", "start_ms" => 0, "end_ms" => 4_300 },
+                                            { "text" => "The story says his ships burned.", "start_ms" => 4_300, "end_ms" => 8_000 } ])
+
+    @project.time_scenes_from_voice!
+
+    starts = @project.scenes.reload.map(&:start_ms)
+    assert_equal 0, starts.first
+    assert_in_delta 3_500, starts.second, 300, "\"happened.\" starts when it is spoken"
+    assert_equal 4_300, starts.third, "the next sentence's picture comes with its sentence (project 56 was 1.9 s late)"
+    assert_equal [ starts.second, 4_300 - starts.second, 3_700 ], @project.scenes.map(&:duration_ms)
+  end
+
+  test "scenes whose words aren't the voice's have their estimates scaled to it" do
+    @project.update!(settings: { "storyboard" => true })
+    @project.scripts.create!(body: "One two.\n\nThree four.", version: 1)
+    [ "One", "two.", "Edited words." ].each_with_index do |text, index|
+      @project.scenes.create!(position: index + 1, text: text, start_ms: index * 1_000, duration_ms: 1_000)
+    end
+    @project.create_voice_track!(kind: "voice", voice_name: "ash", speed: 1.0, duration_ms: 6_000,
+                                 timings: [ { "text" => "One two.", "start_ms" => 0, "end_ms" => 3_000 },
+                                            { "text" => "Three four.", "start_ms" => 3_000, "end_ms" => 6_000 } ])
+
+    @project.time_scenes_from_voice!
+
+    assert_equal [ 0, 2_000, 4_000 ], @project.scenes.reload.map(&:start_ms)
+  end
 end

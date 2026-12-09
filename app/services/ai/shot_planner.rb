@@ -11,25 +11,33 @@ module Ai
 
     DEFAULT_MODEL = "gpt-5-mini".freeze
     MAX_PICTURES = 3
+    OPENING = 4
 
     PROMPT = <<~PROMPT.freeze
       You are the picture editor of a documentary video. You get its script, numbered by paragraph,
-      and the catalog of real pictures it can use: an id and what each picture shows. For each
-      paragraph choose the pictures to show while it is read, in order: 1 to 3, more for longer
-      paragraphs.
+      and the catalog of real pictures it can use: an id, what each picture shows and its file title.
+      For each paragraph choose the pictures to show while it is read, in order: 1 to 3, more for
+      longer paragraphs, or none.
 
       Rules:
-      - A picture must show what the paragraph is about: the same person, team, place, event and
-        era. A 2023 photo can't show a 2004 match; a picture of someone else can't show this person.
-      - The team matters: a club shirt never shows a national-team moment, and a national shirt never
-        shows a club moment. A wax figure, statue, mural or museum shows the person only when the
-        paragraph is about that object.
-      - Prefer pictures from the paragraph's own year. An empty or generic stadium, crowd or building
-        only fits a paragraph about that place or crowd; for other paragraphs an AI image is better.
+      - Only an exact match: the picture shows the paragraph's own person, place, event or thing, in
+        its era. Read the file title as well as the description: another battle, another ruler,
+        another city or another century is wrong however alike it looks. A battle scene from another
+        war never shows this battle; a later king's court never shows this one; a 2023 photo can't
+        show a 2004 match; a club shirt never shows a national-team moment.
+      - When no picture is an exact match, choose none. That paragraph gets an AI image made for it,
+        which is better than a real picture of something else.
       - When the paragraph is about a moment no picture shows (a private decision, a statement, a
-        dressing room), a picture of the same person or place from close to that time is right
-        when it fits the mood; otherwise choose no pictures and write an AI image prompt.
+        speech), a picture of the same person or place from close to that time is an exact match.
+      - A present-day photo shows a past event only when the paragraph is about the place itself. A
+        wax figure, statue, mural or museum shows the person only when the paragraph is about that
+        object. An empty or generic stadium, crowd or building only fits a paragraph about it.
+      - A map only for a paragraph about territory, a route or where something lies: at most 3 maps in
+        the whole video, no two alike, and none whose writing isn't in English.
       - Use each picture once in the whole video.
+      - Paragraphs 1 to %<opening>d are the opening, where viewers decide to stay: give them the most
+        striking real moments that fit, footage first, then action, crowds and places of the event.
+        A portrait, document or object opens the video only when the paragraph is about it.
       - At most %<max_ai>d paragraphs get an AI image. Its prompt describes one documentary still in
         one or two sentences: the setting, light, objects and people. Ordinary unnamed people
         (soldiers, crowds, workers) and real people can be shown naturally, faces included; the
@@ -45,10 +53,11 @@ module Ai
     end
 
     # paragraphs: the script's paragraph texts. catalog: entry hashes ("id", "shows", "year", "kind", "usable").
-    def call(paragraphs:, catalog:, max_ai_images:)
+    # opening: how many paragraphs open the video, which get the strongest pictures.
+    def call(paragraphs:, catalog:, max_ai_images:, opening: OPENING)
       usable = catalog.select { |picture| picture["usable"] }.index_by { |picture| picture["id"] }
-      response = @generator.call(instructions: format(PROMPT, max_ai: max_ai_images), input: input(paragraphs, usable.values),
-                                 effort: "medium")
+      response = @generator.call(instructions: format(PROMPT, max_ai: max_ai_images, opening: opening),
+                                 input: input(paragraphs, usable.values), effort: "medium")
       planned = parse(response.text)
       used = Set.new
       dropped = []
@@ -71,7 +80,10 @@ module Ai
         script = paragraphs.each_with_index.map { |text, index| "#{index + 1}. #{text}" }.join("\n")
         listed = pictures.map do |picture|
           people = Array(picture["people"]).presence
-          "#{picture["id"]}: #{picture["shows"]}#{" (#{picture["year"]})" if picture["year"].present?}#{" [#{people.join(", ")}]" if people}"
+          tags = [ picture["kind"], ("footage" if picture["media_type"] == "video") ].compact_blank
+          title = CGI.unescape(picture["page_url"].to_s[/File:(.+)\z/, 1].to_s).tr("_", " ").sub(/\.\w+\z/, "")
+          "#{picture["id"]}: #{picture["shows"]}#{" (#{picture["year"]})" if picture["year"].present?}" \
+            "#{" [#{people.join(", ")}]" if people}#{" {#{tags.join(", ")}}" if tags.any?}#{" file: #{title}" if title.present?}"
         end
         "Script:\n#{script}\n\nCatalog:\n#{listed.join("\n")}"
       end

@@ -307,6 +307,22 @@ module Media
       raise Error, INSTALL_HINT
     end
 
+    # The quiet stretches of an audio file, as [start_ms, end_ms] pairs: a narration's pauses between
+    # sentences and clauses, and the silence at the start and end of each voiced part. -35 dB found
+    # every sentence break in project 56's narration and nothing inside words.
+    def silences(path, noise_db: -35, min_ms: 150)
+      _stdout, stderr, status = Open3.capture3(self.class.ffmpeg_bin, "-nostats", "-hide_banner", "-i", path, "-vn",
+                                               "-af", "silencedetect=noise=#{noise_db}dB:d=#{min_ms / 1000.0}", "-f", "null", "-")
+      raise Error, "ffmpeg could not measure the pauses: #{stderr.lines.last(3).join.strip}" unless status.success?
+
+      starts = stderr.scan(/silence_start: (-?[\d.]+)/).flatten.map { |seconds| [ (Float(seconds) * 1000).round, 0 ].max }
+      ends = stderr.scan(/silence_end: ([\d.]+)/).flatten.map { |seconds| (Float(seconds) * 1000).round }
+      # A silence running to the end of the file has no end line.
+      starts.each_with_index.map { |start, index| [ start, ends[index] || duration_ms(path) ] }
+    rescue Errno::ENOENT
+      raise Error, INSTALL_HINT
+    end
+
     # [width, height] of an image or video (a local path or an HTTPS URL).
     def dimensions(path)
       output = run!(self.class.ffprobe_bin, *remote_options(path), "-v", "error", "-select_streams", "v:0",

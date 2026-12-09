@@ -69,6 +69,51 @@ class ScriptWriter
       people want to watch it again. No call to subscribe.
   PROMPT
 
+  # The opening a viewer decides on, in seconds of narration.
+  OPENING_SECONDS = 30
+
+  # Added for a long video with a hook (every type but the sleep story). Project 45 opened on a
+  # question and four paragraphs of definitions, and YouTube showed 8% of it watched on average
+  # (2026-12-08); projects 51 to 55 all opened on "Why does ...?".
+  OPENING_RULES = <<~PROMPT.freeze
+
+    The opening (the first %<seconds>d seconds, about %<words>d words) decides whether viewers stay:
+    - The first paragraph is only the hook: one sentence of at most %<first>d words (it plays over a
+      5-second opening clip). The most surprising fact, the story's biggest moment, or the result the
+      viewer came for, said straight out. Never open with a question, a definition, background, a
+      greeting, "imagine" or "today we'll".
+    - Within 15 seconds, make clear what the viewer will get, as the brief promises it.
+    - By %<seconds>d seconds, give a first real payoff (a fact, a step, a turn of the story), and leave
+      one question open that a later paragraph answers.
+    - Do all this in the story's own words, never by naming it: no "this video", "the open question
+      is", "here's the payoff".
+    - Definitions and background come after the opening, and briefly.
+    - Opening paragraphs are 8 to 15 words each, so the picture changes every few seconds. After the
+      opening, the usual 15 to 35 words.
+  PROMPT
+
+  # A first sentence that is no hook: a question, or a stock opener. The prompt alone didn't stop them,
+  # so the opening is also checked in code and rewritten once when it fails, as it is when the first
+  # paragraph is too long for scene 1 (project 56's 13 words were cut into "...a fire that may never"
+  # and a 2-second "have happened.") or the opening names its own parts.
+  WEAK_OPENING = /\A(?:so|today,? (?:we|i|let)|in this video|welcome|hey|hi|hello|have you ever|did you know|imagine|picture this|let's|let us|what if)\b/i
+  # Project 56 narrated "This video separates the legend from..." and "The open question is why...".
+  NAMED_OPENING = /\b(?:this video|the open question|the payoff)\b/i
+  OPENING_PROMPT = <<~PROMPT.freeze
+    You rewrite the opening of a narration script for a YouTube video. You get the brief, the opening
+    paragraphs to rewrite and the rest of the script. Rewrite only the opening:
+    - The first paragraph is only the hook: one sentence of at most %<first>d words. The most
+      surprising fact, the story's biggest moment, or the result the viewer came for, said straight
+      out. Never a question, a definition, background, a greeting, "imagine" or "today we'll".
+    - Then make clear what the viewer will get, as the brief promises it, in the story's own words:
+      never "this video", "the open question is" or "the payoff".
+    - Use only facts the script already states. Keep about the same number of words.
+    - Paragraphs of 8 to 15 words, separated by blank lines. The rest of the script must still follow
+      on naturally.
+
+    Return only the rewritten opening paragraphs.
+  PROMPT
+
   # Paragraphs are counted more reliably than words, so the length is also given as paragraphs.
   WORDS_PER_PARAGRAPH = 25
 
@@ -85,7 +130,7 @@ class ScriptWriter
     cut with the least loss, least important first: background, side stories, repeated points, and
     any paragraph that restates an earlier one.
 
-    - Never list paragraph 1 or 2 (the hook) or the last paragraph (the ending).
+    - Never list paragraphs 1 to %<opening>d (the opening) or the last paragraph (the ending).
     - Don't list a paragraph that a later one needs to make sense.
     - List at least the number of paragraphs asked for.
 
@@ -93,7 +138,7 @@ class ScriptWriter
   PROMPT
 
   def write(project)
-    research = project.time_step!("research") { research_for(project) }
+    research = research(project)
     result = project.time_step!("script") { (research && write_from_research(project, research)) || write_from_brief(project) }
 
     project.transaction do
@@ -101,6 +146,16 @@ class ScriptWriter
                                  cost_usd: result.cost_usd)
       project.scripts.create!(body: result.text, version: project.next_script_version)
     end
+  end
+
+  # The stored research while the brief is unchanged, else new research (saved on the project). nil
+  # when the Director is off or research failed. "Create video" calls it before the script, so the
+  # video's pictures can be gathered from the research first (PictureCatalog).
+  def research(project)
+    stored = project.settings["research"]
+    return stored if stored.is_a?(Hash) && stored["key"] == Ai::Researcher.key_for(project) && Ai::Director.enabled?
+
+    project.time_step!("research") { research_for(project) }
   end
 
   private
@@ -113,9 +168,15 @@ class ScriptWriter
       results = [ writer.call(instructions: system_prompt_for(project) + RESEARCH_RULES, input: research_prompt_for(project, research),
                               effort: "low") ]
       text = results.first.text
+      opening = opening_size(project, paragraphs_of(text))
       if text.split.size > longest(project)
-        results << writer.call(instructions: CUT_PROMPT, effort: "low", input: cut_input(project, text))
-        text = cut_paragraphs(text, results.last.text, project.target_word_count)
+        results << writer.call(instructions: format(CUT_PROMPT, opening: opening), effort: "low", input: cut_input(project, text))
+        text = cut_paragraphs(text, results.last.text, project.target_word_count, opening)
+      end
+      if hook?(project) && weak_opening?(project, text, opening)
+        results << writer.call(instructions: format(OPENING_PROMPT, first: first_words(project)), effort: "low",
+                               input: opening_input(project, text, opening))
+        text = with_opening(project, text, results.last.text, opening)
       end
       Ai::TextGenerator::Result.new(text: text, provider: results.first.provider, model: results.first.model,
                                     total_tokens: results.sum(&:total_tokens), cost_usd: results.sum(&:cost_usd))
@@ -141,7 +202,61 @@ class ScriptWriter
     def system_prompt_for(project)
       type = project.video_type
       prompt = format(SYSTEM_PROMPT, type: type.name.downcase, structure: type.structure_for(project.target_length_minutes), ending: type.ending)
-      project.short? ? prompt + SHORT_RULES : prompt
+      return prompt + SHORT_RULES if project.short?
+
+      return prompt unless hook?(project)
+
+      prompt + format(OPENING_RULES, seconds: OPENING_SECONDS, words: opening_words(project), first: first_words(project))
+    end
+
+    # A long video whose type opens on a hook: every type but the sleep story. A Short has its own rules.
+    def hook?(project)
+      !project.short? && project.video_type.hook?
+    end
+
+    def opening_words(project)
+      OPENING_SECONDS * project.words_per_minute / 60
+    end
+
+    # The most words scene 1 holds, so it isn't cut mid-sentence to fit the opening clip (StoryboardScenes).
+    def first_words(project)
+      (project.first_scene_max_ms * project.words_per_minute / 60_000.0).floor
+    end
+
+    # How many paragraphs the opening takes: those read in the first OPENING_SECONDS, at least two and
+    # never the last. A Short's opening is its first two.
+    def opening_size(project, paragraphs)
+      return 2 if project.short?
+
+      words = 0
+      size = paragraphs.take_while { |paragraph| (words < opening_words(project)).tap { words += paragraph.split.size } }.size
+      size.clamp(2, [ paragraphs.size - 1, 2 ].max)
+    end
+
+    # Whether the opening fails: its first sentence is a question or a stock opener, its first
+    # paragraph is too long for scene 1, or it names its own parts.
+    def weak_opening?(project, text, opening)
+      paragraphs = paragraphs_of(text)
+      first = text.to_s.strip[/\A.*?[.!?]["”’)]*(?=\s|\z)/m] || text.to_s.strip
+      first.match?(/\?["”’)]*\z/) || first.match?(WEAK_OPENING) || paragraphs.first.to_s.split.size > first_words(project) ||
+        paragraphs.first(opening).join(" ").match?(NAMED_OPENING)
+    end
+
+    def opening_input(project, text, opening)
+      paragraphs = paragraphs_of(text)
+      "Brief: #{project.prompt}\n\nOpening to rewrite:\n\n#{paragraphs.first(opening).join("\n\n")}\n\n" \
+        "The rest of the script:\n\n#{paragraphs.drop(opening).join("\n\n")}"
+    end
+
+    # The script with its rewritten opening, or as it was when the rewrite is empty or still weak.
+    def with_opening(project, text, reply, opening)
+      rewritten = paragraphs_of(reply.to_s.gsub(/^```\w*$/, ""))
+      if rewritten.empty? || weak_opening?(project, rewritten.join("\n\n"), rewritten.size)
+        Rails.logger.warn("The rewritten opening for project #{project.id} is still weak; keeping the first one")
+        return text
+      end
+
+      (rewritten + paragraphs_of(text).drop(opening)).join("\n\n")
     end
 
     def paragraphs_of(text)
@@ -160,11 +275,11 @@ class ScriptWriter
     end
 
     # Removes the listed paragraphs, in the order given, until the script is at its target length.
-    # The hook (paragraphs 1 and 2) and the ending are always kept. A reply that isn't the JSON
-    # asked for leaves the draft as it is.
-    def cut_paragraphs(draft, reply, target)
+    # The opening (its first `opening` paragraphs) and the ending are always kept. A reply that isn't
+    # the JSON asked for leaves the draft as it is.
+    def cut_paragraphs(draft, reply, target, opening)
       paragraphs = paragraphs_of(draft)
-      kept = [ 0, 1, paragraphs.size - 1 ]
+      kept = [ *0...opening, paragraphs.size - 1 ]
       numbers = Array(JSON.parse(reply[/\{.*\}/m].to_s)["cut"]).map(&:to_i).map(&:pred).uniq
       cut = []
       numbers.each do |index|
@@ -181,15 +296,11 @@ class ScriptWriter
       ENV["OPENAI_SCRIPT_MODEL"].presence || ENV.fetch("OPENAI_DIRECTOR_MODEL", Ai::ResearchGenerator::DEFAULT_MODEL)
     end
 
-    # The stored research while the brief is unchanged, else new research (saved on the project).
-    # nil when the Director is off or research failed.
+    # New research, saved on the project. nil when the Director is off or research failed.
     def research_for(project)
       return unless Ai::Director.enabled?
 
       key = Ai::Researcher.key_for(project)
-      stored = project.settings["research"]
-      return stored if stored.is_a?(Hash) && stored["key"] == key
-
       research = Ai::Researcher.new.call(project)
       project.api_usages.create!(provider: Ai::ResearchGenerator::PROVIDER, operation: "research",
                                  units: research.total_tokens, cost_usd: research.cost_usd)
@@ -245,8 +356,11 @@ class ScriptWriter
       pictures = Array(project.settings["catalog"]).select { |picture| picture["usable"] }.first(MAX_PICTURES_LISTED)
       return if pictures.empty?
 
-      listed = pictures.map { |picture| "- #{picture["shows"]}#{" (#{picture["year"]})" if picture["year"].present?}" }
-      "\nPictures the video has (tell the story so most paragraphs can show one of these; a moment with no " \
-        "picture is shown with an illustration, so don't leave out key moments for lack of one):\n#{listed.join("\n")}"
+      listed = pictures.map do |picture|
+        "- #{picture["shows"]}#{" (#{picture["year"]})" if picture["year"].present?}#{" (footage)" if picture["media_type"] == "video"}"
+      end
+      "\nPictures the video has (tell the story so most paragraphs can show one of these, and open on the most " \
+        "striking moments among them; a moment with no picture is shown with an illustration, so don't leave out key " \
+        "moments for lack of one):\n#{listed.join("\n")}"
     end
 end

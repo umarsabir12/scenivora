@@ -65,6 +65,11 @@ class Media::FillersTest < ActiveSupport::TestCase
     assert Media::Fillers.historical?("In 1975 Stallone wrote Rocky"), "a 2023 skyline would pass for 1975 New York"
     assert_not Media::Fillers.historical?("Ronaldo's 2016 Euro win")
     assert_not Media::Fillers.historical?("How bees make honey")
+    assert Media::Fillers.historical?("Tariq crossed the Strait in 711."), "project 56: a story before 1500"
+    assert Media::Fillers.historical?("Rome burned in AD 64")
+    assert Media::Fillers.historical?("Life in the 9th century")
+    assert_not Media::Fillers.historical?("Walk 300 steps a day, in 300 days you will feel it")
+    assert_not Media::Fillers.historical?("Habits of the 21st century office")
   end
 
   test "the configured clips load, and their videos are recognised as filler" do

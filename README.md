@@ -340,7 +340,7 @@ the providers, downloads and ffmpeg are replaced with fakes.
   the YouTube details (`yt_title`, `yt_description`, `yt_tags`, `yt_category`).
 - `CreditTransaction`: every change to a user's credit balance.
 - `ApiUsage`: one row per paid API call batch (provider, operation, units, estimated cost).
-  Operations: `research`, `fact_check`, `script`, `voice`, `director_plan`, `scene_plan`, `image_check`, `picture_scout`, `period_look`, `ai_image`, `ai_image_check`, `metadata`
+  Operations: `research`, `fact_check`, `script`, `voice`, `director_plan`, `scene_plan`, `image_check`, `picture_scout`, `period_look`, `cast_notes`, `ai_image`, `ai_image_check`, `metadata`
   (older projects may also have `candidate_rank`, from a relevance check that was replaced by scoring in code).
 
 ### Create video
@@ -350,10 +350,32 @@ the providers, downloads and ffmpeg are replaced with fakes.
 `settings["production"]["step"]` (`writing → pictures → ai_images → done`, or `failed`) and
 refreshing the storyboard page:
 
-- `ScriptWriter` writes the script (below), one short paragraph per shot.
+- **Media first** (a long video of real pictures, `Project#media_first?`): `ScriptWriter#research`
+  researches the topic, then `PictureCatalog#build` gathers the pictures of the research's Wikipedia
+  articles and their Commons categories (at most 240, taking turns between articles) and the clips
+  filed with them (at most 12, titles sharing a word with the article), and `Ai::MediaCatalog` looks
+  at each one (16 small previews per call, 6 calls at once) and says what it shows, its year and kind,
+  and whether it is usable. The model copies each file's title back; a description whose title isn't
+  its picture's is dropped (project 22 had moved descriptions onto the neighbouring picture). Titles
+  are compared without accents, and one may hold the other's first 16 letters, so "Fuertes.jpg" or
+  "Roderic" still count (an exact check dropped 76 of project 56's 240 pictures). The
+  catalog is kept in `settings["catalog"]` and reused while the research is the same. Shorts and
+  all-AI videos skip it, and any older catalog is dropped. If the catalog fails, the video is made
+  as before.
+- `ScriptWriter` writes the script (below), one short paragraph per shot, toward the catalog's
+  pictures when there is one.
 - `StoryboardScenes` lays the paragraphs out as scenes (a paragraph over 45 words is split at
   sentences), timed from their words at 150 per minute; `settings["storyboard"]` marks the project.
-- `FindSceneImagesJob` plans, finds, checks and reviews a picture for each scene (see below).
+- `PictureCatalog#assign` (media first): `Ai::ShotPlanner` gives each scene the catalog picture or
+  clip that shows it, used once per video, the strongest (footage, action, real moments) in the
+  scenes of the first 30 seconds. It sees each file's title as well as its description and takes
+  exact matches only (the paragraph's own person, place or event, in its era; at most 3 maps, none
+  with non-English writing). A scene with no exact match is left for the search, then an AI image:
+  told to fill every scene, it gave project 56 another battle, a later king's court and three Arabic
+  maps. The scene's other picks wait in its swap panel; it is marked checked
+  with the note "From the video's picture catalog".
+- `FindSceneImagesJob` plans, finds, checks and reviews a picture for each scene (see below). A
+  scene already showing its catalog picture is not searched or checked again.
 - AI images start for up to 15 "AI image suggested" scenes, hook scenes first, while the user's
   credits last; a note says how many are left.
 
@@ -361,7 +383,10 @@ Storyboard projects run storyboard (`script_ready`) → approved (`scenes_ready`
 (`voice_ready`) → `rendering` → `rendered` (a first render that fails leaves `media_ready`). Editing or deleting a scene
 (`StoryboardScenesController`) rewrites the script from the scenes, estimates the times again,
 unconfirms the voice and returns the project to the storyboard. The voice is generated one
-paragraph (scene) at a time, so confirming it gives each scene its measured time. Projects made
+paragraph (scene) at a time, so confirming it gives each scene its measured time. A paragraph split
+into several scenes (one over 45 words, or an opening cut to fit the opening clip) shares its part:
+each scene starts when its first word is spoken (`Project#time_scenes_from_voice!`). Scaling the
+estimates instead had put project 56's pictures up to 3 seconds off their sentences. Projects made
 before the storyboard keep the old order (script → voice → scenes).
 
 ### Script
@@ -399,9 +424,23 @@ before the storyboard keep the old order (script → voice → scenes).
    visual subject named in every paragraph, no abstract "legacy" paragraphs, and the story the
    brief asks for. The prompt gives a word range (90-110% of the target); a script over 110% is
    cut to length: the same model lists which numbered paragraphs can go, least important first
-   (never the hook's first two or the ending), and `ScriptWriter#cut_paragraphs` removes them in
+   (never the opening or the ending), and `ScriptWriter#cut_paragraphs` removes them in
    that order until the script is at its target. Asking the model to rewrite it shorter barely cut
    anything (775 to 765 words).
+
+   **The opening** of a long video (every type but the sleep story) follows
+   `ScriptWriter::OPENING_RULES`: the first sentence is the hook (the most surprising fact, the
+   story's biggest moment or the result the viewer came for, said straight out), never a question,
+   a definition, background, a greeting or "imagine"; within 15 seconds the video says what it gives
+   the viewer; by 30 seconds a first payoff and one open question; definitions after that; and
+   paragraphs of 8 to 15 words for the first 30 seconds, so the picture changes every few seconds.
+   The first paragraph is the hook alone, one sentence short enough for scene 1 (11 words at 155 a
+   minute), and the opening never names its parts ("this video", "the open question is").
+   Project 45 opened on a question and four paragraphs of definitions and was watched 8% on average;
+   projects 51 to 55 all opened on "Why does ...?". The code checks the first sentence too
+   (`weak_opening?`: a question or a stock opener, a first paragraph too long for scene 1, or the
+   opening naming its parts) and, when it fails, has the same model rewrite only
+   the opening once (about $0.005); a rewrite that is still weak keeps the draft.
 4. If research or the strong model fails, or the Director is `off`, `Ai::TextGenerator`
    (`gpt-4o-mini`) writes from the brief alone, as before.
 
@@ -527,9 +566,12 @@ or picture idea names a revered figure (`Ai::ScenePlanner::REVERED`); project 42
 Häyhä's face, and five real photos of him were thrown out. A video whose topic is about a revered figure
 is never relaxed. The rule is also decided in code (`Project#required_depiction`, from the prompt,
 instructions and research facts): `no_figure` when they name a prophet ("the Prophet", "Prophet Musa", ﷺ,
-"(SAW)", "Hazrat Musa", "Nabi Isa"), `no_face` for the Sahaba and the Ahl al-Bayt (full names, in any mix
+"(SAW)", "Hazrat Musa", "Nabi Isa", or a prophet's story without the word: "Story of Musa and Pharaoh",
+"Yusuf and his brothers", "Noah's Ark"; `Project::PROPHET_STORIES`), `no_face` for the Sahaba, the Ahl al-Bayt and
+the Islamic saints (awliya: Abdul Qadir Jilani, Data Ganj Bakhsh, Rumi; `Project::AWLIYA`; Christian saints
+and scholars such as Imam Abu Hanifa are shown normally) (full names, in any mix
 of ibn, bin and al-: "Khalid Bin Walid", "Hamza ibn Abdul-Muttalib", "Omar bin Khattab"; and Hazrat,
-Sayyiduna or "(RA)" on their own), so "Omar Sharif", "Muhammad Ali" and "Hasan Ali" stay normal. `Scene#depiction` takes the strictest of the scene's rule, the planner's and this one, so a
+Sayyiduna or "(RA)" on their own), so "Omar Sharif", "Muhammad Ali", "Hasan Ali", "Mansa Musa" and "Ibrahim Lodi" stay normal. `Scene#depiction` takes the strictest of the scene's rule, the planner's and this one, so a
 Companion's video hides faces even when planning fails or the planner calls it normal.
 
 Scenes waiting for an AI image are generated one by one (AI generate tab); Create video already makes AI
@@ -579,7 +621,16 @@ office building", whose picture check isn't told the era either; `Project#period
 20 words from `Ai::PeriodLook`: the country and years and what anyone in view wears, then "Nothing modern.",
 and "No guns in view" for a story about fighting); for one set today, the narration as context; drawn looks
 get neither; then the look notes. A shot with nobody in it (an object, a building) says "No people in
-view" and drops the era's clothes (`Scene#without_people`). A shot of writing (papers, paystubs, bank and
+view" and drops the era's clothes (`Scene#without_people`); a shot of a real person never does. Each
+real, named person gets the same looks in every picture: `Ai::CastNotes` writes once per video, from the
+research, how each looked at the time (only sex, age, ethnicity and skin colour: asked for hair and a
+telling feature, the model gave Martin Luther King Jr. glasses; `Project#cast`, with the other
+names the scenes use, such as "King" or the role "Uhura"), and `Scene#with_looks` puts those words in brackets
+right after the name the shot uses; the picture check gets them too (`Scene#people_notes`). Only people
+and other names that the topic, research or scenes actually write are kept (the model once added "Producer Name"). Without them
+project 58 drew Nichelle Nichols as a different woman in each scene. None for a video that hides faces, and
+revered religious figures are never in the cast. A scene inside a film or TV show (the planner's
+`fiction`) gets no era tag, so a starship bridge isn't dressed in 1960s hats. Nor does a scene the planner marks as set today (`present_day`: historians now, a memorial visited today), whose shot then starts with "Modern-day"; project 58's and 59's historians came out in 1960s and 1940s suits. A shot of writing (papers, paystubs, bank and
 bill statements, receipts, spreadsheets, app screens, charts, logos and brand names, `Scene::TEXT_SUBJECT`)
 shows the people and place of the moment instead, and in a drawn look a person acting it out
 (`Scene::PERSON_MOMENT`): project 51's whiteboard pictures of paystubs and bank apps came out with
@@ -598,8 +649,8 @@ what to avoid; one that fails twice is kept and badged **Check this AI picture**
 reason. Project 42 got a modern assault rifle, American helmets and a book of gibberish unchecked. Safety
 rules are always added (made-up people may show
 their faces but must not look like anyone real; a scene about a real person may show them, faces
-included; no text or logos). Only Islamic topics hide faces: the Sahaba never with a face
-(`no_face`), the Prophet ﷺ never shown at all (`no_figure`). Each video has an **AI image look** (one of the looks under "Single
+included; no text or logos). Only Islamic topics hide faces: the Sahaba and the awliya never with a face
+(`no_face`), the Prophet ﷺ and the other prophets never shown at all (`no_figure`). Each video has an **AI image look** (one of the looks under "Single
 tools", or its own style; `Project#look_options`), picked on the new-video form
 (`settings["ai_look"]`); a scene's AI generate tab can pick a different look for that scene only.
 Scenes about a real person use the video's look like any other (before 2026-11-26 they were
@@ -972,8 +1023,14 @@ Voice generation makes one speech request per paragraph (`NarrationParts`; a par
 each part's text, start and end (`audio_tracks.timings`), scaled to the joined file's length.
 TTS is billed per character, so this costs the same as before.
 
-`Captions::WordTimings` spreads each part's words across its span, weighted by word length: exact
-at paragraph boundaries, close in between. `Captions::Srt` groups words into one-line cues of up
+The joined narration's pauses are measured too (`Media::Ffmpeg#silences`, ffmpeg `silencedetect` at
+-35 dB, 150 ms or longer, free) and kept with each part (`"pauses"`); a voice made before this gets
+them at its next render. `Captions::WordTimings` spreads each part's words over its speech only, not
+the silence at its start and end, weighted by word length (a digit counts as 4 letters: "711" is
+"seven hundred eleven"), and matches each pause to the clause break (a word ending in , . ; : ! ?) it
+falls after, so a caption changes when the voice does. Before, project 56's captions ran a median
+0.34 s and up to 2.7 s behind the voice; with its pauses, every clause break is within 0.3 s (90%
+within 0.24 s). `Captions::Srt` groups words into one-line cues of up
 to 42 characters, ending at sentence or clause breaks (a sentence's last word may run 8 characters
 over rather than sit alone). Voice tracks made before part timings fall back to spreading the whole
 script across the narration; the Publish page says when timing is approximate, and regenerating

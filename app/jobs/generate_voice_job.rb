@@ -65,8 +65,18 @@ class GenerateVoiceJob < ApplicationJob
           track.file.attach(io: io, filename: "narration-project-#{track.project_id}.mp3", content_type: "audio/mpeg")
         end
         total_ms = ffmpeg.duration_ms(output_path)
-        [ total_ms, part_timings(parts.texts, part_paths.map { |path| ffmpeg.duration_ms(path) }, total_ms) ]
+        timings = part_timings(parts.texts, part_paths.map { |path| ffmpeg.duration_ms(path) }, total_ms)
+        [ total_ms, with_pauses(timings, ffmpeg, output_path) ]
       end
+    end
+
+    # Each part's measured pauses, so captions follow the voice (Captions::WordTimings). Captions fall
+    # back to spreading words evenly when they can't be measured.
+    def with_pauses(timings, ffmpeg, path)
+      Captions::WordTimings.add_pauses(timings, ffmpeg.silences(path))
+    rescue Media::Ffmpeg::Error => e
+      Rails.logger.warn("Could not measure the narration's pauses: #{e.message}")
+      timings
     end
 
     # Start and end of each part. Part lengths are scaled to the joined file's length, which can

@@ -4,6 +4,9 @@
 # script (storyboard, pictures, voice, render) is the same for every type.
 VideoType = Data.define(:key, :name, :tagline, :tone, :look, :voice, :structure, :ending, :research, :example) do
   def self.all = self::TYPES
+
+  # Whether the script opens on a hook (ScriptWriter::OPENING_RULES). A sleep story opens gently.
+  def hook? = key != "sleep"
   def self.keys = all.map(&:key)
   def self.find(key) = all.find { |type| type.key == key.to_s }
 
@@ -28,7 +31,7 @@ class VideoType
     new(key: "documentary", name: "Documentary", tagline: "A true story, told from start to finish",
         tone: "documentary", look: "photo", voice: "onyx",
         structure: <<~TEXT,
-          - Hook: the first 15 seconds (roughly the first 35 words) must grab attention with a surprising fact, a sharp question, or a bold claim.
+          - Hook: the first 15 seconds (roughly the first 35 words) must grab attention with the story's most surprising fact or a bold claim, said straight out.
           - Story: build a clear narrative with setup, rising tension, a turning point about halfway through, then payoff and a memorable closing takeaway.
         TEXT
         ending: "No abstract moral or \"legacy\" paragraphs. End on a concrete fact, place or image rather than a moral.",
@@ -37,12 +40,12 @@ class VideoType
     new(key: "explainer", name: "Explainer", tagline: "Teaches how or why something works, step by step",
         tone: "casual", look: "photo", voice: "coral",
         structure: <<~TEXT,
-          - Hook: the first 15 seconds (roughly the first 35 words) ask the question the video answers, or state the surprising part of the answer.
+          - Hook: the first 15 seconds (roughly the first 35 words) state the most surprising part of the answer, or the result the viewer will get from it.
           - Teaching: build understanding one idea at a time, from simple to complex, each idea resting on the one before. Use an everyday comparison when an idea is abstract.
           - Plain words for a curious viewer with no background: at most four technical terms in the whole script, each explained in plain words the first time. Say what a thing does ("a growth signal", "scar-making cells") rather than its scientific name, and leave out molecules, receptors and pathways the viewer doesn't need to follow the idea.
           - Each paragraph explains one idea about something that can be shown (an organ, a cell, a machine, a place). Name the thing itself; never mention a diagram, chart, scan or picture.
         TEXT
-        ending: "No abstract moral. End with the answer to the opening question in one or two plain sentences.",
+        ending: "No abstract moral. End by answering what the opening promised, in one or two plain sentences.",
         research: "Research how and why it works: the mechanism, the causes, the key numbers, and the things involved that can be shown.",
         example: "How the liver repairs itself, and what slows it down"),
     new(key: "countdown", name: "Countdown", tagline: "A ranked list, counted down to number one",
@@ -58,7 +61,7 @@ class VideoType
     new(key: "motivation", name: "Motivation", tagline: "A lesson from a real life, told to move people",
         tone: "inspirational", look: "cinematic", voice: "onyx",
         structure: <<~TEXT,
-          - Hook: the first 15 seconds open on the hardest moment of a real person's struggle, or a question that speaks to the viewer's own.
+          - Hook: the first 15 seconds open on the hardest moment of a real person's struggle, said straight out.
           - Story: tell the real story behind the lesson (the setback, what they did, what it cost, what came of it), then draw the lesson from it plainly.
           - Speak to the viewer ("you") only in the hook and the ending; the middle tells the story.
         TEXT

@@ -17,6 +17,25 @@ class Media::FfmpegTest < ActiveSupport::TestCase
     ENV["FFMPEG_BIN"], ENV["FFPROBE_BIN"] = original_bins
   end
 
+  test "finds the pauses in a narration, including a silence that runs to its end" do
+    ffmpeg = Media::Ffmpeg.new
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "voice.wav")
+      # 1 s of tone, 0.5 s of silence, 1 s of tone, 0.4 s of silence.
+      ffmpeg.send(:ffmpeg!, "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
+                  "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-filter_complex",
+                  "[1]atrim=0:0.5[gap];[1]atrim=0:0.4[end];[0][gap][2][end]concat=n=4:v=0:a=1", path)
+
+      pauses = ffmpeg.silences(path)
+
+      assert_equal 2, pauses.size
+      assert_in_delta 1_000, pauses.first.first, 30
+      assert_in_delta 1_500, pauses.first.last, 30
+      assert_in_delta 2_500, pauses.last.first, 30
+      assert_in_delta 2_900, pauses.last.last, 30
+    end
+  end
+
   test "film takes of different sizes, with and without sound, join into one clip with sound throughout" do
     ffmpeg = Media::Ffmpeg.new(width: 320, height: 180)
     Dir.mktmpdir do |dir|

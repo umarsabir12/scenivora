@@ -4,9 +4,14 @@ module Ai
   class ScenePlanner
     DEPICTIONS = %w[normal no_face no_figure].freeze
 
+    # fiction: the beat shows a scene inside a film, TV show, play or game, so the story's era tag
+    # (Project#period_look) doesn't dress it. present_day: the beat shows today in a story set in the
+    # past (historians now, a memorial visit), so the era tag doesn't dress it either: project 58's and
+    # project 59's historians came out in 1960s and 1940s suits. place: where and when the beat happens,
+    # for an AI picture when the shot itself can't be drawn (Scene#scene_ai_prompt).
     Plan = Data.define(:position, :visual_intent, :subject_type, :search_queries, :ai_fallback_allowed, :prefer, :depiction,
-                       :articles) do
-      def initialize(prefer: "image", depiction: "normal", articles: [], **rest)
+                       :articles, :fiction, :present_day, :place) do
+      def initialize(prefer: "image", depiction: "normal", articles: [], fiction: false, present_day: false, place: "", **rest)
         super
       end
     end
@@ -23,6 +28,7 @@ module Ai
     MAX_QUERIES = 4
     MAX_TOPIC_ARTICLES = 6
     MAX_BEAT_ARTICLES = 2
+    MAX_PLACE = 120
 
     SYSTEM_PROMPT = <<~PROMPT.freeze
       You are the visual director for a documentary-style video. Input: a topic and a narration
@@ -42,7 +48,10 @@ module Ai
           "search_queries": ["<4 queries of 2-4 words, from specific to broad; the last is usually the main name or place>"],
           "ai_fallback_allowed": true | false,
           "prefer": "video" | "image",
-          "depiction": "normal" | "no_face" | "no_figure"
+          "depiction": "normal" | "no_face" | "no_figure",
+          "fiction": true | false,
+          "present_day": true | false,
+          "place": "<where and when the beat happens, as a camera would see it, in a few words: 'a hotel ballroom, 1967'>"
         }
       ]}
 
@@ -85,8 +94,8 @@ module Ai
       - Do not use the same subject_type for more than 3 beats in a row.
       - Depiction of revered religious figures: use "no_figure" for any scene that involves a prophet
         (for example the Prophet Muhammad, Jesus or Moses): they must not be shown in any form. Use
-        "no_face" for scenes centred on the Prophet's companions (Sahaba), the Ahl al-Bayt, saints or
-        other figures many believers would not want depicted: they may appear only from behind, in
+        "no_face" for scenes centred on the Prophet's companions (Sahaba), the Ahl al-Bayt or the Islamic
+        saints (awliya, such as Abdul Qadir Jilani or Data Ganj Bakhsh): they may appear only from behind, in
         silhouette or far away. Everything else is "normal". For "no_figure" and "no_face" beats the
         visual_intent must already follow the rule (e.g. "cavalry silhouettes on a ridge at dawn").
       - visual_intent never names a brand, company, product name, logo or the words on a sign: describe the
@@ -100,6 +109,14 @@ module Ai
         list of": for a plan or a method, show someone doing it. Never plan a timeline, graphic,
         montage, comparison, question mark, title card or "visual representation/metaphor" either:
         each beat is one real moment a camera could have filmed.
+      - fiction is true when the beat shows a scene inside a film, TV show, play, novel or game (its
+        characters, costumes, sets, starships), not the real world; otherwise false.
+      - present_day is true when the beat shows today, after 2000, rather than the story's own time:
+        historians or experts now, a museum, memorial or archive visited today, a modern interview.
+        Its visual_intent then starts with "Modern-day" and its place gives today's year. A beat about
+        the past, or about the story's time, is false.
+      - place names no organisation, brand or sign, only the kind of place and the year: it is drawn,
+        and names come out written on the walls.
       - topic_depiction is the rule for the whole video: "no_face" when the video is about a companion
         of the Prophet or another revered figure (every scene then follows it, including battles and
         maps), "no_figure" when it is about a prophet, otherwise "normal".
@@ -112,7 +129,7 @@ module Ai
       model = ENV.fetch("OPENAI_TEXT_MODEL", Ai::TextGenerator::DEFAULT_MODEL)
       rates = Ai::TextGenerator::PRICING_PER_MILLION.fetch(model, { input: 0, output: 0 })
       input_tokens = SYSTEM_PROMPT.length / 4 + script_text.split.size * 4 / 3 + scene_count * 30
-      output_tokens = scene_count * 95 + 40
+      output_tokens = scene_count * 115 + 40
       ((input_tokens * rates[:input] + output_tokens * rates[:output]) / 1_000_000).to_d.round(5)
     end
 
@@ -188,7 +205,7 @@ module Ai
     # people must name one of them, in its topic, narration or picture idea.
     REVERED = /\b(?:prophets?|muhammad|mohammed|messenger\s+of\s+(?:allah|god)|sahab[a-z]*|companions?|caliphs?|khalifa|
                  ahl\s+al-bayt|imams?|abu\s+bakr|umar|omar|uthman|ali\s+ibn|khalid\s+ibn|hamza|bilal|khadija|aisha|fatima|
-                 hasan|husayn|hussain|saints?|jesus|moses|abraham|ibrahim|musa|isa|mary|maryam)\b|ﷺ/ix
+                 hasan|husayn|hussain|awliya|auliya|jesus|moses|abraham|ibrahim|musa|isa|mary|maryam)\b|ﷺ/ix
 
     private
       def ask(topic, scenes, research, pictures)
@@ -255,7 +272,10 @@ module Ai
           ai_fallback_allowed: beat["ai_fallback_allowed"] == true,
           prefer: beat["prefer"] == "video" ? "video" : "image",
           depiction: DEPICTIONS.include?(beat["depiction"]) ? beat["depiction"] : "normal",
-          articles: titles(beat["articles"], MAX_BEAT_ARTICLES)
+          articles: titles(beat["articles"], MAX_BEAT_ARTICLES),
+          fiction: beat["fiction"] == true,
+          present_day: beat["present_day"] == true,
+          place: beat["place"].to_s.squish.first(MAX_PLACE)
         )
       end
 
@@ -267,7 +287,7 @@ module Ai
         plans.to_h do |position, plan|
           scene = scenes.find { |candidate| candidate.position == position }
           text = [ topic, scene&.text, plan.visual_intent ].join(" ")
-          if plan.depiction != "normal" && !text.match?(REVERED)
+          if plan.depiction != "normal" && !text.match?(REVERED) && !text.match?(Project::REVERED) && !text.match?(Project::PROPHET)
             Rails.logger.info("Scene #{position} hides people but names no revered figure; showing them normally")
             plan = plan.with(depiction: "normal")
           end

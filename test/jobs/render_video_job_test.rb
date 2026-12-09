@@ -15,6 +15,11 @@ class RenderVideoJobTest < ActiveJob::TestCase
       @supports_captions
     end
 
+    # The narration's silent end.
+    def silences(_path)
+      [ [ 19_000, 20_000 ] ]
+    end
+
     def still_clip(image_path, frames, output_path, fps:, zoom_in:)
       raise @error if @error
 
@@ -132,6 +137,7 @@ class RenderVideoJobTest < ActiveJob::TestCase
     assert_includes ffmpeg.captions, "TIDES FOLLOW THE"
     assert_includes ffmpeg.captions, "Hook,,0,0,0,,{\\fad(0,400)}WHY THE SEA RISES"
     assert_nil @project.reload.settings["render_warning"]
+    assert_equal [ [ 19_000, 20_000 ] ], @project.voice_track.reload.timings.first["pauses"], "an older voice gets its pauses measured once"
   end
 
   test "skips captions with a warning when ffmpeg can't draw text" do

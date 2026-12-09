@@ -53,6 +53,23 @@ class Ai::ShotPlannerTest < ActiveSupport::TestCase
     assert_empty result.shots.second.pictures
   end
 
+  test "lists each picture's kind, footage and file title, and asks for exact matches only" do
+    catalog = [ { "id" => "m1", "shows" => "Engraved battle scene on a slope", "kind" => "action", "usable" => true,
+                  "page_url" => "https://commons.wikimedia.org/wiki/File:Battle_of_the_banks_of_Chryssus,_710.jpg" },
+                { "id" => "m2", "shows" => "Ships off a rocky coast", "kind" => "place", "media_type" => "video", "usable" => true } ]
+    generator = FakeGenerator.new([])
+
+    Ai::ShotPlanner.new(generator: generator).call(paragraphs: PARAGRAPHS, catalog: catalog, max_ai_images: 4, opening: 3)
+
+    # Project 56 showed the battle of Chryssus for Tariq's landing: the description alone said "battle scene".
+    assert_includes generator.args[:input], "m1: Engraved battle scene on a slope {action} file: Battle of the banks of Chryssus, 710"
+    assert_includes generator.args[:input], "m2: Ships off a rocky coast {place, footage}"
+    instructions = generator.args[:instructions].squish
+    assert_includes instructions, "When no picture is an exact match, choose none"
+    assert_includes instructions, "at most 3 maps in the whole video"
+    assert_includes instructions, "Paragraphs 1 to 3 are the opening"
+  end
+
   test "an answer without shots is an error" do
     generator = Struct.new(:text) do
       def call(**) = Ai::ResearchGenerator::Result.new(text: text, provider: "openai", model: "gpt-5-mini", total_tokens: 1,

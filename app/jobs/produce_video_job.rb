@@ -19,14 +19,22 @@ class ProduceVideoJob < ApplicationJob
     project.merge_settings!(remove: [ "timings" ]) unless done?(project, run, "script")
     project.time_step!("to_storyboard") do
       advance(project, "writing")
+      if project.media_first?
+        step(project, run, "research") { ScriptWriter.new.research(project) }
+        step(project, run, "catalog") { project.time_step!("catalog") { PictureCatalog.new.build(project) } }
+      else
+        project.merge_settings!(remove: %w[catalog catalog_key])
+      end
       step(project, run, "script") { ScriptWriter.new.write(project) }
       step(project, run, "scenes") { build_storyboard(project) }
 
       advance(project, "pictures")
+      step(project, run, "shots") { project.time_step!("shots") { PictureCatalog.new.assign(project) } } if project.media_first?
       FindSceneImagesJob.perform_now(project)
 
       advance(project, "ai_images")
       write_period_look(project)
+      write_cast(project)
       # Each once per run: a run that goes on after a stop doesn't charge for the clip or thumbnail again.
       note = [ story_note(project), start_ai_images(project), step(project, run, "opening") { start_opening(project) },
                step(project, run, "thumbnail") { project.start_ai_thumbnail! } ].compact.join(" ").presence
@@ -69,7 +77,8 @@ class ProduceVideoJob < ApplicationJob
     end
 
     # The script's paragraphs become the scenes, timed from their words until the voice exists.
-    # A new storyboard needs a new voice, so the old one is no longer confirmed.
+    # A new storyboard needs a new voice, so the old one is no longer confirmed, and its people are
+    # described again (write_cast).
     def build_storyboard(project)
       Scene.transaction do
         project.scenes.destroy_all
@@ -79,7 +88,7 @@ class ProduceVideoJob < ApplicationJob
                                  duration_ms: scene.duration_ms, search_query: Scene.query_for(scene.text))
         end
         project.voice_track&.update!(confirmed_at: nil)
-        project.merge_settings!({ "storyboard" => true }, remove: [ "scene_key" ])
+        project.merge_settings!({ "storyboard" => true }, remove: [ "scene_key", "cast" ])
       end
     end
 
@@ -110,6 +119,23 @@ class ProduceVideoJob < ApplicationJob
       raise
     rescue Ai::Error => e
       Rails.logger.warn("Period look failed for project #{project.id}: #{e.message}")
+    end
+
+    # How the real people the scenes name look (Ai::CastNotes), written once before any AI picture or the
+    # opening clip, so each shows them the same way. Not for a video that hides people (the Islamic
+    # depiction rules). A failed call leaves the pictures to be made as before.
+    def write_cast(project)
+      return if project.settings.key?("cast") || project.scenes.none? { |scene| scene.depiction == "normal" }
+      return unless (project.settings["topic_depiction"].presence || "normal") == "normal" && project.required_depiction == "normal"
+
+      result = Ai::CastNotes.new.call(topic: project.prompt, scenes: project.scenes.map(&:text), research: project.settings["research"])
+      project.api_usages.create!(provider: Ai::TextGenerator::PROVIDER, operation: "cast_notes", units: result.total_tokens,
+                                 cost_usd: result.cost_usd)
+      project.merge_settings!({ "cast" => result.people })
+    rescue Ai::OutOfCredits
+      raise
+    rescue Ai::Error => e
+      Rails.logger.warn("Cast notes failed for project #{project.id}: #{e.message}")
     end
 
     # The opening clip every video has (Project#start_ai_hook!). When it can't start (too few credits),

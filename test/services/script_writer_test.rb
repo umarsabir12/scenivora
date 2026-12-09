@@ -226,7 +226,9 @@ class ScriptWriterTest < ActiveSupport::TestCase
     assert_includes writer.args[:instructions], "framed as what is told"
   end
 
+  # A sleep story has no hook, so its opening is never rewritten and the cut tests count only the cut.
   test "asks for the target length, and cuts the paragraphs the model picks from a script that is much too long" do
+    @project.update!(video_type: "sleep")
     paragraphs = (1..30).map { |number| "Paragraph #{number} " + ("word " * 23).strip }
     writer = FakeWriter.new(texts: [ paragraphs.join("\n\n"), 'Cut these: {"cut": [1, 30, 99, 5, 6, 7, 8, 9, 10, 11, 12]}' ])
 
@@ -234,7 +236,7 @@ class ScriptWriterTest < ActiveSupport::TestCase
 
     assert_includes writer.calls.first[:input], "Word count: between 558 and 682 words, in about 25 paragraphs."
     assert_equal 2, writer.calls.size
-    assert_includes writer.calls.second[:instructions], "Never list paragraph 1 or 2"
+    assert_includes writer.calls.second[:instructions], "Never list paragraphs 1 to 4 (the opening)"
     assert_includes writer.calls.second[:input], "This draft has 750 words in 30 paragraphs, about 130 too many: list at least 9 paragraphs."
     assert_includes writer.calls.second[:input], "[30] Paragraph 30"
     body = @project.reload.latest_script.body
@@ -245,6 +247,7 @@ class ScriptWriterTest < ActiveSupport::TestCase
   end
 
   test "a cut reply that isn't JSON keeps the long script" do
+    @project.update!(video_type: "sleep")
     long = (1..30).map { |number| "Paragraph #{number} " + ("word " * 23).strip }.join("\n\n")
     writer = FakeWriter.new(texts: [ long, "Sorry, I can't." ])
 
@@ -267,7 +270,7 @@ class ScriptWriterTest < ActiveSupport::TestCase
   end
 
   test "a script within the length is not shortened" do
-    writer = FakeWriter.new(text: "word " * 655)
+    writer = FakeWriter.new(text: "The Golden Gate Bridge opened in 1937.\n\n#{"word " * 648}")
 
     perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new, writer: writer)
 
@@ -315,6 +318,73 @@ class ScriptWriterTest < ActiveSupport::TestCase
     @project.reload
     assert_equal "From the brief.", @project.latest_script.body
     assert @project.settings["research"].present?
+  end
+
+  test "a long video opens on a hook said at once, in short paragraphs; a sleep story and a Short have their own openings" do
+    generator = FakeGenerator.new(generation_result)
+    perform_with(generator)
+
+    prompt = generator.received[:system_prompt].squish
+    assert_includes prompt, "The opening (the first 30 seconds, about 77 words) decides whether viewers stay"
+    assert_includes prompt, "Never open with a question, a definition, background"
+    assert_includes prompt, "Opening paragraphs are 8 to 15 words each"
+    assert_includes prompt, "one sentence of at most 11 words (it plays over a 5-second opening clip)"
+    assert_includes prompt, "no \"this video\", \"the open question is\""
+    assert_not_includes prompt, "a sharp question"
+
+    @project.update!(video_type: "sleep")
+    perform_with(generator)
+    assert_not_includes generator.received[:system_prompt], "The opening (the first"
+
+    @project.update!(video_type: "documentary", target_length_minutes: "short")
+    perform_with(generator)
+    assert_not_includes generator.received[:system_prompt], "The opening (the first"
+  end
+
+  # The hook, then paragraphs of 20 words: the first five make the opening (77 words at this project's pace).
+  def draft(first)
+    ([ first ] + (2..8).map { |number| "Paragraph #{(%w[word] * 18).join(" ")} #{number}." }).join("\n\n")
+  end
+
+  test "an opening on a question is rewritten once, and the rest of the script is kept" do
+    rewritten = "The Tacoma Narrows Bridge tore itself apart in 1940.\n\nWind alone did it, and engineers learned why."
+    writer = FakeWriter.new(texts: [ draft("Why did the bridge fall?"), "```\n#{rewritten}\n```" ])
+
+    perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new, writer: writer)
+
+    assert_equal 2, writer.calls.size
+    assert_includes writer.calls.second[:instructions], "You rewrite the opening of a narration script"
+    assert_includes writer.calls.second[:input], "Opening to rewrite:\n\nWhy did the bridge fall?"
+    assert_includes writer.calls.second[:input], "The rest of the script:\n\nParagraph"
+    paragraphs = @project.reload.latest_script.body.split("\n\n")
+    assert_equal rewritten.split("\n\n"), paragraphs.first(2)
+    assert_equal (6..8).map { |number| "#{number}." }, paragraphs.drop(2).map { |paragraph| paragraph.split.last }
+    assert_equal BigDecimal("0.1"), @project.api_usages.find_by(operation: "script").cost_usd
+  end
+
+  test "a stock opener is rewritten too, a rewrite that is still weak keeps the draft, and a hook needs no rewrite" do
+    weak = draft("Imagine a bridge that dances.")
+    writer = FakeWriter.new(texts: [ weak, "Did you know it fell?" ])
+    perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new, writer: writer)
+    assert_equal 2, writer.calls.size
+    assert_equal weak, @project.reload.latest_script.body
+
+    writer = FakeWriter.new(texts: [ draft("In 1940 the bridge tore itself apart.") ])
+    perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new, writer: writer)
+    assert_equal 1, writer.calls.size
+  end
+
+  test "a first paragraph too long for scene 1, or an opening that names its parts, is rewritten" do
+    rewritten = "The Tacoma Narrows Bridge tore itself apart in 1940.\n\nWind alone did it."
+    [ draft("In 1940 the Tacoma Narrows Bridge in Washington tore itself apart in a steady wind."),
+      draft("In 1940 the bridge tore itself apart.").sub("Paragraph", "This video shows") ].each do |weak|
+      writer = FakeWriter.new(texts: [ weak, rewritten ])
+      perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new, writer: writer)
+
+      assert_equal 2, writer.calls.size
+      assert_includes writer.calls.second[:instructions], "one sentence of at most 11 words"
+      assert @project.reload.latest_script.body.start_with?(rewritten)
+    end
   end
 
   test "an empty script is not saved" do

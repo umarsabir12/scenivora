@@ -922,6 +922,26 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
     assert scenes.all? { |scene| scene.selected_image.present? }
   end
 
+  test "a scene showing its catalog picture keeps it: only the others are searched and checked" do
+    @track.destroy!
+    url = "https://upload.wikimedia.org/calypso.jpg"
+    first = @project.scenes.create!(position: 1, text: "HMS Calypso reached Corfu.", start_ms: 0, duration_ms: 4_000,
+                                    media_check: "verified")
+    first.images.create!(provider: "wikipedia_article", image_url: url, credit: "Archive", license: "Public domain", selected: true)
+    @project.scenes.create!(position: 2, text: "The family sailed for Brindisi.", start_ms: 4_000, duration_ms: 4_000)
+    @project.update!(settings: { "storyboard" => true, "catalog" => [ { "id" => "m1", "url" => url, "usable" => true } ] })
+    commons = CountingSearch.new
+
+    run_job(commons: commons)
+
+    first.reload
+    assert_equal [ url ], first.images.map(&:image_url)
+    assert first.images.sole.selected?
+    assert_equal "verified", first.media_check
+    assert_equal [ "Tesla 2" ], commons.queries.uniq
+    assert_equal "ai_suggested", @project.scenes.find_by(position: 2).media_check, "searched as before; nothing fit"
+  end
+
   test "searching again keeps the user's uploads and AI images, and a selected one stays selected" do
     run_job
     first, second = @project.scenes.reload.first(2)

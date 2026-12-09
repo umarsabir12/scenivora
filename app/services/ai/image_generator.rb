@@ -123,7 +123,11 @@ module Ai
                        spectators?|fans?|soldiers?|troops|army|armies|warriors?|riders?|horsemen|cavalry|infantry|
                        knights?|legion(s|aries)?|sailors?|guards?|figures?|
                        silhouettes?|boxers?|fighters?|players?|athletes?|workers?|family|families|couple|
-                       he|she|his|her|him|they|them|their|hands?|faces?|crew|companions?|party)\b/ix
+                       he|she|his|her|him|they|them|their|hands?|faces?|crew|companions?|party|
+                       historians?|journalists?|reporters?|scientists?|doctors?|nurses?|patients?|actors?|actress(?:es)?|
+                       officers?|lieutenants?|captains?|candidates?|recruits?|students?|teachers?|leaders?|speakers?|
+                       guests?|delegates?|politicians?|ministers?|priests?|monks?|merchants?|farmers?|villagers?|
+                       passengers?|astronauts?|engineers?|volunteers?|staff|employees?|officials?)\b/ix
     FACE_RULE_STYLES = [ *LOOKS.keys, CUSTOM_LOOK ].freeze
     MAX_CUSTOM_STYLE = 200
 

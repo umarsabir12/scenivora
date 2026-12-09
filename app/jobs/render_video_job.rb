@@ -49,12 +49,13 @@ class RenderVideoJob < ApplicationJob
       progress(project, "Joining scenes...")
       video_path = ffmpeg.concat(clips, File.join(dir, "video.mp4"))
 
-      captions_path = write_captions(project, voice, ffmpeg, File.join(dir, "captions.ass"))
+      narration_path = write_blob(voice.file, File.join(dir, "narration"))
+      captions_path = write_captions(project, voice, ffmpeg, narration_path, File.join(dir, "captions.ass"))
 
       progress(project, captions_path ? "Adding captions, narration and music..." : "Adding narration and music...")
       final_path = ffmpeg.finish(
         video_path: video_path,
-        narration_path: write_blob(voice.file, File.join(dir, "narration")),
+        narration_path: narration_path,
         music_path: (write_blob(music.file, File.join(dir, "music")) if music),
         music_volume: music ? music.volume / 100.0 : 0.0,
         duration_ms: scenes.last.end_ms,
@@ -79,7 +80,7 @@ class RenderVideoJob < ApplicationJob
 
   private
     # Writes the caption file, or returns nil when captions are off or ffmpeg can't draw them.
-    def write_captions(project, voice, ffmpeg, path)
+    def write_captions(project, voice, ffmpeg, narration_path, path)
       unless project.captions_enabled?
         project.merge_settings!(remove: [ "render_warning" ])
         return
@@ -90,8 +91,19 @@ class RenderVideoJob < ApplicationJob
       end
 
       project.merge_settings!(remove: [ "render_warning" ])
+      measure_pauses(voice, ffmpeg, narration_path)
       words = Captions::WordTimings.new(voice, project.latest_script).words
       Captions::AssBuilder.new(words, hook: project.yt_title, **project.frame_size).write(path)
+    end
+
+    # A voice made before pauses were measured (GenerateVoiceJob) gets them now, once, so its captions
+    # follow the voice too. Without them the captions are timed as before.
+    def measure_pauses(voice, ffmpeg, narration_path)
+      return if voice.timings.blank? || voice.timings.all? { |part| part.key?("pauses") }
+
+      voice.update!(timings: Captions::WordTimings.add_pauses(voice.timings, ffmpeg.silences(narration_path)))
+    rescue Media::Ffmpeg::Error => e
+      Rails.logger.warn("Could not measure the pauses of voice track #{voice.id}: #{e.message}")
     end
 
     # Frame counts come from each scene's start and end, so the clips add up to the narration exactly.

@@ -39,6 +39,11 @@ class GenerateVoiceJobTest < ActiveJob::TestCase
     def duration_ms(_path)
       DURATION_MS
     end
+
+    # A pause at 1 second, and the narration's silent end.
+    def silences(_path)
+      [ [ 1_000, 1_300 ], [ 90_000, DURATION_MS ] ]
+    end
   end
 
   class FailingFfmpeg < FakeFfmpeg
@@ -80,6 +85,8 @@ class GenerateVoiceJobTest < ActiveJob::TestCase
     assert @track.file.attached?
     assert_equal "audio/mpeg", @track.file.content_type
     assert_equal @script.digest, @track.script_digest
+    assert_equal [ [ 1_000, 1_300 ] ], @track.timings.first["pauses"], "each part keeps its own pauses, for the captions"
+    assert_equal [ [ 90_000, 90_500 ] ], @track.timings.last["pauses"]
   end
 
   test "marks the project voice_ready and flags its metadata as AI narrated" do

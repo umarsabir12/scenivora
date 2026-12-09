@@ -55,6 +55,13 @@ only if you change its text or voice list.
 filler footage are free. The paid parts are the scene plan, the picture check, the picture scout
 and AI images; see **Checking pictures** and **AI scene images** below.
 
+**Media first** (long videos of real pictures): the picture catalog looks at up to 252 pictures and
+clips with `gpt-5-mini` (16 low-detail previews a call), about $0.065 a video, and the shot plan that
+gives each scene its catalog picture is one `gpt-5-mini` call of about $0.02. Measured on project 22
+(5 November, from a scratchpad script): 300 pictures $0.075, shot plan $0.02 a try. Not yet measured
+inside **Create video**. A script whose opening fails the hook check adds one small rewrite call,
+about $0.005. Gathering the pictures is free (about 45 seconds for project 49's 12 articles).
+
 **Speed previews** are played in the browser, so they cost nothing. Only the final narration sends
 the chosen speed to OpenAI.
 **Budget guide:** at about $0.07 per 5-minute video, $5 of credit covers roughly 70 videos of that
@@ -132,6 +139,9 @@ length, or several hundred scripts with no voice-over.
   (gpt-4o-mini, $0.0001–0.0002 measured) and one `ai_image_check` per AI picture (a 512px preview at
   high detail, $0.0013–0.0014 measured). A picture that fails is made once more, so a failure costs
   one more image ($0.013 realistic, $0.0011 drawn) and check. Checks come to about $0.01–0.03 a video.
+- **Cast notes (since 2026-12-09):** one `cast_notes` call per video that shows real people (gpt-4o-mini,
+  research facts and scene lines in, a short JSON list out). Measured on project 58: $0.0002–0.0003 a call
+  (about 1,100–1,250 tokens).
 
 - **Measured cost: $0.0127 per image** (`gpt-image-1-mini`, medium, 1536x1024; 4 images measured).
   A 5-minute video with every scene as AI costs about $0.38; with real photos first, typically
@@ -206,7 +216,7 @@ length, or several hundred scripts with no voice-over.
 
 - **Music:** free. Tracks come from Wikimedia Commons, and uploads are your own.
 - **Render:** free. ffmpeg runs on this machine. Large videos use local disk under `storage/`.
-- **Captions (SRT):** free. Timings come from measuring the narration parts.
+- **Captions (SRT):** free. Timings come from measuring the narration parts and their pauses (local ffmpeg).
 - **YouTube details:** one text-model call per **Write details** click, about $0.0005 for a
   5-minute script with `gpt-4o-mini` (estimate; recorded in `ApiUsage` as `metadata`).
 
@@ -284,6 +294,9 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-12-04 | Character angles on the user's account: More like this one from draft 71 (3/4 left, 3/4 right, side, smiling on Klein), then "Captain Test" saved with them and one FLUX 3.1 image with all 5 pictures | $0.0386 | Angles $0.0059 each: the same man, really turned. The FLUX 3.1 image (a storm at the wheel) kept the face, cap and coat, $0.015, no extra for 5 reference pictures |
 | 2026-12-04 | Starter cast: 6 characters, each 4 Klein fronts (one picked) and 4 angles; Captain Reyes's angles drawn twice | $0.224 | 52 images. The first cinematic angles put her in camps with flags: "in a new scene" in the character lead, now removed. Cartoon and stickman angles barely turn |
 | 2026-12-05 | Character in a film, on the user's account (film 8 "Character test"): Captain Test in 2 shots, each a FLUX 3.1 start picture with his 5 pictures and a 5 s MiniMax H3 Lite take at 768p | $0.23 | Start pictures $0.015 each, takes $0.10 each; 90 credits. The same captain on a deck at dawn and in a tavern at night; the face held through both clips, drifting a little in the last second of the second |
+| 2026-12-08 | First media-first video, project 56 (Tariq ibn Ziyad, 3 min, to the storyboard) | $0.318 | Research $0.088, catalog $0.083 (240 pictures, 164 described), script $0.045, shot plan $0.022, scene plan $0.002, opening clip $0.063 (failed its check: no period look before 1500), its check $0.001. 9 minutes to the storyboard. All 23 scenes from the catalog, about 9 not matching; fixed after |
+| 2026-12-09 | Cast notes on project 58's script (5 gpt-4o-mini calls while fixing the prompt, nothing saved) | $0.0012 | $0.0002–0.0003 a call. First answers invented glasses and a moustache and two made-up people; now only sex, age, ethnicity and skin, and only names the text writes |
+| 2026-12-09 | Project 59 (Jackie Robinson, 3 min, media first) | $0.105 | Research $0.089, fact check $0.016, niche $0.0000. Stopped at the picture catalog: the OpenAI account ran out of credit (429 insufficient_quota) |
 |            |                                   |              |                                |
 
 ## Revision history
