@@ -26,9 +26,21 @@
     </div>
 
     <dl class="grid gap-3 sm:grid-cols-3">
-      <div class="rounded-xl border border-white/[.07] bg-black/30 p-4">
+      <%# A storyboard project changes its narrator here; the next Re-render makes the new narration
+          first (RendersController#create, FinishVideoJob). Older projects change it on Voice. %>
+      <% new_voice = @project.voice_change_pending? %>
+      <div class="relative rounded-xl border p-4 <%= new_voice ? "border-[#f4b545]/40 bg-[#f4b545]/[.05]" : "border-white/[.07] bg-black/30" %>">
         <dt class="studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500">Narration</dt>
-        <dd class="mt-1.5 text-sm text-zinc-100"><%= voice.voice_name.capitalize %> · <%= format("%.2f", voice.speed) %>x · <%= format_timecode(voice.duration_ms.to_i) %></dd>
+        <%# Outside the label, so its pop-up doesn't take on the label's small capitals. %>
+        <% if @project.storyboard? && !@project.rendering? %>
+          <%= render "scenes/voice_picker", project: @project, link: true, return_to: "render" %>
+        <% end %>
+        <% if new_voice %>
+          <dd class="mt-1.5 text-sm text-zinc-100"><%= voice.voice_name.capitalize %> → <span class="font-semibold text-[#f0b95a]"><%= @project.narrator.capitalize %></span></dd>
+          <dd class="mt-1 text-xs text-zinc-400">Re-render to make the narration in <%= @project.narrator.capitalize %>; the scenes follow its timing.</dd>
+        <% else %>
+          <dd class="mt-1.5 text-sm text-zinc-100"><%= voice.voice_name.capitalize %> · <%= format("%.2f", voice.speed) %>x · <%= format_timecode(voice.duration_ms.to_i) %></dd>
+        <% end %>
       </div>
       <div class="rounded-xl border border-white/[.07] bg-black/30 p-4">
         <dt class="studio-mono text-[10px] uppercase tracking-[.18em] text-zinc-500">Scenes</dt>
@@ -56,7 +68,11 @@
       <% end %>
 
       <%= form_with url: project_render_path(@project), method: :post, class: "flex flex-wrap items-center justify-between gap-4 border-t border-white/5 pt-5",
-            data: { turbo_confirm: (@project.video.attached? ? "Render the video again? The current video is kept until the new one is ready." : nil) } do |form| %>
+            data: { turbo_confirm: (if new_voice
+                                      "Make the narration again in #{@project.narrator.capitalize} and render the video? The current video is kept until the new one is ready."
+                                    elsif @project.video.attached?
+                                      "Render the video again? The current video is kept until the new one is ready."
+                                    end) } do |form| %>
         <label class="flex min-w-0 flex-1 basis-72 cursor-pointer items-center gap-3">
           <%= hidden_field_tag :captions, "0", id: nil %>
           <%= check_box_tag :captions, "1", @project.captions_enabled?, class: "peer sr-only" %>
@@ -74,7 +90,10 @@
         <%= form.button type: "submit",
               class: "#{@project.video.attached? ? secondary_button_classes : "studio-generate rounded-xl px-6 py-3 text-sm font-bold uppercase tracking-[.14em] text-zinc-950"} inline-flex items-center gap-2" do %>
           <svg class="size-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28A1 1 0 0 0 8 5.14Z"/></svg>
-          <%= @project.video.attached? ? "Re-render" : "Render video" %>
+          <%= if new_voice then "Re-render with #{@project.narrator.capitalize}"
+              elsif @project.video.attached? then "Re-render"
+              else "Render video"
+              end %>
         <% end %>
       <% end %>
     <% end %>

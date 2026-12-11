@@ -1,12 +1,17 @@
 <%# The storyboard's Voice button and pop-up (modal): every narrator with its shipped sample to hear
     (voice-sample, free) and "Use this voice" (ScenesController#narrator). Finish waits for a pick. %>
-<% chosen = project.voice_name %>
-<div data-controller="modal">
+<%# Render uses it too, with link: true (a small "Change" link) and return_to: "render". %>
+<% chosen = local_assigns[:link] ? project.narrator : project.voice_name %>
+<div data-controller="modal" class="<%= "contents" if local_assigns[:link] %>">
+  <% if local_assigns[:link] %>
+    <button type="button" data-action="modal#open" class="studio-mono absolute right-4 top-4 cursor-pointer text-[10px] text-[#f0b95a] hover:text-amber-300">Change</button>
+  <% else %>
   <button type="button" data-action="modal#open"
           class="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition <%= chosen ? "border-white/15 text-zinc-100 hover:border-white/30" : "border-[#f4b545]/70 bg-[#f4b545]/10 text-[#f0b95a] hover:bg-[#f4b545]/20" %>">
     <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z"/></svg>
     <%= chosen ? "Voice: #{chosen.capitalize}" : "Choose a voice" %>
   </button>
+  <% end %>
 
   <dialog data-modal-target="dialog" data-action="click->modal#backdrop" aria-labelledby="voice-picker-title"
           class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-[#11131a] p-0 text-zinc-100 backdrop:bg-black/70">
@@ -31,7 +36,8 @@
             <% if name == chosen %>
               <span class="studio-mono text-[11px] uppercase tracking-wider text-[#f0b95a]">Chosen</span>
             <% else %>
-              <%= button_to "Use this voice", narrator_project_scenes_path(project), method: :patch, params: { voice_name: name },
+              <%= button_to "Use this voice", narrator_project_scenes_path(project), method: :patch,
+                    params: { voice_name: name, return_to: local_assigns[:return_to] }.compact,
                     class: "cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:border-[#f4b545]/70 hover:text-[#f0b95a]" %>
             <% end %>
           </li>

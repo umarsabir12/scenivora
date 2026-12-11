@@ -582,6 +582,12 @@ class Project < ApplicationRecord
     voice_name || voice_track&.voice_name || video_type.voice
   end
 
+  # A storyboard project whose narrator was changed (on Render, after a render) since its narration
+  # was made: the next render makes the narration again first (FinishVideoJob#narrate).
+  def voice_change_pending?
+    storyboard? && voice_track&.ready? && voice_track.voice_name != narrator
+  end
+
   # Why Publish can't open yet: a video rendered before the storyboard changed is out of date.
   def render_needed_message
     return "You changed the storyboard after rendering, so the video is out of date. Render again (free)." if video.attached?

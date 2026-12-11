@@ -49,12 +49,17 @@ class ScenesController < ApplicationController
 
   # The Voice pop-up's "Use this voice": the narrator Finish my video speaks with. It's picked here,
   # once the storyboard is ready, not on the new-video form, and Finish waits for it.
+  # From Render (return_to=render), after a render, it goes back there: the next Re-render makes the
+  # narration again in the new voice.
   def narrator
     name = params[:voice_name].to_s
-    return redirect_to(project_scenes_path(@project), alert: "Choose one of the voices.") unless Ai::SpeechGenerator::VOICES.key?(name)
+    back = params[:return_to] == "render" ? project_render_path(@project) : project_scenes_path(@project)
+    return redirect_to(back, alert: "Choose one of the voices.") unless Ai::SpeechGenerator::VOICES.key?(name)
 
     @project.update!(voice_name: name)
-    redirect_to project_scenes_path(@project), notice: "#{name.capitalize} will narrate your video."
+    notice = "#{name.capitalize} will narrate your video."
+    notice += " Re-render to make the new narration." if @project.voice_change_pending?
+    redirect_to back, notice: notice
   end
 
   # Writes a new script and storyboard for the same brief (the research is reused).
