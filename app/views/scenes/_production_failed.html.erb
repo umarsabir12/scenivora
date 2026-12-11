@@ -1,0 +1,37 @@
+<%# "Create video" stopped: why, which steps were finished and which one failed, the brief it was
+    working from, and Try again, which picks up the same run (Project#start_production!(resume: true))
+    so finished steps aren't redone or paid for twice. %>
+<section class="space-y-4 rounded-2xl border border-red-500/30 bg-red-500/[.06] p-6" role="alert">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="min-w-0 max-w-2xl">
+      <h2 class="text-lg font-semibold text-red-200">Your video stopped partway</h2>
+      <p class="mt-1 text-sm text-red-300/90"><%= error %></p>
+    </div>
+    <div class="flex flex-col items-start gap-1 sm:items-end">
+      <%= button_to "Try again", rewrite_project_scenes_path(project), method: :post, class: button_classes %>
+      <p class="text-xs text-zinc-500">Picks up where it stopped.</p>
+    </div>
+  </div>
+
+  <ol class="space-y-2 text-sm">
+    <% production_steps(project).each do |label, state| %>
+      <li class="flex items-center gap-3 <%= { done: "text-emerald-300", failed: "font-medium text-red-300", waiting: "text-zinc-500" }[state] %>">
+        <% if state == :done %>
+          <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+        <% elsif state == :failed %>
+          <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg>
+        <% else %>
+          <span class="size-4 rounded-full border border-white/15" aria-hidden="true"></span>
+        <% end %>
+        <span><%= label %><span class="sr-only"> (<%= state %>)</span></span>
+      </li>
+    <% end %>
+  </ol>
+
+  <% if project.prompt.present? %>
+    <div class="border-t border-white/[.06] pt-4">
+      <p class="studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500">Your brief</p>
+      <p class="mt-1 line-clamp-3 text-sm text-zinc-300"><%= project.prompt %></p>
+    </div>
+  <% end %>
+</section>

@@ -120,6 +120,19 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action=?]", rewrite_project_scenes_path(@project)
   end
 
+  test "a run that stopped early shows which step failed, the brief, and a project's three steps" do
+    @project.update!(settings: { "production" => { "step" => "failed", "error" => ProduceVideoJob::OUT_OF_CREDITS, "failed_at" => "pictures" } })
+
+    get project_scenes_url(@project)
+
+    assert_select "h2", text: "Your video stopped partway"
+    assert_select "li", text: /Researching the topic and writing the script \(done\)/
+    assert_select "li", text: /Finding and checking a picture for each scene \(failed\)/
+    assert_select "li", text: /Starting AI images where no real picture fits \(waiting\)/
+    assert_select "p", text: "How tides work"
+    assert_select "nav[aria-label=?] li", "Production steps", count: 3
+  end
+
   test "a ready storyboard has editable narration, a rewrite button and approve leads to the voice" do
     scene = storyboard!(step: "done")
 

@@ -45,6 +45,15 @@ class ProjectTest < ActiveSupport::TestCase
     assert_equal "How the Roman aqueducts still shape modern cities", @project.title
   end
 
+  test "a default title keeps the whole brief up to the limit, and cuts a longer one at a word" do
+    brief = "Jackie Robinson and Branch Rickey: the meeting that broke baseball's color line in 1945"
+    assert_equal brief, users(:one).projects.create!(prompt: brief, tone: "documentary", target_length_minutes: 3).title
+
+    long = users(:one).projects.create!(prompt: "word " * 40, tone: "documentary", target_length_minutes: 3).title
+    assert_operator long.length, :<=, Project::TITLE_MAX
+    assert long.end_with?("word…")
+  end
+
   test "starts as a draft" do
     assert @project.draft?
   end

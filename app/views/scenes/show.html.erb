@@ -16,10 +16,7 @@
   <% elsif @project.finishing? %>
     <%= render "scenes/finishing", project: @project %>
   <% elsif production["step"] == "failed" %>
-    <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-5" role="alert">
-      <p class="text-sm text-red-300"><%= production["error"] %></p>
-      <%= button_to "Try again", rewrite_project_scenes_path(@project), method: :post, class: button_classes %>
-    </section>
+    <%= render "scenes/production_failed", project: @project, error: production["error"] %>
   <% elsif @project.storyboard? %>
     <% if finish["step"] == "failed" %>
       <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-5" role="alert">

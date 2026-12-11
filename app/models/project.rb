@@ -42,7 +42,8 @@ class Project < ApplicationRecord
 
   before_validation :default_title_from_prompt
 
-  validates :title, presence: true, length: { maximum: 120 }
+  TITLE_MAX = 120
+  validates :title, presence: true, length: { maximum: TITLE_MAX }
   validates :prompt, presence: true, length: { maximum: 2_000 }
   validates :tone, inclusion: { in: TONES }
   validates :instructions, length: { maximum: MAX_INSTRUCTIONS }
@@ -618,6 +619,7 @@ class Project < ApplicationRecord
     end
 
     def default_title_from_prompt
-      self.title = prompt.to_s.squish.truncate(80) if title.blank?
+      # The whole brief when it fits (most do); a longer one is cut at a word, not mid-word.
+      self.title = prompt.to_s.squish.truncate(TITLE_MAX, separator: " ", omission: "…") if title.blank?
     end
 end

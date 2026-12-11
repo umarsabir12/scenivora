@@ -8,7 +8,7 @@ class ProduceVideoJob < ApplicationJob
 
   FAILED = "Creating the video failed. Try again.".freeze
   # The AI provider account (not the user's credits) has run out, so trying again now won't help.
-  OUT_OF_CREDITS = "The AI service is out of credit, so the video couldn't be made. Try again later.".freeze
+  OUT_OF_CREDITS = "Our AI provider has run out of credit for now (not your credits), so the video couldn't be made. Try again later.".freeze
 
   # run: the id Project#start_production! gave this run. A run that isn't the project's latest stops at
   # once; the same run again (the worker restarted mid-run) skips the steps it already finished
@@ -44,7 +44,9 @@ class ProduceVideoJob < ApplicationJob
   rescue StandardError => e
     Rails.logger.error("Creating the video failed for project #{project.id}: #{e.class}: #{e.message}")
     error = e.is_a?(Ai::OutOfCredits) ? OUT_OF_CREDITS : FAILED
-    project.merge_settings!({ "production" => { "step" => "failed", "error" => error } })
+    # The step it stopped at, so the storyboard can show what was finished and what wasn't.
+    failed_at = project.production_step.presence_in(Project::PRODUCTION_STEPS)
+    project.merge_settings!({ "production" => { "step" => "failed", "error" => error, "failed_at" => failed_at }.compact })
   ensure
     Turbo::StreamsChannel.broadcast_refresh_to([ project, :scenes ])
   end

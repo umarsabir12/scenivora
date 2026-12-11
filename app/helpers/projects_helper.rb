@@ -22,8 +22,11 @@ module ProjectsHelper
   # A storyboard project picks its voice in the storyboard's Voice pop-up, so it has no Voice step.
   STORYBOARD_STEPS = %w[Storyboard Render Publish].freeze
 
+  # A project made with "Create video" is a storyboard project from the start, even when its run
+  # stopped before the storyboard was laid out (Project#storyboard? is set then); only older projects
+  # have a Voice step.
   def wizard_steps(project)
-    project.storyboard? ? STORYBOARD_STEPS : WIZARD_STEPS
+    project.storyboard? || project.settings.key?("production") ? STORYBOARD_STEPS : WIZARD_STEPS
   end
 
   def status_badge(project, id: nil)

@@ -36,11 +36,18 @@ module ScenesHelper
     "ai_images" => "Starting AI images where no real picture fits"
   }.freeze
 
-  # [label, :done | :current | :waiting] for each step of "Create video".
+  # [label, :done | :current | :waiting] for each step of "Create video"; a failed run has :failed for
+  # the step it stopped at (the first, for a run from before that was recorded).
   def production_steps(project)
-    current = Project::PRODUCTION_STEPS.index(project.production_step) || 0
-    Project::PRODUCTION_STEPS.each_with_index.map do |step, index|
-      [ PRODUCTION_LABELS.fetch(step), index < current ? :done : (index == current ? :current : :waiting) ]
+    failed = project.production_step == "failed"
+    step = failed ? project.settings.dig("production", "failed_at") : project.production_step
+    current = Project::PRODUCTION_STEPS.index(step) || 0
+    Project::PRODUCTION_STEPS.each_with_index.map do |name, index|
+      state = if index < current then :done
+      elsif index == current then failed ? :failed : :current
+      else :waiting
+      end
+      [ PRODUCTION_LABELS.fetch(name), state ]
     end
   end
 

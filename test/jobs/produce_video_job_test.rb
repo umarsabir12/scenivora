@@ -288,6 +288,7 @@ end
     produce(writer: FakeWriter.new(error: Ai::OutOfCredits.new("Text generation failed: 429")))
 
     assert_equal ProduceVideoJob::OUT_OF_CREDITS, @project.reload.settings.dig("production", "error")
+    assert_equal "writing", @project.settings.dig("production", "failed_at")
   end
 
   test "start_production! starts one run at a time" do
