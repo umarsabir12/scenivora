@@ -1,10 +1,16 @@
 <%# One small pop-up message in the top-right corner (toast_controller.js). kind: :notice (green),
     :info (violet) or :alert (red; it stays until closed). key: when given, a closed or faded message
-    isn't shown again (for states saved on a project, which every page refresh would show again). %>
+    isn't shown again (for states saved on a project, which every page refresh would show again).
+    inline: true puts it in the page's flow as a banner instead of a floating pop-up. %>
 <% styles = { notice: "border-emerald-500/30 text-emerald-200", info: "border-violet-400/30 text-violet-100", alert: "border-red-500/40 text-red-200" } %>
 <% kind = kind.to_sym %>
 <% key = local_assigns[:key] %>
-<div class="pointer-events-auto flex items-start gap-3 rounded-xl border bg-[#14161e]/95 p-3.5 text-sm shadow-2xl shadow-black/50 backdrop-blur transition duration-300 <%= styles.fetch(kind, styles[:notice]) %>"
+<% look = if local_assigns[:inline]
+            "rounded-2xl p-4 #{kind == :alert ? "bg-red-500/10" : "bg-[#14161e]"}"
+          else
+            "pointer-events-auto rounded-xl bg-[#14161e]/95 p-3.5 shadow-2xl shadow-black/50 backdrop-blur"
+          end %>
+<div class="flex items-start gap-3 border text-sm transition duration-300 <%= look %> <%= styles.fetch(kind, styles[:notice]) %>"
      role="<%= kind == :alert ? "alert" : "status" %>"
      data-controller="toast" data-toast-stay-value="<%= kind == :alert %>" <%= "data-toast-key-value=#{key}" if key %>>
   <p class="min-w-0 flex-1 leading-relaxed"><%= message %></p>

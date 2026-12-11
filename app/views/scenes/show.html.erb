@@ -28,31 +28,26 @@
           <%= button_to "Try again", finish_project_scenes_path(@project), method: :post, class: button_classes %>
         </div>
       </section>
-    <% elsif finish["step"] == "done" && @project.rendered? %>
-      <section class="studio-glow flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#0d0f15] p-5" role="status">
-        <div>
-          <p class="studio-display text-2xl font-extrabold uppercase leading-none text-emerald-300">Your video is ready</p>
-          <% if finish["note"].present? %><p class="mt-1 text-sm text-zinc-400"><%= finish["note"] %></p><% end %>
-        </div>
-        <%= link_to "Go to Publish →", project_publish_path(@project), class: button_classes %>
-      </section>
     <% end %>
-    <%# Notes and failures are pop-ups (shared/toast), each shown once; work in progress is a label in
-        the status bar below. Finding images keeps its box while there are no scenes to show yet. %>
+    <%# A finished video says so in the status bar below, where Publish replaces Finish. %>
+    <%# Finding images keeps its box while there are no scenes to show yet. %>
     <% if searching && @scenes.empty? %>
       <p class="rounded-2xl border border-dashed border-amber-400/40 bg-amber-400/5 p-6 text-sm font-medium text-amber-300" role="status">
         Finding images... This page refreshes when it's done.
       </p>
     <% end %>
-    <% content_for :toasts do %>
-      <% if production["note"].present? %>
+    <%# A failed opening clip or thumbnail is a notice on the page, not a pop-up: a pop-up stays until
+        closed and covered the step tabs. Closed once, it isn't shown again (the key). Passing notes
+        stay pop-ups; they fade on their own. %>
+    <% { "hook" => "the opening clip", "thumbnail" => "the AI thumbnail" }.each do |key, name| %>
+      <% state = @project.settings[key].to_h %>
+      <% next unless state["status"] == "failed" %>
+      <% message = "Couldn't make #{name}#{": #{Ai::Error.for_user(state["error"]).delete_suffix(".")}" if state["error"].present?}. Your credits were refunded." %>
+      <%= render "shared/toast", kind: :alert, inline: true, message: message, key: "#{key}-#{@project.id}-#{Digest::MD5.hexdigest(message)[0, 8]}" %>
+    <% end %>
+    <% if production["note"].present? %>
+      <% content_for :toasts do %>
         <%= render "shared/toast", kind: :info, message: production["note"], key: "note-#{@project.id}-#{Digest::MD5.hexdigest(production["note"])[0, 8]}" %>
-      <% end %>
-      <% { "hook" => "the opening clip", "thumbnail" => "the AI thumbnail" }.each do |key, name| %>
-        <% state = @project.settings[key].to_h %>
-        <% next unless state["status"] == "failed" %>
-        <% message = "Couldn't make #{name}#{": #{Ai::Error.for_user(state["error"]).delete_suffix(".")}" if state["error"].present?}. Your credits were refunded." %>
-        <%= render "shared/toast", kind: :alert, message: message, key: "#{key}-#{@project.id}-#{Digest::MD5.hexdigest(message)[0, 8]}" %>
       <% end %>
     <% end %>
   <% elsif !@track&.confirmed? %>
@@ -113,6 +108,7 @@
         video on. Disabled, with the reason, until every scene has a picture. %>
     <% approve_label = @project.storyboard? ? "Choose voice & music myself" : "Approve scenes & continue" %>
     <% ready = counts[:missing].zero? %>
+    <% video_done = @project.storyboard? && finish["step"] == "done" && @project.rendered? %>
     <div class="sticky top-16 z-10 -mx-1 px-1 py-2 backdrop-blur-md">
       <div class="studio-glow flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-2xl bg-[#0d0f15]/95 px-5 py-3.5">
         <div class="min-w-0">
@@ -130,13 +126,23 @@
               <% end %>
             </p>
           <% end %>
-          <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] <%= ready ? "text-emerald-300" : "text-amber-300" %>">
-            <span class="size-1.5 rounded-full <%= ready ? "bg-emerald-400" : "studio-rec bg-amber-400" %>"></span>
-            <%= ready ? "Every scene has a picture" : "#{pluralize(counts[:missing], "scene")} still #{counts[:missing] == 1 ? "needs" : "need"} an image." %>
-          </p>
-          <p class="mt-0.5 text-xs text-zinc-500">
-            <%= @project.storyboard? ? "Check the scenes, choose a voice, then finish." : "Approve to continue to the next step." %>
-          </p>
+          <% missing_text = "#{pluralize(counts[:missing], "scene")} still #{counts[:missing] == 1 ? "needs" : "need"} an image." %>
+          <% if video_done %>
+            <div role="status">
+              <p class="studio-display text-xl font-extrabold uppercase leading-none text-emerald-300">Your video is ready</p>
+              <p class="mt-1 text-xs text-zinc-500">
+                <%= [ finish["note"].presence, (ready ? "Changed a scene? Render again to update the video." : missing_text) ].compact.join(" ") %>
+              </p>
+            </div>
+          <% else %>
+            <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] <%= ready ? "text-emerald-300" : "text-amber-300" %>">
+              <span class="size-1.5 rounded-full <%= ready ? "bg-emerald-400" : "studio-rec bg-amber-400" %>"></span>
+              <%= ready ? "Every scene has a picture" : missing_text %>
+            </p>
+            <p class="mt-0.5 text-xs text-zinc-500">
+              <%= @project.storyboard? ? "Check the scenes, choose a voice, then finish." : "Approve to continue to the next step." %>
+            </p>
+          <% end %>
         </div>
         <div class="flex flex-wrap items-center gap-4">
           <% if @project.storyboard? %>
@@ -151,13 +157,24 @@
             <%= render "scenes/voice_picker", project: @project %>
             <%# Flagged pictures don't stop the render, but Finish names them first (project 50 rendered two). %>
             <% flagged = @scenes.select { |scene| scene.media_check == "ai_flagged" }.map(&:position) %>
-            <%= button_to finish_project_scenes_path(@project), method: :post, disabled: !ready || @project.voice_name.nil?,
-                  title: (@project.voice_name.nil? ? "Choose a voice first" : nil), class: approve_classes,
-                  form: { data: { turbo_confirm: (if flagged.any?
-                    "The picture check flagged #{flagged.one? ? "scene" : "scenes"} #{flagged.to_sentence}. Finish anyway? " \
-                      "You can redraw #{flagged.one? ? "it" : "them"} first with Generate."
-                  end) } } do %>
-              Finish my video <span aria-hidden="true">→</span>
+            <% if video_done %>
+              <%# Done: Publish is the next step; rendering again is there for edits made since. The voice
+                  is remade only if the narration or narrator changed (FinishVideoJob#narrate). %>
+              <%= button_to "Render again", finish_project_scenes_path(@project), method: :post, disabled: !ready,
+                    form: { data: { turbo_confirm: "Make the video again with your changes? The voice is only remade if the narration changed." } },
+                    class: "cursor-pointer rounded-xl border border-white/10 px-4 py-2.5 text-sm font-medium text-zinc-200 hover:border-white/25 disabled:cursor-not-allowed disabled:opacity-40" %>
+              <%= link_to project_publish_path(@project), class: approve_classes do %>
+                Go to Publish <span aria-hidden="true">→</span>
+              <% end %>
+            <% else %>
+              <%= button_to finish_project_scenes_path(@project), method: :post, disabled: !ready || @project.voice_name.nil?,
+                    title: (@project.voice_name.nil? ? "Choose a voice first" : nil), class: approve_classes,
+                    form: { data: { turbo_confirm: (if flagged.any?
+                      "The picture check flagged #{flagged.one? ? "scene" : "scenes"} #{flagged.to_sentence}. Finish anyway? " \
+                        "You can redraw #{flagged.one? ? "it" : "them"} first with Generate."
+                    end) } } do %>
+                Finish my video <span aria-hidden="true">→</span>
+              <% end %>
             <% end %>
           <% elsif ready %>
             <%= button_to approve_project_scenes_path(@project), method: :post, class: approve_classes do %>

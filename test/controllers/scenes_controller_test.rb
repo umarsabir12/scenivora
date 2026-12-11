@@ -89,6 +89,8 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     get project_scenes_url(@project)
     assert_select "[role=status]", text: /Your video is ready\s+Narration only\./
     assert_select "a[href=?]", project_publish_path(@project), text: "Go to Publish →"
+    assert_select "form[action=?] button", finish_project_scenes_path(@project), text: "Render again"
+    assert_select "button", text: /Finish my video/, count: 0
 
     @project.update!(settings: @project.settings.merge("finish" => { "step" => "failed", "error" => "The render failed: disk full" }))
     get project_scenes_url(@project)
@@ -552,7 +554,7 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
                   "The picture check flagged scene 1. Finish anyway? You can redraw it first with Generate."
   end
 
-  test "a failed opening clip is a pop-up in plain words, and work in progress a label" do
+  test "a failed opening clip is a notice on the page in plain words, and work in progress a label" do
     storyboard!
     @project.merge_settings!({ "hook" => { "status" => "failed",
                                            "error" => "Video generation failed: Insufficient available balance. 3.3327 credits are currently reserved" },
