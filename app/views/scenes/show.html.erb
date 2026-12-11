@@ -196,6 +196,8 @@
               <%= pluralize(@scenes.size, "scene") %> · <span data-storyboard-length><%= format_timecode(@scenes.last.end_ms) %></span><%= " (estimated until the voice is made)" if @project.storyboard? && !@project.music_available? %>
               <% sources.each do |source| %> · <%= source %><% end %>
               <% if counts[:missing].positive? %> · <span class="text-amber-300"><%= counts[:missing] %> need an image</span><% end %>
+              <% flagged_scenes = @scenes.select { |scene| scene.media_check == "ai_flagged" } %>
+              <% if flagged_scenes.any? %> · <a href="#scene_<%= flagged_scenes.first.id %>" class="font-medium text-amber-300 underline-offset-4 hover:underline">⚠ <%= flagged_scenes.size %> to review</a><% end %>
             </p>
             <% unknown_numbers = @project.numbers_not_in_research %>
             <% if unknown_numbers.any? %>
@@ -205,28 +207,39 @@
         </div>
 
         <%# Every scene's picture in a row, to jump down a long storyboard. %>
-        <nav class="flex gap-1.5 overflow-x-auto pb-1" aria-label="Jump to a scene">
+        <div class="relative" data-controller="scroll-fade" data-action="turbo:morph@document->scroll-fade#update">
+        <nav class="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" aria-label="Jump to a scene"
+             data-scroll-fade-target="track" data-action="scroll->scroll-fade#update">
           <% @scenes.each do |scene| %>
             <% thumb = scene.selected_image %>
             <a href="#scene_<%= scene.id %>" title="Scene <%= scene.position %>"
-               class="relative block aspect-video w-16 shrink-0 overflow-hidden rounded-md bg-white/5 ring-1 transition hover:ring-white/40 <%= scene == @current_scene ? "ring-[#f4b545]" : thumb ? "ring-white/10" : "ring-amber-400/50" %>">
+               <%= "aria-current=true" if scene == @current_scene %>
+              class="relative block aspect-video w-16 shrink-0 overflow-hidden rounded-md bg-white/5 transition hover:ring-white/40 <%= scene == @current_scene ? "ring-2 ring-[#f4b545]" : scene.media_check == "ai_flagged" ? "ring-2 ring-amber-400/80" : thumb ? "ring-1 ring-white/10" : "ring-1 ring-amber-400/50" %>">
               <% if thumb %><img src="<%= scene_image_src(thumb) %>" alt="" loading="lazy" referrerpolicy="no-referrer" class="size-full object-cover"><% end %>
               <span class="studio-mono absolute bottom-0 left-0 rounded-tr bg-black/75 px-1 text-[9px] text-zinc-200"><%= scene.position %></span>
             </a>
           <% end %>
         </nav>
+        <%# Shown only while there is more to scroll that way. %>
+        <% { "left" => [ "Earlier scenes", "left-0 bg-gradient-to-r", "M15 18l-6-6 6-6" ], "right" => [ "Later scenes", "right-0 bg-gradient-to-l", "M9 18l6-6-6-6" ] }.each do |side, (label, place, path)| %>
+          <button type="button" hidden aria-label="<%= label %>" data-scroll-fade-target="<%= side %>" data-action="scroll-fade#<%= side %>"
+                  class="absolute inset-y-0 <%= place %> flex w-12 cursor-pointer items-center from-[#0c0e12] via-[#0c0e12]/90 to-transparent pb-1 text-zinc-300 hover:text-white <%= side == "left" ? "justify-start" : "justify-end" %>">
+            <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="<%= path %>"/></svg>
+          </button>
+        <% end %>
+        </div>
 
         <ol class="space-y-3">
           <% @scenes.each do |scene| %>
             <% image = scene.selected_image %>
             <% current = scene == @current_scene %>
             <li id="scene_<%= scene.id %>"
-                class="flex cursor-pointer flex-col gap-4 rounded-2xl border border-white/[.07] bg-[#11131a] p-4 transition hover:border-white/15 sm:h-[194px] sm:flex-row aria-[current=true]:border-amber-400/60 aria-[current=true]:bg-amber-400/[0.03]"
+                class="flex cursor-pointer flex-col gap-4 rounded-2xl border border-white/[.07] bg-[#11131a] p-4 transition hover:border-white/15 sm:h-[160px] sm:flex-row aria-[current=true]:border-amber-400/60 aria-[current=true]:bg-amber-400/[0.03]"
                 aria-current="<%= current ? "true" : "false" %>"
                 data-controller="card-link" data-action="click->card-link#open"
                 data-card-link-url-value="<%= project_scenes_path(@project, scene: scene.id) %>">
               <%# Every card has the same 16:9 picture box, for images and videos alike, so cards share one height. %>
-              <div class="relative aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-white/5 sm:w-72">
+              <div class="relative aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-white/5 sm:w-[227px]">
                 <% if image %>
                   <%= image_tag scene_image_src(image), alt: "#{image.video? ? "Video" : "Image"} for scene #{scene.position}", loading: "lazy",
                         class: "h-full w-full object-cover #{"opacity-30" if scene.ai_generating?}" %>
@@ -340,8 +353,11 @@
             <%= form.label :query, (video_search ? "Search Commons video" : "Search Wikimedia Commons"), class: "sr-only" %>
             <%= form.search_field :query, value: @current_scene.search_query,
                   placeholder: (video_search ? "Search Commons video" : "Search Wikimedia Commons"),
-                  class: field_classes.sub("mt-1 ", "") %>
-            <%= form.submit "Search", class: small_button_classes %>
+                  class: "#{field_classes.sub("mt-1 ", "")} min-w-0 text-sm" %>
+            <%# An icon button, so the query has the panel's width to show in. %>
+            <%= form.button type: "submit", aria: { label: "Search" }, title: "Search", class: "#{secondary_button_classes} shrink-0 px-2.5" do %>
+              <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+            <% end %>
           <% end %>
           <% if video_search %>
             <p class="mt-2 text-xs text-zinc-500">Mostly archival footage. Opening on video helps viewers stay.</p>

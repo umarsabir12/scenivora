@@ -15,7 +15,7 @@ module ScenesHelper
     "ai_suggested" => [ "AI image suggested", "bg-violet-500/15 text-violet-300" ],
     "filler" => [ "Filler", "bg-zinc-700 text-zinc-200" ],
     "unchecked" => [ "Not checked", "bg-amber-400/15 text-amber-300" ],
-    "ai_flagged" => [ "Check this AI picture", "bg-amber-400/15 text-amber-300" ]
+    "ai_flagged" => [ "⚠ Check this AI picture", "bg-amber-400/25 text-amber-200 ring-1 ring-amber-400/60" ]
   }.freeze
 
   # Whether the scene's picture passed the AI check, was picked by the user, or still needs attention.

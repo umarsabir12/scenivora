@@ -565,6 +565,7 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     get project_scenes_url(@project)
     assert_select "form[action=?][data-turbo-confirm=?]", finish_project_scenes_path(@project),
                   "The picture check flagged scene 1. Finish anyway? You can redraw it first with Generate."
+    assert_select "a[href=?]", "#scene_#{scene.id}", text: "⚠ 1 to review"
   end
 
   test "a failed opening clip is a notice on the page in plain words, and work in progress a label" do
