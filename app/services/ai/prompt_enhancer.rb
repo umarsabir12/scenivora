@@ -16,9 +16,12 @@ module Ai
         weather and the setting.
       - One continuous shot that fits the clip's length. No cuts, no scene list, no sound or dialogue
         notes.
-      - People are ordinary, made-up people. Never name a real or famous person; if the user named one,
-        describe an unnamed person in their role instead (for example "a young boxer" for a named one),
-        keeping every word the idea gives on how they look (sex, age, ethnicity, skin colour).
+      - People the user named, real or famous ones included, keep their name and the look the idea
+        gives. Anyone else is an ordinary person; keep every word the idea gives on how they look (sex,
+        age, ethnicity, skin colour).
+      - The Prophet Muhammad, any other prophet, or his Companions are never shown at all, not even
+        from behind: show the place, the landscape, objects or unnamed crowds at a distance instead.
+        An Islamic saint (wali) is never shown with a face: from behind, in silhouette or far away.
       - No text, captions, signs, logos or watermarks. No graphic violence, blood or injuries.
       - Don't describe the visual style (photo, painting, vintage); it is added separately.
       - When the clip starts from a picture, describe only the motion and the camera, not what the
@@ -26,8 +29,6 @@ module Ai
       - When a narration line is given, the clip plays while a voice says it. Show what the line is
         about as something a camera can film: who or what, where, what moves. Abstract words (courage,
         history, a decision) become a concrete moment. Never put the narration's words on screen.
-        The Prophet Muhammad or his Companions are never shown at all, not even from behind: show the
-        place, the landscape, objects or unnamed crowds at a distance instead.
       - When the shot before is given, keep the same people, clothing, place and light unless the
         idea or narration moves on, so the two clips cut together.
 

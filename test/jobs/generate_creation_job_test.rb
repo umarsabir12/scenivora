@@ -100,10 +100,10 @@ class GenerateCreationJobTest < ActiveJob::TestCase
       @error = error
     end
 
-    def call(prompt:, style:, size:, character: nil)
+    def call(prompt:, style:, size:, character: nil, real_person: false)
       raise @error if @error
 
-      @calls << { prompt: prompt, style: style, size: size, character: character }
+      @calls << { prompt: prompt, style: style, size: size, character: character, real_person: real_person }
       Ai::ImageGenerator::Result.new(image: "\x89PNG".b, content_type: "image/png", provider: "openai",
                                      model: "gpt-image-1-mini", cost_usd: BigDecimal("0.013"))
     end
@@ -122,7 +122,8 @@ class GenerateCreationJobTest < ActiveJob::TestCase
     with_stubbed_new(Ai::ImageGenerator, images) { GenerateCreationJob.perform_now(creation) }
 
     assert creation.reload.ready?
-    assert_equal [ { prompt: "A lighthouse at dawn", style: "illustration", size: "1024x1536", character: nil } ], images.calls
+    # Real people may be shown in the studios, so the image model isn't told everyone is made up.
+    assert_equal [ { prompt: "A lighthouse at dawn", style: "illustration", size: "1024x1536", character: nil, real_person: true } ], images.calls
     assert_equal "image/png", creation.file.content_type
     usage = creation.api_usages.sole
     assert_equal [ "create_image", 1, BigDecimal("0.013") ], [ usage.operation, usage.units, usage.cost_usd ]
@@ -190,6 +191,7 @@ class GenerateCreationJobTest < ActiveJob::TestCase
     assert_equal [ "Cavalry charging at dawn", "vintage", "landscape", 5, "720p", false ],
                  call.values_at(:prompt, :style, :shape, :duration, :resolution, :sound)
     assert_equal [ "\xFF\xD8jpeg".b, "image/jpeg" ], call.values_at(:image, :image_type)
+    assert call[:real_person]
     assert_equal "video/mp4", creation.file.content_type
     assert_equal 5_000, creation.duration_ms
     usage = creation.api_usages.sole

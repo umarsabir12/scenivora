@@ -9,7 +9,7 @@ class GenerateShotKeyframeJob < ApplicationJob
   def perform(shot, credits_charged)
     film = shot.film
     result = generator_for(shot).call(prompt: shot.prompt, style: shot.style, size: FilmShot::KEYFRAME_SIZES.fetch(film.shape),
-                                      character: shot.character)
+                                      character: shot.character, real_person: GenerateCreationJob::STUDIO_REAL_PEOPLE)
     extension = Rack::Mime::MIME_TYPES.invert.fetch(result.content_type, ".png")
     shot.start_image.attach(io: StringIO.new(result.image), filename: "shot-#{shot.id}-keyframe#{extension}", content_type: result.content_type)
     film.user.api_usages.create!(provider: result.provider, operation: "film_keyframe", units: 1, cost_usd: result.cost_usd)

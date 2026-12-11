@@ -37,7 +37,7 @@ class GenerateShotKeyframeJobTest < ActiveJob::TestCase
 
     run_job(images)
 
-    assert_equal [ { prompt: "A rider at dawn", style: "watercolor", size: "1024x1536", character: nil } ], images.calls
+    assert_equal [ { prompt: "A rider at dawn", style: "watercolor", size: "1024x1536", character: nil, real_person: true } ], images.calls
     @shot.reload
     assert @shot.starts_from_image?
     assert_nil @shot.keyframe_status

@@ -4,8 +4,8 @@ class Creation < ApplicationRecord
   MAX_SPEECH_CHARACTERS = 10_000
   MAX_IMAGE_PROMPT = 1_000
   SPEED_RANGE = (0.75..1.25).freeze
-  # Styles the image and video tools offer; the generators add their safety rules (made-up people
-  # only, no text or logos).
+  # Styles the image and video tools offer; the generators add their safety rules (no text or logos).
+  # Real people may be shown (GenerateCreationJob::STUDIO_REAL_PEOPLE).
   IMAGE_STYLES = Ai::ImageGenerator::LOOKS
   IMAGE_SIZES = { "1536x1024" => "Landscape", "1024x1536" => "Portrait", "1024x1024" => "Square",
                   Ai::ImageGenerator::THUMBNAIL_SIZE => "YouTube thumbnail" }.freeze

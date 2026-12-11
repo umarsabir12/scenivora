@@ -5,6 +5,11 @@ require "tmpdir"
 class GenerateCreationJob < ApplicationJob
   queue_as :default
 
+  # The studios may show real, named people (the user's rule since 2026-12-11, as videos may since
+  # 2026-11-26), so the generators aren't told everyone is made up. People a prompt doesn't name
+  # still come out as ordinary people.
+  STUDIO_REAL_PEOPLE = true
+
   def perform(creation)
     return unless creation.pending?
 
@@ -57,7 +62,8 @@ class GenerateCreationJob < ApplicationJob
     def make_image(creation)
       sizes = { sizes: creation.model.sizes } if creation.model.sizes
       result = Ai::ImageGenerator.new(provider: creation.model.provider, model: creation.model.model, **sizes.to_h)
-                                 .call(prompt: creation.prompt, style: creation.style, size: creation.size, character: reference_for(creation))
+                                 .call(prompt: creation.prompt, style: creation.style, size: creation.size, character: reference_for(creation),
+                                       real_person: STUDIO_REAL_PEOPLE)
       creation.api_usages.create!(provider: result.provider, operation: "create_image", units: 1, cost_usd: result.cost_usd)
       creation.file.attach(io: StringIO.new(result.image), filename: "image-#{creation.id}.png", content_type: result.content_type)
     end
@@ -76,7 +82,7 @@ class GenerateCreationJob < ApplicationJob
       start = creation.input_image
       result = Ai::VideoGenerator.new(spec: creation.model).call(
         prompt: creation.prompt, style: creation.style, shape: creation.shape, duration: creation.duration,
-        resolution: creation.resolution, sound: creation.sound?,
+        resolution: creation.resolution, sound: creation.sound?, real_person: STUDIO_REAL_PEOPLE,
         image: (start.download if start.attached?), image_type: (start.content_type if start.attached?)
       )
       creation.api_usages.create!(provider: result.provider, operation: "create_video", units: creation.duration, cost_usd: result.cost_usd)
