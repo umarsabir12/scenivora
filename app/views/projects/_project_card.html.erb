@@ -1,7 +1,7 @@
 <%# A dashboard card: the cover picture, the title, a four-step progress bar (Storyboard, Voice, Render,
     Publish) and the next thing to do, which the card links straight to. %>
 <% progress = project_progress(project) %>
-<li>
+<li id="project_<%= project.id %>" class="scroll-mt-24">
   <%= link_to progress.path,
         class: "group flex h-full flex-col overflow-hidden rounded-2xl border border-white/[.07] bg-[#11131a] transition duration-200 hover:-translate-y-1 hover:border-[#f4b545]/40 hover:shadow-[0_18px_40px_-20px_rgba(244,181,69,.45)]" do %>
     <div class="relative aspect-video overflow-hidden bg-gradient-to-br <%= thumbnail_gradient(project) %>">

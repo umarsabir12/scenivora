@@ -25,7 +25,7 @@
       <h2 id="projects-heading" class="sr-only">Projects</h2>
       <nav class="flex gap-1 rounded-xl border border-white/10 bg-black/20 p-1 text-sm" aria-label="Filter projects">
         <% [ [ "All", nil ], [ "In progress", "in_progress" ], [ "Rendered", "rendered" ] ].each do |label, value| %>
-          <%= link_to projects_path(filter: value),
+          <%= link_to projects_path(filter: value, q: @query.presence),
                 class: "flex items-center gap-2 rounded-lg px-3 py-1.5 transition #{@filter == value ? "bg-[#f4b545] font-semibold text-zinc-950" : "text-zinc-300 hover:bg-white/5"}",
                 aria: { current: (@filter == value ? "page" : nil) } do %>
             <%= label %>
@@ -33,19 +33,43 @@
           <% end %>
         <% end %>
       </nav>
+      <%= form_with url: projects_path, method: :get, class: "flex w-full gap-2 sm:w-72", role: "search" do |form| %>
+        <%= hidden_field_tag :filter, @filter if @filter %>
+        <%= form.label :q, "Search projects", class: "sr-only" %>
+        <%= form.search_field :q, value: @query, placeholder: "Search projects", class: "#{field_classes.sub("mt-1 ", "")} min-w-0 text-sm" %>
+        <%= form.submit "Search", name: nil, class: small_button_classes %>
+      <% end %>
     </div>
+    <% searching = @query.present? %>
+    <% if searching %>
+      <p class="text-sm text-zinc-400" role="status">
+        <%= pluralize(@matching, "project") %> matching “<%= @query %>”
+        <%= link_to "Clear", projects_path(filter: @filter), class: "ml-2 text-[#f0b95a] hover:text-amber-300" %>
+      </p>
+    <% end %>
 
     <% if @projects.any? %>
       <ul class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" role="list">
         <%= render partial: "projects/project_card", collection: @projects, as: :project %>
       </ul>
+      <% if @next_first_id %>
+        <%# Opens on the first new card, so the list doesn't jump back to the top. %>
+        <div class="flex justify-center">
+          <%= link_to "Show more (#{@matching - @projects.size} left)",
+                projects_path(filter: @filter, q: @query.presence, page: @page + 1, anchor: "project_#{@next_first_id}"),
+                class: secondary_button_classes %>
+        </div>
+      <% end %>
     <% else %>
       <div class="studio-grid rounded-2xl border border-dashed border-white/10 px-6 py-16 text-center">
-        <p class="studio-display text-2xl font-extrabold uppercase"><%= @filter ? "Nothing here" : "No projects yet" %></p>
+        <p class="studio-display text-2xl font-extrabold uppercase"><%= @filter || searching ? "Nothing here" : "No projects yet" %></p>
         <p class="mx-auto mt-2 max-w-sm text-sm text-zinc-400">
-          <%= @filter ? "Try another filter." : "Write one sentence and Scenivora will research it, write the script and build the storyboard." %>
+          <%= if searching then "No title or brief has those words."
+              elsif @filter then "Try another filter."
+              else "Write one sentence and Scenivora will research it, write the script and build the storyboard."
+              end %>
         </p>
-        <% unless @filter %>
+        <% unless @filter || searching %>
           <%= link_to "Start a new project →", new_project_path, class: "mt-4 inline-block text-sm font-medium text-[#f0b95a] hover:text-amber-300" %>
         <% end %>
       </div>

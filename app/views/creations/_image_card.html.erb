@@ -2,7 +2,8 @@
     sits whole inside it with dark sides, so tiles line up and stay small), with view and download on
     hover, and a one-line caption. The viewer shows it full size with the whole prompt. %>
 <% shown = creation.ready? && creation.file.attached? %>
-<% wide = creation.size.to_s.split("x").map(&:to_i).then { |width, height| height.nil? || width > height } %>
+<%# Only a 3:2 picture fills the frame; any other shape shows whole (a 16:9 thumbnail lost the ends of its title). %>
+<% fills = creation.size.to_s.split("x").map(&:to_i).then { |width, height| height.nil? || width * 2 == height * 3 } %>
 <% details = [ Creation::IMAGE_STYLES[creation.style], "#{Creation::IMAGE_SIZES[creation.size]} · #{creation.size}",
                creation.model&.name, (pluralize(creation.credits_charged, "credit") unless creation.failed?) ].compact %>
 <div class="group space-y-2" data-controller="lightbox">
@@ -10,7 +11,7 @@
     <% if shown %>
       <button type="button" class="block size-full cursor-zoom-in" title="View full size" data-action="lightbox#open">
         <%= image_tag rails_blob_path(creation.file, disposition: "inline"), alt: creation.prompt.truncate(120),
-              class: "size-full #{wide ? "object-cover" : "object-contain"} transition duration-300 group-hover:scale-[1.02]", loading: "lazy" %>
+              class: "size-full #{fills ? "object-cover" : "object-contain"} transition duration-300 group-hover:scale-[1.02]", loading: "lazy" %>
       </button>
       <div class="absolute top-2 right-2 flex gap-1.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
         <button type="button" class="rounded-lg bg-black/65 px-2.5 py-1.5 text-xs font-medium text-white backdrop-blur hover:bg-black/85"
@@ -39,7 +40,7 @@
   </div>
 
   <div class="px-0.5">
-    <p class="truncate text-sm text-zinc-200" title="<%= creation.prompt %>"><%= creation.prompt %></p>
+    <p class="truncate text-sm text-zinc-200" title="<%= creation.prompt %>"><%= creation_caption(creation.prompt) %></p>
     <p class="mt-0.5 text-xs text-zinc-500">
       <%= Creation::IMAGE_STYLES[creation.style] %> · <%= Creation::IMAGE_SIZES[creation.size] %> · <%= time_ago_in_words(creation.created_at) %> ago
     </p>

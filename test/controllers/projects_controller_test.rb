@@ -48,9 +48,47 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", project_publish_path(rendered), text: /Write the YouTube details/
     assert_select "nav[aria-label='Filter projects'] a", text: /All\s+2/
     assert_select "nav[aria-label='Filter projects'] a", text: /Rendered\s+1/
-    assert_select "form[action=?]", projects_path, count: 0
+    assert_select "form[action=?][method=post]", projects_path, count: 0
     assert_select "a[href=?]", new_project_path, text: /New project/
     assert_select "a[href=?]", new_short_project_path, 0
+  end
+
+  test "search finds projects by title or brief, in any case, and keeps the filter" do
+    @user.projects.create!(prompt: "How the Panama Canal was dug", tone: "documentary", target_length_minutes: 5)
+    @user.projects.create!(prompt: "Tides", title: "Why the sea goes out", tone: "documentary", target_length_minutes: 5)
+    sign_in @user
+
+    get projects_url(q: "panama")
+    assert_select "ul[role=list] li h2", text: "How the Panama Canal was dug"
+    assert_select "ul[role=list] li", 1
+    assert_select "[role=status]", text: /1 project matching “panama”/
+
+    get projects_url(q: "TIDES")
+    assert_select "ul[role=list] li h2", text: "Why the sea goes out"
+
+    get projects_url(q: "100%_off")
+    assert_select "ul[role=list]", 0
+    assert_select "p", text: "No title or brief has those words."
+
+    get projects_url(q: "panama", filter: "rendered")
+    assert_select "input[type=hidden][name=filter][value=rendered]"
+    assert_select "nav[aria-label='Filter projects'] a[href=?]", projects_path(q: "panama"), text: /All/
+  end
+
+  test "a long list shows a page of cards, and Show more adds the next ones, opening on the first new card" do
+    older = 25.times.map do |index|
+      @user.projects.create!(prompt: "Story #{index}", tone: "documentary", target_length_minutes: 5, created_at: (index + 1).days.ago)
+    end
+    sign_in @user
+
+    get projects_url
+    assert_select "ul[role=list] li", ProjectsController::PER_PAGE
+    # The newest is @project, then the stories; the next page opens on the 24th story.
+    assert_select "a[href=?]", projects_path(page: 2, anchor: "project_#{older[23].id}"), text: "Show more (2 left)"
+
+    get projects_url(page: 2)
+    assert_select "ul[role=list] li", 26
+    assert_select "a", text: /Show more/, count: 0
   end
 
   test "new renders the project form with its defaults" do

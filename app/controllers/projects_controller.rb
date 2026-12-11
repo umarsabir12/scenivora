@@ -1,12 +1,20 @@
 class ProjectsController < ApplicationController
   FILTERS = %w[in_progress rendered].freeze
+  # Cards per "Show more": a multiple of the grid's three columns.
+  PER_PAGE = 24
 
   before_action :set_project, only: :show
 
   def index
     @filter = params[:filter].presence_in(FILTERS)
-    @projects = filtered(current_user.projects.order(created_at: :desc))
-                  .with_attached_thumbnail.includes(scenes: { images: { file_attachment: :blob } })
+    @query = params[:q].to_s.squish.first(100)
+    @page = [ params[:page].to_i, 1 ].max
+    scope = searched(filtered(current_user.projects.order(created_at: :desc)))
+    @matching = scope.count
+    # "Show more" loads every card so far again, so the page stays one list with no paging gem.
+    @projects = scope.limit(PER_PAGE * @page).with_attached_thumbnail.includes(scenes: { images: { file_attachment: :blob } }).to_a
+    # The first card the next "Show more" adds, which that page opens on.
+    @next_first_id = scope.offset(@projects.size).pick(:id) if @matching > @projects.size
     @counts = { nil => current_user.projects.count, "in_progress" => current_user.projects.where.not(status: "rendered").count,
                 "rendered" => current_user.projects.rendered.count }
   end
@@ -47,6 +55,14 @@ class ProjectsController < ApplicationController
 
     def project_params
       params.expect(project: %i[video_type video_format image_mode custom_look voice_name prompt target_length_minutes instructions look_notes ai_look])
+    end
+
+    # Projects whose title or brief has the words typed, in any case.
+    def searched(scope)
+      return scope if @query.blank?
+
+      pattern = "%#{Project.sanitize_sql_like(@query)}%"
+      scope.where("projects.title ILIKE :pattern OR projects.prompt ILIKE :pattern", pattern: pattern)
     end
 
     def filtered(scope)

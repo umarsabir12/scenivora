@@ -27,7 +27,7 @@
   </div>
 
   <div class="px-0.5">
-    <p class="truncate text-sm text-zinc-200" title="<%= creation.prompt %>"><%= creation.prompt %></p>
+    <p class="truncate text-sm text-zinc-200" title="<%= creation.prompt %>"><%= creation_caption(creation.prompt) %></p>
     <div class="mt-0.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-zinc-500">
       <span>
         <%= [ creation.model&.product, Creation::IMAGE_STYLES[creation.style], "#{creation.duration} s", creation.resolution,
