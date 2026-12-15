@@ -72,7 +72,10 @@ Things that bite:
   queued before starting a job, and say when you're about to run one.
 - **commons.wikimedia.org is blocked by the user's ISP.** api.wikimedia.org, en.wikipedia.org,
   upload.wikimedia.org and Wikidata work; use `/thumb/.../330px-` URLs for previews.
-- The local **ffmpeg has no libass and no drawtext**: no burned-in captions or text.
+- **Use ffmpeg-full** (`brew install ffmpeg-full`, keg-only at `/opt/homebrew/opt/ffmpeg-full/bin`,
+  found automatically; elsewhere set `FFMPEG_BIN`/`FFPROBE_BIN`). It has libass (`subtitles`) and
+  `drawtext`, so burned-in captions work. The plain `ffmpeg` on PATH has neither: run ffmpeg-full by
+  its full path when testing captions by hand.
 - **The Desktop is iCloud-synced.** Offloaded ("dataless") files make reads hang; check with
   `find <dir> -flags +dataless`.
 - There's no `timeout` command on this Mac.
