@@ -4,7 +4,7 @@
     the user's clips follow. Look and engine are one row each, showing the choice, that open their
     cards. Film: several shots joined into one video (creations/films). video-studio keeps the rows,
     cards and monitor in step with the form; prompt-enhance runs AI Enhance. %>
-<% engines = @models.to_h { |entry| [ entry.key, { rates: entry.credits_per_second.to_h, sound_rates: entry.credits_per_second_with_sound.to_h, durations: entry.durations, qualities: entry.qualities, audio: entry.audio == true } ] } %>
+<% engines = @models.to_h { |entry| [ entry.key, { rates: entry.credits_per_second.to_h, sound_rates: entry.credits_per_second_with_sound.to_h, durations: entry.durations, qualities: entry.qualities, shapes: entry.sizes.to_h.values.flat_map(&:keys).uniq, audio: entry.audio == true } ] } %>
 <% all_qualities = @models.flat_map(&:qualities).uniq.sort_by(&:to_i) %>
 <% samples = Creation::IMAGE_STYLES.keys.select { |look| Rails.root.join("app/assets/images/looks/#{look}.jpg").exist? }
                                         .to_h { |look| [ look, asset_path("looks/#{look}.jpg") ] } %>
@@ -14,11 +14,13 @@
 <% frame_style = { "landscape" => "aspect-ratio: 16 / 9; width: 100%", "portrait" => "aspect-ratio: 9 / 16; width: 36%",
                    "square" => "aspect-ratio: 1 / 1; width: 64%" }.fetch(@creation.shape, "aspect-ratio: 16 / 9; width: 100%") %>
 <% first_picture = start_picture ? rails_blob_path(start_picture, disposition: "inline") : samples[@creation.style] %>
-<%# What an engine would make with the settings picked now: the nearest length and quality it offers, and the price. %>
+<%# What an engine would make with the settings picked now: the nearest length and quality it offers, and the price
+    (at the with-sound rate when sound is on and costs extra, as video-studio#rateFor). %>
+<% rate = ->(entry, quality) { (entry.audio && @creation.sound? && entry.credits_per_second_with_sound.to_h[quality]) || entry.credits_per_second.to_h.fetch(quality, 0) } %>
 <% fit = lambda do |entry|
      seconds = entry.durations.find { |length| length >= @creation.duration } || entry.durations.max
      quality = entry.qualities.include?(@creation.resolution) ? @creation.resolution : (entry.qualities.find { |q| q.to_i >= @creation.resolution.to_i } || entry.qualities.last)
-     [ seconds, quality, seconds * entry.credits_per_second.to_h.fetch(quality, 0) ]
+     [ seconds, quality, seconds * rate.call(entry, quality) ]
    end %>
 <% row_summary = StudioHelper::STUDIO_ROW_SUMMARY %>
 <% row_body = StudioHelper::STUDIO_ROW_BODY %>
@@ -81,7 +83,7 @@
           <div class="flex items-center gap-4 rounded-xl border border-white/10 bg-black/30 p-2.5">
             <%= image_tag rails_blob_path(start_picture, disposition: "inline"), alt: "", class: "h-16 w-28 rounded-lg object-cover",
                   data: { video_studio_target: "startPicture" } %>
-            <p class="min-w-0 flex-1 text-sm text-zinc-300">The clip starts from this picture.</p>
+            <p class="min-w-0 flex-1 text-sm text-zinc-300">The clip starts from this picture, cropped to the shape you pick.</p>
             <%= form.hidden_field :start_from, value: @start_from.id %>
             <%= link_to "Remove", creations_path("video"), class: "studio-mono px-2 text-[11px] uppercase tracking-wider text-zinc-400 hover:text-zinc-100" %>
           </div>
@@ -92,7 +94,7 @@
             </span>
             <span class="min-w-0">
               <span class="block text-sm text-zinc-200" data-video-studio-target="fileName">Start from a picture <span class="text-zinc-500">· optional</span></span>
-              <span class="block text-xs text-zinc-500">JPEG, PNG or WebP up to 10 MB. Or press <strong>Animate</strong> on an Image studio result.</span>
+              <span class="block text-xs text-zinc-500">JPEG, PNG or WebP up to 10 MB, cropped to the shape you pick. Or press <strong>Animate</strong> on an Image studio result.</span>
             </span>
             <%= form.file_field :input_image, accept: Creation::START_IMAGE_TYPES.join(","), class: "sr-only",
                   data: { action: "change->video-studio#pick" } %>
@@ -126,7 +128,8 @@
               <legend class="mb-1.5 text-xs text-zinc-500">Shape</legend>
               <div class="flex gap-2">
                 <% { "landscape" => [ "16:9", "h-2.5 w-4" ], "portrait" => [ "9:16", "h-4 w-2.5" ], "square" => [ "1:1", "size-3.5" ] }.each do |value, (ratio, box)| %>
-                  <label class="<%= chip %> flex-col gap-1 py-2.5">
+                  <label class="<%= chip %> flex-col gap-1 py-2.5" <%= "hidden" unless engines.dig(model.key, :shapes).include?(value) %>
+                         data-video-studio-target="shapeChoice" data-value="<%= value %>">
                     <%= options.radio_button :shape, value, checked: @creation.shape == value, class: "sr-only" %>
                     <span class="<%= box %> rounded-[3px] border-[1.5px] border-current" aria-hidden="true"></span>
                     <span class="studio-mono text-[11px]"><%= ratio %></span>
@@ -163,7 +166,7 @@
             <span>
               <span class="block text-sm text-zinc-200">Generate sound</span>
               <span class="block text-xs text-zinc-500" data-video-studio-target="soundNote">
-                <%= model.audio ? "Effects and ambience made with the clip, at no extra cost." : "This engine has no sound switch." %>
+                <%= !model.audio ? "This engine makes clips without sound." : model.credits_per_second_with_sound ? "Effects and ambience made with the clip. Sound costs extra on this engine." : "Effects and ambience made with the clip, at no extra cost." %>
               </span>
             </span>
             <%= options.hidden_field :sound, value: "0", id: nil %>
@@ -204,7 +207,7 @@
                   <span class="studio-display text-2xl font-extrabold leading-none text-white" data-price><%= credits %></span>
                   <span class="text-xs text-zinc-400">credits</span>
                   <span class="studio-mono block text-[10px] text-zinc-500" data-rate>
-                    <%= entry.credits_per_second.to_h.fetch(quality, 0) %>/s at <%= quality %><%= " · #{seconds} s max" if seconds < @creation.duration %>
+                    <%= rate.call(entry, quality) %>/s at <%= quality %><%= " · #{seconds} s max" if seconds < @creation.duration %>
                   </span>
                 </span>
               </label>
@@ -261,7 +264,7 @@
               <span class="text-lg font-semibold text-zinc-400">credits</span>
             </p>
             <p class="studio-mono mt-1 text-[11px] text-zinc-500" data-video-studio-target="breakdown">
-              <%= @creation.duration %> s × <%= model.credits_per_second.to_h.fetch(@creation.resolution, 0) %> credits/s at <%= @creation.resolution %>
+              <%= @creation.duration %> s × <%= rate.call(model, @creation.resolution) %> credits/s at <%= @creation.resolution %>
             </p>
           </div>
           <% short = cost > current_user.credits_balance %>

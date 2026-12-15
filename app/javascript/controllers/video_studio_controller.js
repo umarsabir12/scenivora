@@ -3,13 +3,13 @@ import { Controller } from "@hotwired/stimulus"
 // Video studio's form, engine cards and monitor: as the form changes, the Look and Engine rows show
 // what's picked (and close once a card is picked), each engine card shows what it would
 // cost for the length and quality picked (or the nearest it offers), the form offers only the
-// lengths, qualities and sound switch the chosen engine supports, the monitor reshapes its frame, shows the start picture (or the
+// lengths, qualities, shapes and sound switch the chosen engine supports, the monitor reshapes its frame, shows the start picture (or the
 // look's sample), reads back the settings, and works out the cost (seconds times the engine's
 // credits per second at the chosen quality). Generate is disabled when the balance can't cover it;
 // the server checks again.
 export default class extends Controller {
   static targets = ["engineCard", "breakdown", "frame", "picture", "caption", "timecode", "engine", "look", "format", "length", "sound",
-                    "total", "balance", "generate", "fileName", "durationChoice", "qualityChoice", "soundSwitch", "soundNote",
+                    "total", "balance", "generate", "fileName", "durationChoice", "qualityChoice", "shapeChoice", "soundSwitch", "soundNote",
                     "engineName", "engineTagline", "enginePrice", "lookName", "lookThumb"]
   static values = { engines: Object, looks: Object, samples: Object, balance: Number }
 
@@ -31,12 +31,13 @@ export default class extends Controller {
     const soundOn = this.soundSwitchTarget.checked
     this.priceEngines(Number(this.option("duration") || 0), this.option("resolution") || "", soundOn)
     const key = this.element.querySelector("input[name='creation[model_key]']:checked")?.value
-    const engine = this.enginesValue[key] || { rates: {}, sound_rates: {}, durations: [], qualities: [], audio: false }
+    const engine = this.enginesValue[key] || { rates: {}, sound_rates: {}, durations: [], qualities: [], shapes: [], audio: false }
     this.offer(this.durationChoiceTargets, engine.durations.map(String))
     this.offer(this.qualityChoiceTargets, engine.qualities)
+    this.offer(this.shapeChoiceTargets, engine.shapes, { first: true })
     this.soundSwitchTarget.disabled = !engine.audio
     const soundCosts = Object.keys(engine.sound_rates || {}).length > 0
-    this.soundNoteTarget.textContent = !engine.audio ? "This engine has no sound switch."
+    this.soundNoteTarget.textContent = !engine.audio ? "This engine makes clips without sound."
       : soundCosts ? "Effects and ambience made with the clip. Sound costs extra on this engine."
       : "Effects and ambience made with the clip, at no extra cost."
 
@@ -116,13 +117,15 @@ export default class extends Controller {
   }
 
   // Shows only the choices the engine supports. If the picked one isn't, the nearest one that is
-  // (the first larger, else the largest) is picked instead.
-  offer(choices, supported) {
+  // (the first larger, else the largest) is picked instead; with first, the first one offered
+  // (shapes: landscape when square isn't made).
+  offer(choices, supported, { first = false } = {}) {
     choices.forEach((choice) => { choice.hidden = !supported.includes(choice.dataset.value) })
     const picked = choices.find((choice) => choice.querySelector("input").checked)
     if (picked && !picked.hidden) return
 
     const visible = choices.filter((choice) => !choice.hidden)
+    if (first && visible[0]) return (visible[0].querySelector("input").checked = true)
     const value = parseFloat(picked?.dataset.value || 0)
     const next = visible.find((choice) => parseFloat(choice.dataset.value) >= value) || visible.at(-1)
     if (next) next.querySelector("input").checked = true

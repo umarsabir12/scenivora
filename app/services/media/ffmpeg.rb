@@ -276,6 +276,16 @@ module Media
       output_path
     end
 
+    # A Video studio clip as the engine made it, with its sound settled and the video untouched: brought
+    # to LOUDNESS when the clip keeps sound (engines measured -40 to -7.6 LUFS, 2026-12-15), or the
+    # track dropped when it doesn't (MiniMax and LTX add sound the user can't switch off).
+    def finish_clip(input_path, output_path, sound:)
+      audio = sound && audio?(input_path) ? [ "-af", LOUDNESS, "-c:a", "aac", "-b:a", "192k", "-ar", "48000" ] : [ "-an" ]
+      ffmpeg!("-i", input_path, "-map", "0:v:0", *([ "-map", "0:a:0" ] if audio.size > 1), "-c:v", "copy", *audio,
+              "-movflags", "+faststart", output_path)
+      output_path
+    end
+
     def audio?(path)
       run!(self.class.ffprobe_bin, "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
            "-of", "csv=p=0", path).strip.present?

@@ -172,10 +172,42 @@ class GenerateCreationJobTest < ActiveJob::TestCase
     end
   end
 
-  def video_creation(image: nil)
+  # Fake ffmpeg for clips: crops the starting picture to a marker, keeps the clip's bytes, and
+  # remembers whether the sound was kept.
+  class FakeClipFfmpeg
+    DURATION_MS = 4_840
+    attr_reader :crops, :sounds
+
+    def initialize
+      @crops = []
+      @sounds = []
+    end
+
+    def cover_image(input_path, output_path, width:, height:)
+      @crops << [ File.binread(input_path), width, height ]
+      File.binwrite(output_path, "CROPPED-#{width}x#{height}")
+      output_path
+    end
+
+    def finish_clip(input_path, output_path, sound:)
+      @sounds << sound
+      File.binwrite(output_path, File.binread(input_path))
+      output_path
+    end
+
+    def duration_ms(_path) = DURATION_MS
+  end
+
+  def video_creation(image: nil, model_key: "runware-flux-3-video", shape: "landscape", resolution: "720p", sound: "0")
     @user.update!(credits_balance: 270)
-    Creation.start!(@user, kind: "video", model_key: "runware-flux-3-video", prompt: "Cavalry charging at dawn", input_image: image,
-                           options: { "style" => "vintage", "shape" => "landscape", "duration" => "5", "resolution" => "720p", "sound" => "0" })
+    Creation.start!(@user, kind: "video", model_key: model_key, prompt: "Cavalry charging at dawn", input_image: image,
+                           options: { "style" => "vintage", "shape" => shape, "duration" => "5", "resolution" => resolution, "sound" => sound })
+  end
+
+  def run_video_job(creation, videos: FakeVideos.new, ffmpeg: FakeClipFfmpeg.new)
+    with_stubbed_new(Ai::VideoGenerator, videos) do
+      with_stubbed_new(Media::Ffmpeg, ffmpeg) { GenerateCreationJob.perform_now(creation) }
+    end
   end
 
   test "makes the clip with the chosen options, from the starting picture, and records its cost" do
@@ -183,19 +215,46 @@ class GenerateCreationJobTest < ActiveJob::TestCase
     creation = video_creation(image: picture)
     assert_equal 170, creation.credits_charged
     videos = FakeVideos.new
+    ffmpeg = FakeClipFfmpeg.new
 
-    with_stubbed_new(Ai::VideoGenerator, videos) { GenerateCreationJob.perform_now(creation) }
+    run_video_job(creation, videos: videos, ffmpeg: ffmpeg)
 
     assert creation.reload.ready?
     call = videos.calls.sole
     assert_equal [ "Cavalry charging at dawn", "vintage", "landscape", 5, "720p", false ],
                  call.values_at(:prompt, :style, :shape, :duration, :resolution, :sound)
-    assert_equal [ "\xFF\xD8jpeg".b, "image/jpeg" ], call.values_at(:image, :image_type)
+    assert_equal [ [ "\xFF\xD8jpeg".b, 1280, 704 ] ], ffmpeg.crops, "the picture is cut to FLUX's 720p landscape size"
+    assert_equal [ "CROPPED-1280x704", "image/jpeg" ], call.values_at(:image, :image_type)
     assert call[:real_person]
+    assert_equal [ false ], ffmpeg.sounds
     assert_equal "video/mp4", creation.file.content_type
-    assert_equal 5_000, creation.duration_ms
+    assert_equal "mp4", creation.file.download
+    assert_equal FakeClipFfmpeg::DURATION_MS, creation.duration_ms, "the clip's measured length, not the length asked for"
     usage = creation.api_usages.sole
     assert_equal [ "create_video", 5, BigDecimal("0.8571") ], [ usage.operation, usage.units, usage.cost_usd ]
+  end
+
+  test "a portrait clip's starting picture is cut to portrait, so the clip comes out portrait" do
+    picture = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("png".b), filename: "start.png", content_type: "image/png")
+    creation = video_creation(image: picture, model_key: "runware-minimax-h3-lite", shape: "portrait", resolution: "768p")
+    videos = FakeVideos.new
+    ffmpeg = FakeClipFfmpeg.new
+
+    run_video_job(creation, videos: videos, ffmpeg: ffmpeg)
+
+    assert creation.reload.ready?
+    assert_equal [ [ "png".b, 768, 1344 ] ], ffmpeg.crops
+    assert_equal "CROPPED-768x1344", videos.calls.sole[:image]
+  end
+
+  test "sound is kept only when it's on and the engine has a sound switch" do
+    { [ "runware-flux-3-video", "720p", "1" ] => true, [ "runware-flux-3-video", "720p", "0" ] => false,
+      [ "runware-minimax-h3-lite", "480p", "1" ] => false }.each do |(model_key, resolution, sound), kept|
+      ffmpeg = FakeClipFfmpeg.new
+      run_video_job(video_creation(model_key: model_key, resolution: resolution, sound: sound), ffmpeg: ffmpeg)
+
+      assert_equal [ kept ], ffmpeg.sounds, "#{model_key} with sound #{sound}"
+    end
   end
 
   test "a failed clip refunds its credits" do

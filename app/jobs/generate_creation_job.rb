@@ -77,17 +77,41 @@ class GenerateCreationJob < ApplicationJob
       Character.new(name: creation.options["name"].presence || "This person", picture: like.file.blob) if like&.file&.attached?
     end
 
-    # One clip, from the prompt alone or from a starting picture.
+    # One clip, from the prompt alone or from a starting picture, then its sound settled
+    # (Media::Ffmpeg#finish_clip) and its real length measured.
     def make_video(creation)
+      ffmpeg = Media::Ffmpeg.new
+      sound = creation.sound? && creation.model.audio == true
+      Dir.mktmpdir("creation-#{creation.id}") do |dir|
+        image = start_picture(creation, ffmpeg, dir)
+        result = Ai::VideoGenerator.new(spec: creation.model).call(
+          prompt: creation.prompt, style: creation.style, shape: creation.shape, duration: creation.duration,
+          resolution: creation.resolution, sound: sound, real_person: STUDIO_REAL_PEOPLE,
+          image: image, image_type: ("image/jpeg" if image)
+        )
+        creation.api_usages.create!(provider: result.provider, operation: "create_video", units: creation.duration, cost_usd: result.cost_usd)
+
+        made = File.join(dir, "made.mp4")
+        File.binwrite(made, result.video)
+        output = ffmpeg.finish_clip(made, File.join(dir, "video.mp4"), sound: sound)
+        File.open(output, "rb") do |io|
+          creation.file.attach(io: io, filename: "video-#{creation.id}.mp4", content_type: result.content_type)
+        end
+        creation.update!(duration_ms: ffmpeg.duration_ms(output))
+      end
+    end
+
+    # The starting picture cut to the clip's shape (the middle kept) at the engine's size, as a JPEG.
+    # With a picture, MiniMax, Veo and Kling make the clip in the picture's shape, so a landscape
+    # picture gave a landscape clip when portrait or square was picked (2026-12-15).
+    def start_picture(creation, ffmpeg, dir)
       start = creation.input_image
-      result = Ai::VideoGenerator.new(spec: creation.model).call(
-        prompt: creation.prompt, style: creation.style, shape: creation.shape, duration: creation.duration,
-        resolution: creation.resolution, sound: creation.sound?, real_person: STUDIO_REAL_PEOPLE,
-        image: (start.download if start.attached?), image_type: (start.content_type if start.attached?)
-      )
-      creation.api_usages.create!(provider: result.provider, operation: "create_video", units: creation.duration, cost_usd: result.cost_usd)
-      creation.file.attach(io: StringIO.new(result.video), filename: "video-#{creation.id}.mp4", content_type: result.content_type)
-      creation.update!(duration_ms: creation.duration * 1000)
+      return unless start.attached?
+
+      width, height = creation.model.sizes.to_h.fetch(creation.resolution).fetch(creation.shape)
+      source = File.join(dir, "start#{File.extname(start.filename.to_s).presence || ".jpg"}")
+      File.binwrite(source, start.download)
+      File.binread(ffmpeg.cover_image(source, File.join(dir, "start.jpg"), width: width, height: height))
     end
 
     def refund(creation)

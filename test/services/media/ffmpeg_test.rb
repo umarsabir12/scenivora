@@ -61,6 +61,27 @@ class Media::FfmpegTest < ActiveSupport::TestCase
     end
   end
 
+  test "a Video studio clip keeps its picture and is brought to -16 LUFS, or loses its sound when it has none" do
+    ffmpeg = Media::Ffmpeg.new
+    Dir.mktmpdir do |dir|
+      loud = File.join(dir, "loud.mp4")
+      ffmpeg.send(:ffmpeg!, "-f", "lavfi", "-i", "testsrc=size=320x176:rate=24:duration=3", "-f", "lavfi", "-i",
+                  "sine=frequency=440:duration=3,volume=8dB", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", loud)
+
+      kept = ffmpeg.finish_clip(loud, File.join(dir, "kept.mp4"), sound: true)
+      assert_in_delta(-16, ffmpeg.loudness(kept), 1.5)
+      assert_equal [ 320, 176 ], ffmpeg.dimensions(kept)
+
+      dropped = ffmpeg.finish_clip(loud, File.join(dir, "dropped.mp4"), sound: false)
+      assert_not ffmpeg.audio?(dropped)
+      assert_in_delta ffmpeg.duration_ms(loud), ffmpeg.duration_ms(dropped), 100
+
+      silent = File.join(dir, "silent.mp4")
+      ffmpeg.send(:ffmpeg!, "-f", "lavfi", "-i", "testsrc=size=320x176:rate=24:duration=1", "-pix_fmt", "yuv420p", silent)
+      assert_not ffmpeg.audio?(ffmpeg.finish_clip(silent, File.join(dir, "still-silent.mp4"), sound: true))
+    end
+  end
+
   test "an AI clip shorter than its scene is slowed to fill it, not frozen on its last frame" do
     ffmpeg = Media::Ffmpeg.new(width: 320, height: 180)
     Dir.mktmpdir do |dir|

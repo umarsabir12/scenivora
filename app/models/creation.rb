@@ -105,6 +105,9 @@ class Creation < ApplicationRecord
 
       errors.add(:base, "This engine doesn't make #{duration}-second clips") unless model.durations.include?(duration)
       errors.add(:base, "This engine doesn't offer #{resolution}") unless model.qualities.include?(resolution)
+      if VIDEO_SHAPES.key?(shape) && model.qualities.include?(resolution) && !model.sizes.to_h.fetch(resolution).key?(shape)
+        errors.add(:base, "#{model.name} doesn't make #{VIDEO_SHAPES[shape].downcase} clips. Pick another shape or engine")
+      end
       return unless input_image.attached?
 
       errors.add(:base, "The starting image must be a JPEG, PNG or WebP") unless START_IMAGE_TYPES.include?(input_image.content_type)

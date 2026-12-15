@@ -20,7 +20,8 @@
 # rounded up. Video models also say what they accept (checked on Runware's model pages, 2026-11-19):
 #   durations: the lengths offered, in seconds
 #   sizes:     quality => shape => [width, height], only sizes the model takes
-#   audio:     true when the model has a sound on/off switch (settings.audio)
+#   audio:     true when the model has a sound on/off switch (settings.audio); without it, any sound
+#              the clip comes with is removed (MiniMax and LTX add some anyway, measured 2026-12-15)
 #   settings:  fixed settings sent with every task (turning off the model's own prompt rewriting
 #              keeps our safety rules intact)
 #   picture_sets_size: true when a starting picture can't be sent with width/height (the

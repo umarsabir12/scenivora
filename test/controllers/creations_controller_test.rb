@@ -266,6 +266,21 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 500, @user.reload.credits_balance
   end
 
+  test "a shape the engine doesn't make is refused before charging, and hidden on the page" do
+    @user.update!(credits_balance: 500)
+
+    params = video_params(model_key: "runware-veo-3-1-fast", duration: "6")
+    params[:creation][:options][:shape] = "square"
+    post creations_url("video"), params: params
+    assert_equal "Lifelike doesn't make square clips. Pick another shape or engine", flash[:alert]
+    assert_equal 500, @user.reload.credits_balance
+
+    get creations_url("video")
+    shapes = JSON.parse(css_select("#creation_form").first["data-video-studio-engines-value"]).transform_values { |engine| engine["shapes"] }
+    assert_equal %w[landscape portrait], shapes["runware-veo-3-1-fast"]
+    assert_equal %w[landscape portrait square], shapes["runware-wan-3"]
+  end
+
   test "Animate starts a video from an image result, and only from the user's own" do
     @user.update!(credits_balance: 500)
     image = @user.creations.create!(kind: "image", model_key: "openai-gpt-image-1-mini", prompt: "Riders at dawn", status: "ready",
