@@ -40,4 +40,13 @@ class UsersRegistrationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#sidebar [data-testid='credits-balance']", text: "0"
     assert_select "header [data-testid='credits-balance']", count: 0
   end
+
+  test "signed-in home is the New video form" do
+    sign_in users(:one)
+
+    get root_url
+
+    assert_response :success
+    assert_select "form[action='#{projects_path}']"
+  end
 end

@@ -4,9 +4,9 @@ Rails.application.routes.draw do
     registrations: "users/registrations"
   }
 
-  # Signed-in users land on their projects; visitors see the landing page.
+  # Signed-in users land on New video; visitors see the landing page.
   authenticated :user do
-    root "projects#index", as: :authenticated_root
+    root "projects#new", as: :authenticated_root
   end
   root "landing#home"
   get "pricing", to: "pricing#show"
