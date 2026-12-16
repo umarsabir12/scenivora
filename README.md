@@ -340,7 +340,7 @@ the providers, downloads and ffmpeg are replaced with fakes.
   the YouTube details (`yt_title`, `yt_description`, `yt_tags`, `yt_category`).
 - `CreditTransaction`: every change to a user's credit balance.
 - `ApiUsage`: one row per paid API call batch (provider, operation, units, estimated cost).
-  Operations: `research`, `fact_check`, `script`, `voice`, `director_plan`, `scene_plan`, `image_check`, `picture_scout`, `period_look`, `cast_notes`, `ai_image`, `ai_image_check`, `metadata`
+  Operations: `research`, `fact_check`, `script`, `voice`, `director_plan`, `scene_plan`, `image_check`, `picture_scout`, `period_look`, `cast_notes`, `script_check`, `ai_image`, `ai_image_check`, `metadata`
   (older projects may also have `candidate_rank`, from a relevance check that was replaced by scoring in code).
 
 ### Create video
@@ -441,10 +441,17 @@ before the storyboard keep the old order (script → voice → scenes).
    (`weak_opening?`: a question or a stock opener, a first paragraph too long for scene 1, or the
    opening naming its parts) and, when it fails, has the same model rewrite only
    the opening once (about $0.005); a rewrite that is still weak keeps the draft.
+   **Then the script is checked against the research** (`Ai::ScriptCheck`, one `gpt-5-mini` call): each
+   paragraph with a detail the research doesn't give, an uncertain item said as plain fact, two people
+   (or an actor and the role they played) mixed up, or a mystery the research doesn't raise is rewritten,
+   and every other paragraph stays word for word. Project 58 said Nichelle Nichols would leave "after
+   season one" (unconfirmed) and ended on "what did King say to Uhura?". Fixes that would weaken the
+   opening are undone. What was fixed is kept in `settings["script_check"]`; if the check fails, the
+   script is kept as written.
 4. If research or the strong model fails, or the Director is `off`, `Ai::TextGenerator`
    (`gpt-4o-mini`) writes from the brief alone, as before.
 
-It saves the next `Script` version and records `research` and `script` usage. Later, the scene
+It saves the next `Script` version and records `research`, `script` and `script_check` usage. Later, the scene
 plan reads the same research (and the pictures found in its articles) instead of searching again.
 
 ### Scene images (step 3)

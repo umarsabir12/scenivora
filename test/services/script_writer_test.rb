@@ -27,13 +27,39 @@ class ScriptWriterTest < ActiveSupport::TestCase
     )
   end
 
+  # Stands in for Ai::ScriptCheck: applies the fixes given ({ paragraph number => new text }), or
+  # raises. Records what it was asked.
+  class FakeCheck
+    attr_reader :calls
+
+    def initialize(fixes: {}, error: nil)
+      @fixes = fixes
+      @error = error
+      @calls = []
+    end
+
+    def call(script:, research:)
+      @calls << { script: script, research: research }
+      raise @error if @error
+
+      paragraphs = script.split(/\n\s*\n/)
+      fixes = @fixes.map do |number, after|
+        { "paragraph" => number, "kind" => "not_in_research", "issue" => "x", "before" => paragraphs[number - 1], "after" => after }
+      end
+      fixes.each { |fix| paragraphs[fix["paragraph"] - 1] = fix["after"] }
+      Ai::ScriptCheck::Result.new(text: paragraphs.join("\n\n"), fixes: fixes, total_tokens: 2_000, cost_usd: BigDecimal("0.004"))
+    end
+  end
+
   # Without a researcher the Director is off, so the script is written from the brief alone.
-  def perform_with(generator, researcher: nil, writer: nil)
+  def perform_with(generator, researcher: nil, writer: nil, check: FakeCheck.new)
     with_stubbed_method(Ai::Director, :enabled?, -> { !researcher.nil? }) do
       with_stubbed_new(Ai::Researcher, researcher) do
         with_stubbed_new(Ai::ResearchGenerator, writer) do
           with_stubbed_new(Ai::TextGenerator, generator) do
-            ScriptWriter.new.write(@project)
+            with_stubbed_new(Ai::ScriptCheck, check) do
+              ScriptWriter.new.write(@project)
+            end
           end
         end
       end
@@ -202,7 +228,7 @@ class ScriptWriterTest < ActiveSupport::TestCase
     assert_includes writer.args[:instructions], "Never name Wikipedia"
     assert_nil writer.args[:domains]
     assert_equal [ "Suspension cables are spun from thousands of steel wires." ], @project.settings["research"]["facts"]
-    assert_equal({ "research" => BigDecimal("0.2"), "script" => BigDecimal("0.05") },
+    assert_equal({ "research" => BigDecimal("0.2"), "script" => BigDecimal("0.05"), "script_check" => BigDecimal("0.004") },
                  @project.api_usages.pluck(:operation, :cost_usd).to_h)
   end
 
@@ -210,7 +236,8 @@ class ScriptWriterTest < ActiveSupport::TestCase
     writer = FakeWriter.new
     perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new(check_cost_usd: BigDecimal("0.004")), writer: writer)
 
-    assert_equal({ "research" => BigDecimal("0.2"), "fact_check" => BigDecimal("0.004"), "script" => BigDecimal("0.05") },
+    assert_equal({ "research" => BigDecimal("0.2"), "fact_check" => BigDecimal("0.004"), "script" => BigDecimal("0.05"),
+                   "script_check" => BigDecimal("0.004") },
                  @project.api_usages.pluck(:operation, :cost_usd).to_h)
     assert_includes writer.args[:instructions].squish, "Instructions about how pictures, colours, lighting or the opening clip look"
     assert_includes writer.args[:instructions], "Every date, age and number you write must be one the research facts give."
@@ -344,6 +371,34 @@ class ScriptWriterTest < ActiveSupport::TestCase
   # The hook, then paragraphs of 20 words: the first five make the opening (77 words at this project's pace).
   def draft(first)
     ([ first ] + (2..8).map { |number| "Paragraph #{(%w[word] * 18).join(" ")} #{number}." }).join("\n\n")
+  end
+
+  test "the script is checked against the research: its fixes are saved, listed on the project and costed apart" do
+    check = FakeCheck.new(fixes: { 3 => "Paragraph 3, as the research tells it." })
+    perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new,
+                                                       writer: FakeWriter.new(text: draft("The Tacoma Narrows Bridge fell in 1940.")), check: check)
+
+    assert_equal [ "Suspension cables are spun from thousands of steel wires." ], check.calls.sole[:research]["facts"]
+    assert_equal "Paragraph 3, as the research tells it.", @project.reload.latest_script.body.split("\n\n").third
+    assert_equal [ 3 ], @project.settings["script_check"].pluck("paragraph")
+    assert_equal BigDecimal("0.004"), @project.api_usages.find_by!(operation: "script_check").cost_usd
+  end
+
+  test "a fix that would open on a question keeps the opening; a check that fails keeps the script; no research, no check" do
+    good = draft("The Tacoma Narrows Bridge fell in 1940.")
+    perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new, writer: FakeWriter.new(text: good),
+                 check: FakeCheck.new(fixes: { 1 => "Did the bridge really fall?", 2 => "Paragraph 2, fixed." }))
+    paragraphs = @project.reload.latest_script.body.split("\n\n")
+    assert_equal [ "The Tacoma Narrows Bridge fell in 1940.", "Paragraph 2, fixed." ], paragraphs.first(2)
+    assert_equal [ 2 ], @project.settings["script_check"].pluck("paragraph"), "the undone fix isn't listed"
+
+    perform_with(FakeGenerator.new(generation_result), researcher: FakeResearcher.new, writer: FakeWriter.new(text: good),
+                 check: FakeCheck.new(error: Ai::Error.new("down")))
+    assert_equal good, @project.reload.latest_script.body
+
+    brief = FakeCheck.new
+    perform_with(FakeGenerator.new(generation_result), check: brief)
+    assert_empty brief.calls
   end
 
   test "an opening on a question is rewritten once, and the rest of the script is kept" do

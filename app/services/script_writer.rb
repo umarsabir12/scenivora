@@ -144,6 +144,10 @@ class ScriptWriter
     project.transaction do
       project.api_usages.create!(provider: result.provider, operation: "script", units: result.total_tokens,
                                  cost_usd: result.cost_usd)
+      if @check
+        project.api_usages.create!(provider: Ai::ResearchGenerator::PROVIDER, operation: "script_check",
+                                   units: @check.total_tokens, cost_usd: @check.cost_usd)
+      end
       project.scripts.create!(body: result.text, version: project.next_script_version)
     end
   end
@@ -178,6 +182,7 @@ class ScriptWriter
                                input: opening_input(project, text, opening))
         text = with_opening(project, text, results.last.text, opening)
       end
+      text, @check = checked(project, text, research, opening)
       Ai::TextGenerator::Result.new(text: text, provider: results.first.provider, model: results.first.model,
                                     total_tokens: results.sum(&:total_tokens), cost_usd: results.sum(&:cost_usd))
     rescue Ai::OutOfCredits
@@ -257,6 +262,28 @@ class ScriptWriter
       end
 
       (rewritten + paragraphs_of(text).drop(opening)).join("\n\n")
+    end
+
+    # The script after Ai::ScriptCheck, and the check (nil when it couldn't run: the script is kept as
+    # written). What it fixed is kept on the project (settings["script_check"]) for review. A fix that
+    # would weaken a good opening (a question, a stock opener) is undone; the others stay.
+    def checked(project, text, research, opening)
+      check = Ai::ScriptCheck.new.call(script: text, research: research)
+      before = paragraphs_of(text)
+      after = paragraphs_of(check.text)
+      if hook?(project) && !weak_opening?(project, text, opening)
+        (0...opening).each do |index|
+          after[index] = before[index] if after[index] != before[index] && weak_opening?(project, after.join("\n\n"), opening)
+        end
+      end
+      kept = check.fixes.select { |fix| after[fix["paragraph"] - 1] == fix["after"] }
+      project.merge_settings!({ "script_check" => kept })
+      [ after.join("\n\n"), check ]
+    rescue Ai::OutOfCredits
+      raise
+    rescue Ai::Error => e
+      Rails.logger.warn("Script check failed for project #{project.id}: #{e.message}; keeping the script as written")
+      [ text, nil ]
     end
 
     def paragraphs_of(text)

@@ -60,7 +60,9 @@ clips with `gpt-5-mini` (16 low-detail previews a call), about $0.065 a video, a
 gives each scene its catalog picture is one `gpt-5-mini` call of about $0.02. Measured on project 22
 (5 November, from a scratchpad script): 300 pictures $0.075, shot plan $0.02 a try. Not yet measured
 inside **Create video**. A script whose opening fails the hook check adds one small rewrite call,
-about $0.005. Gathering the pictures is free (about 45 seconds for project 49's 12 articles).
+about $0.005. Every script written from research is then checked against it (`script_check`, one
+`gpt-5-mini` call, $0.25/$2.00 per 1M tokens): estimated $0.003–0.005, not yet measured (OpenAI out of
+credit on 2026-12-11). Gathering the pictures is free (about 45 seconds for project 49's 12 articles).
 
 **Speed previews** are played in the browser, so they cost nothing. Only the final narration sends
 the chosen speed to OpenAI.
