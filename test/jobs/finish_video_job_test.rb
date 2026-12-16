@@ -100,6 +100,15 @@ class FinishVideoJobTest < ActiveJob::TestCase
     assert_equal "Calm piano", @project.music_track.title
   end
 
+  test "adds no music when the user removed it" do
+    @project.merge_settings!({ "no_music" => true })
+
+    finish
+
+    assert_nil @project.reload.music_track
+    assert_equal "done", @project.settings.dig("finish", "step")
+  end
+
   test "with no music at all the video is narration only, and says so" do
     finish(picks: [], music: [])
 

@@ -15,7 +15,9 @@ module Ai
     PRICING_PER_MILLION = {
       "gpt-5.5" => { input: 5.00, output: 30.00 },
       "gpt-4.1" => { input: 2.00, output: 8.00 },
-      "gpt-5-mini" => { input: 0.25, output: 2.00 }
+      "gpt-5-mini" => { input: 0.25, output: 2.00 },
+      "gpt-6.1-terra" => { input: 1.00, output: 5.00 },
+      "gpt-6-luna" => { input: 0.10, output: 0.50 }
     }.freeze
     PRICE_PER_SEARCH = BigDecimal("0.01")
     # Research with searches takes longer than a plain text call.
@@ -28,7 +30,7 @@ module Ai
 
     # domains: where the model may search, e.g. ["en.wikipedia.org"]; nil means no searching.
     # max_searches caps the searches. images: JPEG bytes shown at low detail, after the input text.
-    # effort: reasoning effort for models that reason (gpt-5 family); ignored by the others.
+    # effort: reasoning effort for models that reason (gpt-5 and gpt-6 families); ignored by the others.
     def call(instructions:, input:, domains: nil, max_searches: 8, images: [], effort: "medium")
       parameters = { model: model, instructions: instructions, input: input_with(input, images) }
       if domains
@@ -59,7 +61,7 @@ module Ai
       end
 
       def reasoning_model?
-        model.start_with?("gpt-5", "o")
+        model.start_with?("gpt-5", "gpt-6", "o")
       end
 
       def build_result(response)

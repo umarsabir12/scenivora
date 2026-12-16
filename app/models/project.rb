@@ -59,10 +59,10 @@ class Project < ApplicationRecord
   end
 
   # The picture for this project's card: the first scene's chosen picture, skipping mood filler
-  # footage unless that's all there is. Clips with no poster frame (AI clips, the hook) are skipped:
-  # the card would show the look's sample picture in their place.
+  # footage unless that's all there is. Clips with no still of their own are skipped: the card would
+  # show the look's sample picture in their place.
   def cover_image
-    chosen = scenes.filter_map(&:selected_image).select { |image| !image.video? || image.poster_url.present? }
+    chosen = scenes.filter_map(&:selected_image).select { |image| !image.video? || image.poster.attached? || image.poster_url.present? }
     chosen.find { |image| !image.filler? } || chosen.first
   end
 
@@ -250,10 +250,12 @@ class Project < ApplicationRecord
   end
 
   # The opening clip's look, picked by the app: a drawn video's own look; a painted look when scene 1
-  # is about a real person, so the clip can't pass as real footage of them; else a cinematic one.
+  # is about a real person, so the clip can't pass as real footage of them; the user's own style when
+  # the video has one; else a cinematic one.
   def ai_hook_look
     return ai_look if Ai::ImageGenerator::DRAWN_LOOKS.include?(ai_look)
     return HOOK_LOOK if scenes.first&.real_person?
+    return ai_look if ai_look == Ai::ImageGenerator::CUSTOM_LOOK
 
     "cinematic"
   end

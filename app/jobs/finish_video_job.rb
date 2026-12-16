@@ -50,12 +50,12 @@ class FinishVideoJob < ApplicationJob
       project.reload.confirm_voice!
     end
 
-    # Keeps a ready track the user chose; otherwise uses the first hand-picked track for the video's
+    # Keeps a ready track the user chose, and adds none when they removed the music. Otherwise uses the first hand-picked track for the video's
     # tone (Media::MusicPicks), or the first search result when there is none. Returns a note when
     # the video has no music.
     def add_music(project)
       chosen = project.music_track
-      return if chosen&.ready?
+      return if chosen&.ready? || (chosen.nil? && project.settings["no_music"])
       raise StepFailed, "Your music track is still being prepared. Try again in a minute." if chosen&.pending? || chosen&.processing?
 
       result = Media::MusicPicks.for(project.tone).first ||

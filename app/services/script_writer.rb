@@ -137,9 +137,15 @@ class ScriptWriter
     Return only JSON: {"cut": [<paragraph numbers>]}
   PROMPT
 
+  CHECK_FAILED = "The script couldn't be fact-checked, so check its claims yourself before you finish.".freeze
+  RESEARCH_FAILED = "Research didn't run, so this script was written without sources or a fact check. Check its claims, or rewrite the storyboard.".freeze
+  LOGIC_FAILED = "The maths and logic check didn't run, so work the numbers through yourself.".freeze
+
   def write(project)
+    project.merge_settings!(remove: %w[check_error logic_error logic_check])
     research = research(project)
     result = project.time_step!("script") { (research && write_from_research(project, research)) || write_from_brief(project) }
+    result, logic = logic_checked(project, result)
 
     project.transaction do
       project.api_usages.create!(provider: result.provider, operation: "script", units: result.total_tokens,
@@ -147,6 +153,10 @@ class ScriptWriter
       if @check
         project.api_usages.create!(provider: Ai::ResearchGenerator::PROVIDER, operation: "script_check",
                                    units: @check.total_tokens, cost_usd: @check.cost_usd)
+      end
+      if logic
+        project.api_usages.create!(provider: Ai::ResearchGenerator::PROVIDER, operation: "logic_check",
+                                   units: logic.total_tokens, cost_usd: logic.cost_usd)
       end
       project.scripts.create!(body: result.text, version: project.next_script_version)
     end
@@ -163,6 +173,22 @@ class ScriptWriter
   end
 
   private
+    # The script after Ai::LogicCheck, for one that argues with numbers, and the check (nil when it
+    # didn't run). What it changed is kept in settings["logic_check"].
+    def logic_checked(project, result)
+      return [ result, nil ] unless Ai::LogicCheck.needed?(result.text)
+
+      check = Ai::LogicCheck.new.call(script: result.text, brief: project.prompt)
+      project.merge_settings!({ "logic_check" => check.fixes })
+      [ result.with(text: check.text), check ]
+    rescue Ai::OutOfCredits
+      raise
+    rescue Ai::Error => e
+      Rails.logger.warn("Logic check failed for project #{project.id}: #{e.message}; keeping the script as written")
+      project.merge_settings!({ "logic_error" => LOGIC_FAILED })
+      [ result, nil ]
+    end
+
     def write_from_brief(project)
       Ai::TextGenerator.new.call(system_prompt: system_prompt_for(project), user_prompt: user_prompt_for(project))
     end
@@ -189,6 +215,7 @@ class ScriptWriter
       raise
     rescue Ai::Error => e
       Rails.logger.warn("Script from research failed for project #{project.id}: #{e.message}; writing from the brief")
+      project.merge_settings!({ "check_error" => CHECK_FAILED })
       nil
     end
 
@@ -283,6 +310,7 @@ class ScriptWriter
       raise
     rescue Ai::Error => e
       Rails.logger.warn("Script check failed for project #{project.id}: #{e.message}; keeping the script as written")
+      project.merge_settings!({ "check_error" => CHECK_FAILED })
       [ text, nil ]
     end
 
@@ -342,12 +370,13 @@ class ScriptWriter
       if research.dropped_articles.any?
         Rails.logger.info("Research named articles that don't exist for project #{project.id}: #{research.dropped_articles.inspect}")
       end
-      project.merge_settings!({ "research" => research.to_settings(key) })
+      project.merge_settings!({ "research" => research.to_settings(key) }, remove: [ "research_error" ])
       project.settings["research"]
     rescue Ai::OutOfCredits
       raise
     rescue Ai::Error => e
       Rails.logger.warn("Research failed for project #{project.id}: #{e.message}; writing the script from the brief")
+      project.merge_settings!({ "research_error" => RESEARCH_FAILED })
       nil
     end
 

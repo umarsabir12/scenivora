@@ -92,6 +92,7 @@ class GenerateHookJobTest < ActiveJob::TestCase
     clip = @scene.reload.selected_image
     assert [ clip.ai?, clip.video?, clip.file.attached? ].all?
     assert_equal "https://upload.wikimedia.org/a.jpg", clip.poster_url
+    assert_equal "jpeg", clip.poster.download, "shows a frame of its own"
     assert_equal "done", @project.reload.settings.dig("hook", "status")
     assert_equal [ "ai_hook", BigDecimal("0.30") ], @project.api_usages.find_by(operation: "ai_hook").values_at(:operation, :cost_usd)
   end
@@ -113,6 +114,15 @@ class GenerateHookJobTest < ActiveJob::TestCase
     run_job(videos: videos)
 
     assert_equal "stickman", videos.options[:style]
+  end
+
+  test "a video in the user's own style gets its clip in that style" do
+    @project.update!(custom_look: "Flat line art on slate black", ai_look: "custom")
+    videos = FakeVideos.new
+
+    run_job(videos: videos)
+
+    assert_equal [ "custom", "Flat line art on slate black" ], videos.options.values_at(:style, :custom_style)
   end
 
   test "a clip that fails the picture check isn't used: its credits come back, scene 1 keeps its picture, the clip waits in the panel" do

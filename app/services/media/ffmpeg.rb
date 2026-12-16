@@ -184,16 +184,20 @@ module Media
     # The final pass: draws captions (an ASS file) over a dark band, adds a light vignette, and
     # mixes the narration with optional music, which loops, ducks under the voice and fades out.
     # The voice gets VOICE_CHAIN, the mix is normalised to -16 LUFS, and the output is exactly as
-    # long as the narration.
-    def finish(video_path:, narration_path:, output_path:, duration_ms:, music_path: nil, music_volume: 0.0, captions_path: nil)
+    # long as the narration. shade: false leaves out the band and the vignette, which are for photos:
+    # on a whiteboard they showed as a grey screen with a hard edge across its lower part.
+    def finish(video_path:, narration_path:, output_path:, duration_ms:, music_path: nil, music_volume: 0.0, captions_path: nil,
+               shade: true)
       seconds = duration_ms / 1000.0
       work_dir = File.dirname(output_path)
-      video = [ "vignette=PI/6" ]
+      video = shade ? [ "vignette=PI/6" ] : []
       if captions_path
         # Relative paths, run from work_dir, so the filter needs no escaping.
         FileUtils.cp_r(FONTS_DIR, File.join(work_dir, "fonts")) unless Dir.exist?(File.join(work_dir, "fonts"))
         # A Short's captions sit higher, clear of YouTube's own buttons along the bottom (Captions::AssBuilder).
-        video.unshift(vertical? ? "drawbox=y=ih*0.62:w=iw:h=ih*0.14:color=black@0.35:t=fill" : "drawbox=y=ih*0.72:w=iw:h=ih*0.28:color=black@0.35:t=fill")
+        if shade
+          video.unshift(vertical? ? "drawbox=y=ih*0.62:w=iw:h=ih*0.14:color=black@0.35:t=fill" : "drawbox=y=ih*0.72:w=iw:h=ih*0.28:color=black@0.35:t=fill")
+        end
         video << "subtitles=#{File.basename(captions_path)}:fontsdir=fonts"
       end
 
@@ -210,7 +214,7 @@ module Media
           "[1:a]#{VOICE_CHAIN},#{LOUDNESS}[a]"
         end
 
-      ffmpeg!(*inputs, "-filter_complex", "[0:v]#{video.join(",")}[v];#{audio}", "-map", "[v]", "-map", "[a]",
+      ffmpeg!(*inputs, "-filter_complex", "[0:v]#{video.join(",").presence || "null"}[v];#{audio}", "-map", "[v]", "-map", "[a]",
               "-t", format("%.3f", seconds), "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
               "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", output_path, chdir: work_dir)
       output_path

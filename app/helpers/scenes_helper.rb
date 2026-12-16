@@ -57,8 +57,10 @@ module ScenesHelper
   end
 
   # A still to show for any candidate: the image itself, or a video's poster frame. An AI clip (the
-  # video hook) shows the picture it replaced, else the look's sample.
+  # video hook) shows a frame of its own; one made without it shows the picture it replaced, else the
+  # look's sample.
   def scene_image_src(image)
+    return rails_blob_path(image.poster, disposition: "inline") if image.video? && image.poster.attached?
     return image.poster_url.presence || image.image_url.presence || asset_path("looks/illustration.jpg") if image.video?
 
     image.stored_file? ? rails_blob_path(image.file, disposition: "inline") : image.image_url

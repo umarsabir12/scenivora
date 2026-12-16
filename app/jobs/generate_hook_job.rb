@@ -20,13 +20,15 @@ class GenerateHookJob < ApplicationJob
     project.api_usages.create!(provider: shot.provider, operation: "enhance_prompt", units: 1, cost_usd: shot.cost_usd)
     clip = Ai::VideoGenerator.new(spec: engine).call(prompt: shot.prompt, style: project.ai_hook_look, shape: project.ai_shape,
                                                      duration: seconds, resolution: quality, sound: false,
-                                                     real_person: scene.shows_real_person?(idea))
+                                                     real_person: scene.shows_real_person?(idea), custom_style: project.custom_look)
     project.api_usages.create!(provider: clip.provider, operation: "ai_hook", units: seconds, cost_usd: clip.cost_usd)
-    problem = check(project, scene, clip, seconds, shot.prompt, idea)
+    frame = middle_frame(project, clip, seconds)
+    problem = check(project, scene, frame, shot.prompt, idea) if frame
 
     image = scene.images.build(provider: SceneImage::AI_PROVIDER, media_type: "video", credit: "AI video",
                                license: "AI video", prompt: shot.prompt, poster_url: poster_for(selected_before))
     image.file.attach(io: StringIO.new(clip.video), filename: "scene-#{scene.id}-hook.mp4", content_type: clip.content_type)
+    image.poster.attach(io: StringIO.new(frame), filename: "scene-#{scene.id}-hook.jpg", content_type: "image/jpeg") if frame
     image.save!
     # Kept but not picked: project 49's clip was turned down for "nothing modern" with nothing modern in it.
     raise Ai::Error, "it didn't pass the picture check (#{problem}). It's in scene 1's swap panel if you want it anyway" if problem
@@ -57,15 +59,22 @@ class GenerateHookJob < ApplicationJob
       first.update!(media_note: "Scene 1 still needs a picture: not enough credits for its AI image.")
     end
 
-    # What's wrong with a frame from the middle of the clip, by the AI picture check (project 40's opening
-    # was a modern suburb at sunset for a 1918 story), or nil. A check that can't run lets the clip through.
-    # shot: the enhanced prompt the clip was made from. idea: the scene's own prompt, which names its people.
-    def check(project, scene, clip, seconds, shot, idea)
-      jpeg = Dir.mktmpdir("hook-check") do |dir|
+    # A frame from the middle of the clip, or nil when ffmpeg can't read one (the clip is then used unchecked).
+    def middle_frame(project, clip, seconds)
+      Dir.mktmpdir("hook-check") do |dir|
         video = File.join(dir, "clip.mp4")
         File.binwrite(video, clip.video)
         File.binread(Media::Ffmpeg.new.frame_at(video, File.join(dir, "frame.jpg"), seconds: seconds / 2.0))
       end
+    rescue Media::Ffmpeg::Error => e
+      Rails.logger.warn("Opening clip check skipped for project #{project.id}: #{e.message}")
+      nil
+    end
+
+    # What's wrong with a frame from the middle of the clip, by the AI picture check (project 40's opening
+    # was a modern suburb at sunset for a 1918 story), or nil. A check that can't run lets the clip through.
+    # shot: the enhanced prompt the clip was made from. idea: the scene's own prompt, which names its people.
+    def check(project, scene, jpeg, shot, idea)
       check = begin
         Ai::AiPictureCheck.new.call(jpeg: jpeg, narration: scene.text, period: scene.period_for(idea), look: project.ai_hook_look,
                                      shot: shot, people: scene.people_notes(idea), fiction: scene.fiction?)
@@ -78,9 +87,6 @@ class GenerateHookJob < ApplicationJob
       project.api_usages.create!(provider: Ai::TextGenerator::PROVIDER, operation: "ai_image_check", units: check.total_tokens,
                                  cost_usd: check.cost_usd)
       (check.problem.presence || "no reason given") unless check.ok
-    rescue Media::Ffmpeg::Error => e
-      Rails.logger.warn("Opening clip check skipped for project #{project.id}: #{e.message}")
-      nil
     end
 
     # The picture the clip replaces, shown as its poster on the storyboard.

@@ -60,9 +60,10 @@ module Ai
     # image: optional bytes of the picture the clip starts from, with its content type.
     # real_person: the clip stands in for a real, named person (a documentary's opening), so it isn't told
     # the people are made up; their face may show (only Islamic revered figures are hidden, and they
-    # get no clip). Otherwise people are made up.
-    def call(prompt:, style:, shape:, duration:, resolution:, sound: true, image: nil, image_type: "image/jpeg", real_person: false)
-      rules = STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown video style: #{style}" }
+    # get no clip). Otherwise people are made up. custom_style: the words for the "custom" look.
+    def call(prompt:, style:, shape:, duration:, resolution:, sound: true, image: nil, image_type: "image/jpeg", real_person: false,
+             custom_style: nil)
+      rules = style_rules(style, custom_style)
       if prompt.match?(ImageGenerator::PEOPLE_WORDS)
         rules = "#{rules} #{ImageGenerator::ANONYMOUS_RULE}" unless real_person
       end
@@ -102,6 +103,15 @@ module Ai
     end
 
     private
+      def style_rules(style, custom_style)
+        if style == ImageGenerator::CUSTOM_LOOK && custom_style.present?
+          return "Animated in this style, never live footage unless the style asks for it: " \
+                 "#{custom_style.to_s.squish.first(ImageGenerator::MAX_CUSTOM_STYLE)}."
+        end
+
+        STYLE_RULES.fetch(style) { raise ArgumentError, "Unknown video style: #{style}" }
+      end
+
       # Sends the task, trying again while Runware turns it away for now (ImageProviders::Runware.busy?),
       # each time with a new taskUUID. Returns [the last taskUUID, the last reply's body].
       def submit(task)

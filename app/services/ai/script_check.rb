@@ -14,6 +14,9 @@ module Ai
     # A fix may grow its paragraph a little ("Nichols later said ..."), not turn it into a new one.
     MAX_GROWTH = 1.5
     MAX_FACTS = 40
+    # Words a fix may not bring in: project 2's narration said "by that deduction" six times and cited
+    # Wikipedia three times, all added by the check.
+    SOURCE_TALK = /\bwikipedia\b|\bdeduction\b/i
 
     SYSTEM_PROMPT = <<~PROMPT.freeze
       You fact-check the narration script of a documentary video against its research. The paragraphs
@@ -26,6 +29,10 @@ module Ai
         when he spoke to Nichelle Nichols, who played her).
       - invented_mystery: a mystery, open question or doubt that the research doesn't raise.
 
+      Maths is not a research claim: never flag a calculation, a worked example, a rule of a game or a
+      step of reasoning for not being in the research. Never add the name of a source ("according to
+      Wikipedia") or talk about how you know something ("by that deduction") to the narration.
+
       For each one, rewrite the whole paragraph so it is right: change only what is wrong, keep every
       other word, keep about the same length and the same subject. Never add a fact the research
       doesn't give. If the detail can't be fixed, leave it out. List only paragraphs with a problem;
@@ -36,7 +43,7 @@ module Ai
                      "issue": "<what is wrong, in a few words>", "fix": "<the whole paragraph, rewritten>"}]}
     PROMPT
 
-    def initialize(generator: Ai::ResearchGenerator.new(model: ENV.fetch("OPENAI_SCRIPT_CHECK_MODEL", "gpt-5-mini")))
+    def initialize(generator: Ai::ResearchGenerator.new(model: ENV.fetch("OPENAI_SCRIPT_CHECK_MODEL", "gpt-6.1-terra")))
       @generator = generator
     end
 
@@ -73,8 +80,9 @@ module Ai
           number = problem["paragraph"].to_i
           before = paragraphs[number - 1] if number.between?(1, paragraphs.size)
           after = problem["fix"].to_s.squish
-          next unless before && KINDS.include?(problem["kind"]) && after.present? && after != before &&
+          next unless before && self.class::KINDS.include?(problem["kind"]) && after.present? && after != before &&
                       after.split.size <= before.split.size * MAX_GROWTH
+          next if after.match?(SOURCE_TALK) && !before.match?(SOURCE_TALK)
 
           { "paragraph" => number, "kind" => problem["kind"], "issue" => problem["issue"].to_s.squish.first(200),
             "before" => before, "after" => after }

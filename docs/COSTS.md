@@ -305,3 +305,17 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 ## Revision history
 
 - 2026-10-24: first version. Prices checked against OpenAI's pricing page.
+
+## Model change, 2026-12-16
+
+OpenAI shut down `gpt-5-mini` on 2026-12-11, so research, the script check and the shot plan failed
+and scripts were written unresearched. Read on developers.openai.com on 2026-12-16 (per 1M tokens,
+input/output): `gpt-6.1-terra` $1.00/$5.00 (research, script check, maths check, shot plan),
+`gpt-6-luna` $0.10/$0.50 (picture catalog and scout). Web search $10 per 1,000 calls. The
+`gpt-5-mini` figures elsewhere in this file are from before the change.
+
+Measured: maths check on an 18-scene script $0.0060; one `gpt-6.1-terra` call with one Wikipedia
+search $0.0194. A full research run and the picture catalog are not yet measured on the new models.
+
+Still to move: OpenAI shuts down `gpt-4o-mini` and `gpt-4.1` on 2027-01-14.
+

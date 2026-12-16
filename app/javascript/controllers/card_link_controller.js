@@ -8,7 +8,7 @@ export default class extends Controller {
   static values = { url: String }
 
   open(event) {
-    if (event.target.closest("a, button, input, label, select, textarea, form")) return
+    if (event.target.closest("a, button, input, label, select, textarea, form, dialog")) return
     if (window.getSelection()?.toString()) return
 
     this.select(event)
