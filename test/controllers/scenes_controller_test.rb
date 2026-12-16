@@ -10,7 +10,7 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
   end
 
   def confirmed_track
-    track = @project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0, duration_ms: 60_000,
+    track = @project.create_voice_track!(kind: "voice", voice_name: "sarah", speed: 1.0, duration_ms: 60_000,
       script_digest: @project.latest_script.digest, confirmed_at: Time.current)
     track.file.attach(io: StringIO.new("mp3"), filename: "n.mp3", content_type: "audio/mpeg")
     track.update!(status: "ready")
@@ -33,19 +33,19 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     assert_select "button[data-action='modal#open']", text: /Choose a voice/
     assert_select "dialog[data-modal-target=dialog]" do
       assert_select "li", Ai::SpeechGenerator::VOICES.size
-      assert_select "button[data-src='/voice_samples/onyx.mp3']"
-      assert_select "form[action=?] input[name=voice_name][value=coral]", narrator_project_scenes_path(@project)
+      assert_select "button[data-src='/voice_samples/michael.mp3']"
+      assert_select "form[action=?] input[name=voice_name][value=bella]", narrator_project_scenes_path(@project)
     end
     assert_select "form[action=?]", approve_project_scenes_path(@project), 0
     assert_no_enqueued_jobs(only: FinishVideoJob) { post finish_project_scenes_url(@project) }
     assert_equal "Choose a voice first.", flash[:alert]
 
-    patch narrator_project_scenes_url(@project), params: { voice_name: "coral" }
+    patch narrator_project_scenes_url(@project), params: { voice_name: "bella" }
     assert_redirected_to project_scenes_url(@project)
-    assert_equal "coral", @project.reload.voice_name
+    assert_equal "bella", @project.reload.voice_name
     get project_scenes_url(@project)
     assert_select "form[action=?] button:not([disabled])", finish_project_scenes_path(@project), text: /Finish my video/
-    assert_select "button[data-action='modal#open']", text: /Coral/
+    assert_select "button[data-action='modal#open']", text: /Bella/
 
     assert_enqueued_with(job: FinishVideoJob) { post finish_project_scenes_url(@project) }
     @project.reload
@@ -53,7 +53,7 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     assert @project.finishing?
     get project_scenes_url(@project)
     assert_select "h2", text: "Finishing your video"
-    assert_select "li", text: /Making the narration in the Coral voice \(current\)/
+    assert_select "li", text: /Making the narration in the Bella voice \(current\)/
   end
 
   test "a storyboard project's steps are Storyboard, Render and Publish, with no Voice step" do
@@ -72,7 +72,7 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
     assert_nil @project.reload.voice_name
 
     @project.rendering!
-    patch narrator_project_scenes_url(@project), params: { voice_name: "coral" }
+    patch narrator_project_scenes_url(@project), params: { voice_name: "bella" }
     assert_nil @project.reload.voice_name
   end
 
@@ -556,7 +556,7 @@ class ScenesControllerTest < ActionDispatch::IntegrationTest
   test "Finish names the flagged pictures and asks first; with none flagged it just finishes" do
     scene = storyboard!
     scene.images.create!(provider: "wikimedia_commons", image_url: "https://upload.wikimedia.org/a.jpg", credit: "x", license: "CC0", selected: true)
-    @project.update!(voice_name: "onyx")
+    @project.update!(voice_name: "michael")
 
     get project_scenes_url(@project)
     assert_select "form[action=?]:not([data-turbo-confirm])", finish_project_scenes_path(@project)

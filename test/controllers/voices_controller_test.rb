@@ -34,7 +34,7 @@ class VoicesControllerTest < ActionDispatch::IntegrationTest
     @project.latest_script.update!(body: "HMS Calypso reached Corfu.\n\nThe family sailed for Brindisi.")
     @project.scenes.create!(position: 1, text: "HMS Calypso reached Corfu.", start_ms: 0, duration_ms: 2_000)
     @project.scenes.create!(position: 2, text: "The family sailed for Brindisi.", start_ms: 2_000, duration_ms: 2_400)
-    track = @project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0, duration_ms: 5_100,
+    track = @project.create_voice_track!(kind: "voice", voice_name: "sarah", speed: 1.0, duration_ms: 5_100,
       script_digest: @project.latest_script.digest,
       timings: [ { "text" => "HMS Calypso reached Corfu.", "start_ms" => 0, "end_ms" => 2_300 },
                  { "text" => "The family sailed for Brindisi.", "start_ms" => 2_300, "end_ms" => 5_100 } ])
@@ -64,39 +64,39 @@ class VoicesControllerTest < ActionDispatch::IntegrationTest
 
   test "generate enqueues the voice job with the chosen voice and speed" do
     assert_enqueued_with(job: GenerateVoiceJob) do
-      post project_voice_url(@project), params: { audio_track: { voice_name: "nova", speed: "1.1" } }, as: :turbo_stream
+      post project_voice_url(@project), params: { audio_track: { voice_name: "heart", speed: "1.1" } }, as: :turbo_stream
     end
 
     track = @project.reload.voice_track
-    assert_equal "nova", track.voice_name
+    assert_equal "heart", track.voice_name
     assert_equal BigDecimal("1.1"), track.speed
     assert track.pending?
   end
 
   test "the voice made here becomes the video's narrator, so Finish keeps it" do
-    @project.update!(voice_name: "onyx")
+    @project.update!(voice_name: "michael")
 
-    post project_voice_url(@project), params: { audio_track: { voice_name: "nova", speed: "1.0" } }, as: :turbo_stream
+    post project_voice_url(@project), params: { audio_track: { voice_name: "heart", speed: "1.0" } }, as: :turbo_stream
 
-    assert_equal "nova", @project.reload.narrator
+    assert_equal "heart", @project.reload.narrator
   end
 
   test "retry and regenerate reuse the stored voice when no settings are sent" do
-    @project.create_voice_track!(kind: "voice", voice_name: "onyx", speed: 0.95, status: "failed", error: "boom")
+    @project.create_voice_track!(kind: "voice", voice_name: "michael", speed: 0.95, status: "failed", error: "boom")
 
     assert_enqueued_with(job: GenerateVoiceJob) do
       post project_voice_url(@project), as: :turbo_stream
     end
 
     track = @project.reload.voice_track
-    assert_equal "onyx", track.voice_name
+    assert_equal "michael", track.voice_name
     assert_equal BigDecimal("0.95"), track.speed
     assert track.pending?
     assert_nil track.error
   end
 
   test "a ready voice of this script isn't made again with the same settings unless asked" do
-    track = @project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0, duration_ms: 65_000,
+    track = @project.create_voice_track!(kind: "voice", voice_name: "sarah", speed: 1.0, duration_ms: 65_000,
       script_digest: @project.latest_script.digest)
     track.file.attach(io: StringIO.new("mp3"), filename: "n.mp3", content_type: "audio/mpeg")
     track.update!(status: "ready")
@@ -106,13 +106,13 @@ class VoicesControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=submit][value='Regenerate voice'][data-turbo-confirm]"
 
     assert_no_enqueued_jobs(only: GenerateVoiceJob) do
-      post project_voice_url(@project), params: { audio_track: { voice_name: "alloy", speed: "1.0" } }
+      post project_voice_url(@project), params: { audio_track: { voice_name: "sarah", speed: "1.0" } }
     end
     assert_match "already made", flash[:notice]
     assert track.reload.ready?
 
-    assert_enqueued_with(job: GenerateVoiceJob) { post project_voice_url(@project), params: { audio_track: { voice_name: "onyx" } } }
-    track.update!(status: "ready", voice_name: "alloy")
+    assert_enqueued_with(job: GenerateVoiceJob) { post project_voice_url(@project), params: { audio_track: { voice_name: "michael" } } }
+    track.update!(status: "ready", voice_name: "sarah")
     assert_enqueued_with(job: GenerateVoiceJob) { post project_voice_url(@project), params: { again: "1" } }
   end
 
@@ -126,7 +126,7 @@ class VoicesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a failed track shows its error and a Retry control" do
-    @project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0, status: "failed", error: "Speech generation failed: rate limited")
+    @project.create_voice_track!(kind: "voice", voice_name: "sarah", speed: 1.0, status: "failed", error: "Speech generation failed: rate limited")
 
     get project_voice_url(@project)
 
@@ -135,7 +135,7 @@ class VoicesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a ready track plays its audio and warns when the script has changed" do
-    track = @project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0, duration_ms: 65_000,
+    track = @project.create_voice_track!(kind: "voice", voice_name: "sarah", speed: 1.0, duration_ms: 65_000,
       script_digest: @project.latest_script.digest)
     track.file.attach(io: StringIO.new("mp3"), filename: "n.mp3", content_type: "audio/mpeg")
     track.update!(status: "ready")
@@ -189,14 +189,14 @@ class VoicesControllerTest < ActionDispatch::IntegrationTest
     track = ready_track
     track.update!(confirmed_at: Time.current)
 
-    post project_voice_url(@project), params: { audio_track: { voice_name: "echo", speed: "1.0" } }
+    post project_voice_url(@project), params: { audio_track: { voice_name: "fenrir", speed: "1.0" } }
 
     assert_nil track.reload.confirmed_at
   end
 
   private
     def ready_track
-      track = @project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0, duration_ms: 65_000,
+      track = @project.create_voice_track!(kind: "voice", voice_name: "sarah", speed: 1.0, duration_ms: 65_000,
         script_digest: @project.latest_script.digest)
       track.file.attach(io: StringIO.new("mp3"), filename: "n.mp3", content_type: "audio/mpeg")
       track.update!(status: "ready")
@@ -204,18 +204,18 @@ class VoicesControllerTest < ActionDispatch::IntegrationTest
     end
 
   test "the voice can't be generated or confirmed while the video renders" do
-    track = @project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0,
+    track = @project.create_voice_track!(kind: "voice", voice_name: "sarah", speed: 1.0,
                                          script_digest: @project.latest_script.digest)
     track.file.attach(io: StringIO.new("narration"), filename: "narration.mp3", content_type: "audio/mpeg")
     track.update!(status: "ready")
     @project.rendering!
 
     assert_no_enqueued_jobs do
-      post project_voice_url(@project), params: { audio_track: { voice_name: "onyx" } }
+      post project_voice_url(@project), params: { audio_track: { voice_name: "michael" } }
     end
     assert_redirected_to project_voice_url(@project)
     assert_equal "The video is rendering. Change the voice when it's done.", flash[:alert]
-    assert_equal "alloy", track.reload.voice_name
+    assert_equal "sarah", track.reload.voice_name
 
     post confirm_project_voice_url(@project)
     assert_not track.reload.confirmed?

@@ -30,7 +30,7 @@ a channel insights page (below).
 
 ## Getting an OpenAI API key
 
-The app calls OpenAI for two things: writing scripts (text model) and narrating them (speech model).
+The app calls OpenAI to write scripts and Kokoro-82M on DeepInfra to narrate them.
 Without a key, both features fail with a clear message in the UI. Everything else still works.
 
 1. Create or sign in to an account at https://platform.openai.com.
@@ -77,10 +77,10 @@ If port 3000 is taken, run `PORT=3100 bin/dev`.
 
 | Service           | Key needed            | Used for                                      |
 | ----------------- | --------------------- | --------------------------------------------- |
-| OpenAI            | `OPENAI_API_KEY`      | Scripts, voices, scene planner, AI images, YouTube details |
+| OpenAI            | `OPENAI_API_KEY`      | Scripts, scene planner, AI images, YouTube details |
 | Wikimedia Commons | None                  | Scene images and background music             |
 | Runware           | `RUNWARE_API_KEY`     | AI images with `IMAGE_PROVIDER=runware`, and the opening clip (prepaid; keep a balance) |
-| DeepInfra         | `DEEPINFRA_API_KEY`   | Optional: the FastWan opening clip engine (`deepinfra-fastwan-2-2`), once the account has a balance |
+| DeepInfra         | `DEEPINFRA_API_KEY`   | Narration (Kokoro-82M). Also the FastWan opening clip engine (`deepinfra-fastwan-2-2`), once the account has a balance |
 | Google            | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Connecting YouTube channels (upload and insights) |
 | Pixabay           | `PIXABAY_API_KEY`     | Optional, currently skipped                   |
 | ffmpeg            | None (local install)  | Joining narration, rendering the MP4          |
@@ -96,7 +96,6 @@ from the real environment. `.env.example` lists every setting.
 | -------------------- | -------- | ------------- | ---------------------------------------------------- |
 | `OPENAI_API_KEY`     | Yes, for AI features | none   | Authenticates every OpenAI request                   |
 | `OPENAI_TEXT_MODEL`  | No       | `gpt-4o-mini` | Model used to write scripts                          |
-| `OPENAI_SPEECH_MODEL`| No       | `tts-1`       | Model used for narration and voice samples           |
 | `OPENAI_DIRECTOR_MODEL` | No    | `gpt-5.5`     | The research before the script, and the Director that plans projects without research; `off` turns both off |
 | `OPENAI_SCOUT_MODEL` | No    | `gpt-6-luna`  | The picture scout, a small search agent for scenes still without a picture |
 | `IMAGE_PROVIDER`     | No       | `openai`           | Who makes AI scene images in drawn looks (`Ai::ImageGenerator::PROVIDERS`); Studio models name their own in `config/creation_models.yml` |
@@ -236,7 +235,7 @@ the page shows "Generating..." or "Starting..." until it starts.
    for its picture (tabs: Commons, Videos, AI generate). A scene showing an AI picture or clip
    carries only its AI badge. A bar pinned under the top bar as you scroll says whether every scene
    has a picture (its buttons are disabled until then) and holds:
-   - **Choose a voice** (`scenes/_voice_picker`, `modal_controller.js`): a pop-up with all nine voices,
+   - **Choose a voice** (`scenes/_voice_picker`, `modal_controller.js`): a pop-up with all 28 voices,
      each with ▶ to hear its shipped sample (free) and **Use this voice** (`ScenesController#narrator`,
      `settings["voice_name"]`). The button then shows "Voice: Coral". Storyboard projects have no Voice
      step (Storyboard → Render → Publish, `ProjectsHelper#wizard_steps`).
@@ -854,7 +853,7 @@ step headings are in `StudioHelper`.
 
 - Models live in `config/creation_models.yml` (key, name, provider, model, price, credits). A tool
   with no models shows "Models coming soon" and a **Soon** badge in the sidebar. So far:
-  - **Text to speech:** OpenAI `tts-1`, shown as "Standard voice · TTS-1", 1 credit per started
+  - **Text to speech:** Kokoro-82M on DeepInfra, shown as "Standard voice · Kokoro 82M", 1 credit per started
     1,000 characters (placeholder). A studio like the others (`creations/_speech_studio`,
     `speech_studio_controller.js`): the script with a character count, the **Voice** row opening
     nine voice cards whose play buttons preview the sample (and pick the voice without closing the
@@ -1073,7 +1072,7 @@ On any error the track is marked `failed` with a readable message. A missing ffm
 Voice samples are shipped as files in `public/voice_samples/`, so previews make no API calls.
 They were generated once with `bin/rails voice_samples:generate`, which skips voices that already
 have a file. Run it again after adding a voice. Previews play at the chosen speed in the browser,
-so moving the slider costs nothing. The final narration sends `voice` and `speed` to OpenAI.
+so moving the slider costs nothing. The final narration sends the voice and `speed` to DeepInfra.
 
 ### Provider boundary
 
@@ -1128,17 +1127,17 @@ See [docs/COSTS.md](docs/COSTS.md) for what each script and voice costs, the fre
 expense log. In short: a 5-minute script costs well under a cent, and its voice-over about 7 cents.
 
 - **Text:** `Ai::TextGenerator::PRICING_PER_MILLION` holds per-token prices for `gpt-4o-mini`.
-- **Speech:** `Ai::SpeechGenerator::PRICE_PER_MILLION_CHARACTERS` holds `tts-1` at $15 and
-  `tts-1-hd` at $30 per million characters, taken from OpenAI's pricing page.
+- **Speech:** `Ai::SpeechGenerator` records the cost DeepInfra reports for each call, or $0.99 per
+  million characters (the list price) when a reply leaves it out.
 - Update these constants when you change models or when prices change. The app uses them only
   for the estimates it records.
 
 ## Known gaps and unverified details
 
-- **Speech input limit:** `Ai::SpeechGenerator::MAX_INPUT_CHARACTERS` is 4,096. The OpenAI API
-  reference page could not be read while writing this, so confirm the limit before relying on it.
-- **Voice list:** `Ai::SpeechGenerator::VOICES` holds the nine voices `tts-1` accepts. The names
-  were confirmed from the API's own validation message. The short descriptions are ours.
+- **Speech input limit:** `Ai::SpeechGenerator::MAX_INPUT_CHARACTERS` is 4,096; DeepInfra's schema
+  allows 10,000.
+- **Voice list:** `Ai::SpeechGenerator::VOICES` holds all 28 of Kokoro's English voices, best-graded first (`PRESETS`
+  maps each to its Kokoro id). `REPLACED_VOICES` reads projects saved with an OpenAI voice.
 - **Stuck jobs:** if the worker process dies during a voice run, the track stays `processing` and
   the page offers no reset. A timeout or cleanup task would fix this.
 - **Sample usage:** voice samples are generated without a project, so their cost is not recorded

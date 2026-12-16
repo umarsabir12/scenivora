@@ -54,7 +54,7 @@ class FinishVideoJobTest < ActiveJob::TestCase
   test "makes the voice in the type's narrator, confirms it, adds the hand-picked music and renders" do
     finish
 
-    assert_equal [ "fable" ], @voiced
+    assert_equal [ "george" ], @voiced
     assert @project.voice_track.confirmed?
     assert_equal Media::MusicPicks.for(@project.tone).first.title, @project.music_track.title
     assert @project.music_track.ready?
@@ -66,7 +66,7 @@ class FinishVideoJobTest < ActiveJob::TestCase
   end
 
   test "keeps a ready voice made from this script, and a music track the user chose" do
-    voice = @project.create_voice_track!(kind: "voice", voice_name: "nova", speed: 1.1, duration_ms: 20_000,
+    voice = @project.create_voice_track!(kind: "voice", voice_name: "heart", speed: 1.1, duration_ms: 20_000,
                                          script_digest: @project.latest_script.digest)
     voice.file.attach(io: StringIO.new("mp3"), filename: "n.mp3", content_type: "audio/mpeg")
     voice.update!(status: "ready")
@@ -77,21 +77,21 @@ class FinishVideoJobTest < ActiveJob::TestCase
 
     assert_empty @detailed, "details the user already has are kept"
     assert_empty @voiced
-    assert_equal "nova", @project.voice_track.voice_name
+    assert_equal "heart", @project.voice_track.voice_name
     assert_equal "Calm piano", @project.music_track.title
     assert @project.rendered?
   end
 
   test "a ready voice in another narrator is made again in the one now chosen" do
-    track = @project.create_voice_track!(kind: "voice", voice_name: "fable", speed: 1.0, duration_ms: 20_000,
+    track = @project.create_voice_track!(kind: "voice", voice_name: "george", speed: 1.0, duration_ms: 20_000,
                                          script_digest: @project.latest_script.digest)
     track.file.attach(io: StringIO.new("mp3"), filename: "n.mp3", content_type: "audio/mpeg")
     track.update!(status: "ready")
-    @project.update!(voice_name: "coral")
+    @project.update!(voice_name: "bella")
 
     finish
 
-    assert_equal [ "coral" ], @voiced
+    assert_equal [ "bella" ], @voiced
   end
 
   test "with no hand-picked track it uses the first search result" do

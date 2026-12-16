@@ -9,7 +9,7 @@ module ProductionSteps
     project = user.projects.create!(prompt: "How tides work", tone: "documentary", target_length_minutes: 3,
                                     settings: { "ai_voice" => true })
     project.scripts.create!(body: "Tides follow the moon. The sea rises twice a day.", version: 1)
-    voice = project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0, duration_ms: 20_000,
+    voice = project.create_voice_track!(kind: "voice", voice_name: "sarah", speed: 1.0, duration_ms: 20_000,
                                         script_digest: project.latest_script.digest, confirmed_at: Time.current)
     voice.file.attach(io: StringIO.new("narration"), filename: "narration.mp3", content_type: "audio/mpeg")
     voice.update!(status: "ready")

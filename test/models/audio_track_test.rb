@@ -6,7 +6,7 @@ class AudioTrackTest < ActiveSupport::TestCase
   end
 
   def voice_track(**attrs)
-    @project.audio_tracks.build({ kind: "voice", voice_name: "alloy", speed: 1.0 }.merge(attrs))
+    @project.audio_tracks.build({ kind: "voice", voice_name: "sarah", speed: 1.0 }.merge(attrs))
   end
 
   test "is valid with a known voice and speed in range" do
@@ -60,7 +60,7 @@ class AudioTrackTest < ActiveSupport::TestCase
     voice_track.save!
 
     assert_equal @project.audio_tracks.voice.first, @project.reload.voice_track
-    duplicate = @project.audio_tracks.build(kind: "voice", voice_name: "echo", speed: 1.0)
+    duplicate = @project.audio_tracks.build(kind: "voice", voice_name: "fenrir", speed: 1.0)
     assert_raises(ActiveRecord::RecordNotUnique) { duplicate.save!(validate: false) }
   end
 

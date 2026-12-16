@@ -8,11 +8,8 @@ class Project < ApplicationRecord
   }.freeze
   MAX_INSTRUCTIONS = 1_000
   TARGET_LENGTH_MINUTES = (3..10).freeze
-  # Narration speed at 1x, measured on real voice tracks (2026-11-25): most voices read about 155 words
-  # a minute; Coral read 170 (one track, which came out 2:31 for a 3-minute target at 150). The
-  # script is sized for the voice that will read it (words_per_minute).
+  # Narration speed at 1x, which the script's length is sized with.
   WORDS_PER_MINUTE = 155
-  VOICE_WORDS_PER_MINUTE = { "coral" => 170 }.freeze
   SCENES_APPROVED_STATUSES = %w[scenes_ready media_ready rendering rendered].freeze
   MEDIA_READY_STATUSES = %w[media_ready rendering rendered].freeze
 
@@ -566,12 +563,12 @@ class Project < ApplicationRecord
 
   # The reading speed of the voice that will narrate.
   def words_per_minute
-    VOICE_WORDS_PER_MINUTE.fetch(narrator, WORDS_PER_MINUTE)
+    WORDS_PER_MINUTE
   end
 
   # The narrator picked on New project, or nil to use the video type's (VideoType#voice).
   def voice_name
-    settings["voice_name"].presence_in(Ai::SpeechGenerator::VOICES.keys)
+    Ai::SpeechGenerator.current_voice(settings["voice_name"])
   end
 
   def voice_name=(name)
@@ -581,7 +578,7 @@ class Project < ApplicationRecord
   # The voice that narrates. The voice picked in the storyboard's Voice pop-up comes first, then an older project's track, then
   # the video type's.
   def narrator
-    voice_name || voice_track&.voice_name || video_type.voice
+    voice_name || Ai::SpeechGenerator.current_voice(voice_track&.voice_name) || video_type.voice
   end
 
   # A storyboard project whose narrator was changed (on Render, after a render) since its narration

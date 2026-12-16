@@ -14,7 +14,7 @@ class GenerateCreationJobTest < ActiveJob::TestCase
       raise @error if @error
 
       @calls << { text: text, voice: voice, speed: speed }
-      Ai::SpeechGenerator::Result.new(audio: "MP3-PART-#{@calls.size}", provider: "openai", model: "tts-1",
+      Ai::SpeechGenerator::Result.new(audio: "MP3-PART-#{@calls.size}", provider: "deepinfra", model: "hexgrad/Kokoro-82M",
                                       characters: text.length, cost_usd: BigDecimal("0.001"))
     end
   end
@@ -40,8 +40,8 @@ class GenerateCreationJobTest < ActiveJob::TestCase
   end
 
   def speech_creation(prompt: "Tides follow the moon.")
-    Creation.start!(@user, kind: "speech", model_key: "openai-tts-1", prompt: prompt,
-                           options: { "voice" => "sage", "speed" => "1.1" })
+    Creation.start!(@user, kind: "speech", model_key: "deepinfra-kokoro", prompt: prompt,
+                           options: { "voice" => "emma", "speed" => "1.1" })
   end
 
   def run_job(creation, speech: FakeSpeech.new, ffmpeg: FakeFfmpeg.new)
@@ -61,12 +61,12 @@ class GenerateCreationJobTest < ActiveJob::TestCase
     creation.reload
     assert creation.ready?
     assert speech.calls.size > 1
-    assert speech.calls.all? { |call| call[:voice] == "sage" && call[:speed] == 1.1 }
+    assert speech.calls.all? { |call| call[:voice] == "emma" && call[:speed] == 1.1 }
     assert_equal text.split, speech.calls.map { |call| call[:text] }.join(" ").split
     assert creation.file.attached?
     assert_equal FakeFfmpeg::DURATION_MS, creation.duration_ms
     usage = creation.api_usages.sole
-    assert_equal [ "openai", "create_speech", speech.calls.sum { |call| call[:text].length } ], [ usage.provider, usage.operation, usage.units ]
+    assert_equal [ "deepinfra", "create_speech", speech.calls.sum { |call| call[:text].length } ], [ usage.provider, usage.operation, usage.units ]
     assert_nil usage.project_id
   end
 

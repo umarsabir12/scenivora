@@ -7,13 +7,13 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     sign_in @user
   end
 
-  def speech_params(prompt: "Hello there.", voice: "onyx", speed: "1.0")
-    { creation: { model_key: "openai-tts-1", prompt: prompt, options: { voice: voice, speed: speed } } }
+  def speech_params(prompt: "Hello there.", voice: "michael", speed: "1.0")
+    { creation: { model_key: "deepinfra-kokoro", prompt: prompt, options: { voice: voice, speed: speed } } }
   end
 
   test "text to speech shows the model picker, voices and the user's past results" do
-    @user.creations.create!(kind: "speech", model_key: "openai-tts-1", prompt: "An older one", status: "failed",
-                            error: "Boom", options: { "voice" => "alloy", "speed" => 1.0 })
+    @user.creations.create!(kind: "speech", model_key: "deepinfra-kokoro", prompt: "An older one", status: "failed",
+                            error: "Boom", options: { "voice" => "sarah", "speed" => 1.0 })
 
     get creations_url("speech")
 
@@ -21,10 +21,10 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h1", /Give it a voice/i
     steps = css_select("form p.studio-mono").map(&:text).grep(/\A0\d —/).map(&:squish)
     assert_equal [ "01 — The script", "02 — Voice", "03 — Speed", "04 — Engine the AI model that reads it" ], steps
-    assert_select "[data-speech-studio-target=voiceRowName]", "alloy"
-    assert_select "[data-key=openai-tts-1]" do
+    assert_select "[data-speech-studio-target=voiceRowName]", "heart"
+    assert_select "[data-key=deepinfra-kokoro]" do
       assert_select "input[type=radio][name=?][checked]", "creation[model_key]"
-      assert_select "span", text: "Standard voice · TTS-1"
+      assert_select "span", text: "Standard voice · Kokoro 82M"
       assert_select "span", text: /1 credit per 1,000 characters/
     end
     assert_select "#history-heading", "Your voice-overs"
@@ -54,7 +54,7 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to creations_url("speech")
     assert_equal 2, creation.credits_charged
     assert_equal 8, @user.reload.credits_balance
-    assert_equal({ "voice" => "onyx", "speed" => "1.0" }, creation.options)
+    assert_equal({ "voice" => "michael", "speed" => "1.0" }, creation.options)
     assert_equal "create_speech", @user.credit_transactions.last.reason
   end
 

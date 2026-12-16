@@ -11,7 +11,8 @@ class AudioTrack < ApplicationRecord
   enum :status, { pending: "pending", processing: "processing", ready: "ready", failed: "failed" },
     default: "pending", validate: true
 
-  validates :voice_name, inclusion: { in: Ai::SpeechGenerator::VOICES.keys }, if: :voice?
+  # Only when it changes: tracks made with a voice that has since been replaced stay valid.
+  validates :voice_name, inclusion: { in: Ai::SpeechGenerator::VOICES.keys }, if: -> { voice? && (new_record? || voice_name_changed?) }
   validates :speed, numericality: { greater_than_or_equal_to: 0.85, less_than_or_equal_to: 1.15 }, if: :voice?
   validates :duration_ms, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validates :volume, numericality: { only_integer: true, in: 0..MAX_MUSIC_VOLUME }, if: :music?

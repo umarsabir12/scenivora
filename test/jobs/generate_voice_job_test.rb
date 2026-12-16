@@ -17,7 +17,7 @@ class GenerateVoiceJobTest < ActiveJob::TestCase
       Ai::SpeechGenerator::Result.new(
         audio: "MP3-PART-#{@calls.size}",
         provider: "openai",
-        model: "tts-1",
+        model: "hexgrad/Kokoro-82M",
         characters: text.length,
         cost_usd: BigDecimal("0.001")
       )
@@ -58,7 +58,7 @@ class GenerateVoiceJobTest < ActiveJob::TestCase
     @body = Array.new(260) { |i| "Sentence number #{i} keeps the story moving forward." }.join(" ")
     @script = @project.scripts.create!(body: @body, version: 1)
     @project.script_ready!
-    @track = @project.audio_tracks.create!(kind: "voice", voice_name: "shimmer", speed: 1.1)
+    @track = @project.audio_tracks.create!(kind: "voice", voice_name: "emma", speed: 1.1)
   end
 
   def run_job(speech: FakeSpeech.new, ffmpeg: FakeFfmpeg.new)
@@ -76,7 +76,7 @@ class GenerateVoiceJobTest < ActiveJob::TestCase
 
     assert speech.calls.size > 1, "a long script should need several requests"
     assert speech.calls.all? { |call| call[:text].length <= Ai::SpeechGenerator::MAX_INPUT_CHARACTERS }
-    assert speech.calls.all? { |call| call[:voice] == "shimmer" && call[:speed] == 1.1 }
+    assert speech.calls.all? { |call| call[:voice] == "emma" && call[:speed] == 1.1 }
     assert_equal @body.split, speech.calls.map { |call| call[:text] }.join(" ").split
 
     @track.reload
@@ -104,7 +104,7 @@ class GenerateVoiceJobTest < ActiveJob::TestCase
 
     usage = @project.api_usages.sole
     assert_equal "voice", usage.operation
-    assert_equal "openai", usage.provider
+    assert_equal "deepinfra", usage.provider
     assert_equal speech.calls.sum { |call| call[:text].length }, usage.units
     assert_equal BigDecimal("0.001") * speech.calls.size, usage.cost_usd
   end

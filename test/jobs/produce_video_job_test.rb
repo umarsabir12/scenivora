@@ -210,7 +210,7 @@ end
   end
 
   test "a new storyboard needs a new voice" do
-    track = @project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0, confirmed_at: Time.current)
+    track = @project.create_voice_track!(kind: "voice", voice_name: "sarah", speed: 1.0, confirmed_at: Time.current)
 
     produce
 

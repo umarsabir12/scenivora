@@ -160,15 +160,15 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
   test "create keeps the narrator picked, and an unknown one means the type's" do
     sign_in @user
 
-    post projects_url, params: { project: { prompt: "Why we procrastinate", target_length_minutes: 4, video_type: "explainer", voice_name: "sage" } }
+    post projects_url, params: { project: { prompt: "Why we procrastinate", target_length_minutes: 4, video_type: "explainer", voice_name: "emma" } }
     project = Project.order(:created_at).last
-    assert_equal "sage", project.voice_name
-    assert_equal "sage", project.narrator
+    assert_equal "emma", project.voice_name
+    assert_equal "emma", project.narrator
 
     post projects_url, params: { project: { prompt: "Why we procrastinate", target_length_minutes: 4, video_type: "explainer", voice_name: "robot" } }
     project = Project.order(:created_at).last
     assert_nil project.voice_name
-    assert_equal "coral", project.narrator
+    assert_equal "heart", project.narrator
   end
 
   test "the form groups the drawn looks, offers your own style and both picture modes" do

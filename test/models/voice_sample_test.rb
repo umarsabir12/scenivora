@@ -11,15 +11,15 @@ class VoiceSampleTest < ActiveSupport::TestCase
 
     def call(text:, voice:, speed: 1.0)
       @calls += 1
-      Ai::SpeechGenerator::Result.new(audio: "SAMPLE", provider: "openai", model: "tts-1", characters: text.length, cost_usd: 0)
+      Ai::SpeechGenerator::Result.new(audio: "SAMPLE", provider: "deepinfra", model: "hexgrad/Kokoro-82M", characters: text.length, cost_usd: 0)
     end
   end
 
   test "generates a sample once and reuses it on later requests" do
     generator = CountingGenerator.new
 
-    first = VoiceSample.generate_for("nova", generator: generator)
-    second = VoiceSample.generate_for("nova", generator: generator)
+    first = VoiceSample.generate_for("heart", generator: generator)
+    second = VoiceSample.generate_for("heart", generator: generator)
 
     assert_equal 1, generator.calls
     assert_equal first, second
@@ -30,15 +30,15 @@ class VoiceSampleTest < ActiveSupport::TestCase
   test "keeps one sample per voice" do
     generator = CountingGenerator.new
 
-    VoiceSample.generate_for("nova", generator: generator)
-    VoiceSample.generate_for("echo", generator: generator)
+    VoiceSample.generate_for("heart", generator: generator)
+    VoiceSample.generate_for("fenrir", generator: generator)
 
     assert_equal 2, VoiceSample.count
     assert_equal 2, generator.calls
   end
 
   test "shipped sample files are found by voice name" do
-    assert_equal "/voice_samples/alloy.mp3", VoiceSample.static_url("alloy")
+    assert_equal "/voice_samples/sarah.mp3", VoiceSample.static_url("sarah")
     assert_nil VoiceSample.static_url("not-a-voice")
   end
 

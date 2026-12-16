@@ -10,7 +10,7 @@ class VoiceSamplesControllerTest < ActionDispatch::IntegrationTest
 
     def call(text:, voice:, speed: 1.0)
       @calls += 1
-      Ai::SpeechGenerator::Result.new(audio: "SAMPLE-#{voice}", provider: "openai", model: "tts-1", characters: text.length, cost_usd: 0)
+      Ai::SpeechGenerator::Result.new(audio: "SAMPLE-#{voice}", provider: "deepinfra", model: "hexgrad/Kokoro-82M", characters: text.length, cost_usd: 0)
     end
   end
 
@@ -28,20 +28,20 @@ class VoiceSamplesControllerTest < ActionDispatch::IntegrationTest
     speech = CountingSpeech.new
 
     with_stubbed_new(Ai::SpeechGenerator, speech) do
-      post voice_samples_url(voice_name: "coral"), as: :turbo_stream
-      post voice_samples_url(voice_name: "coral"), as: :turbo_stream
+      post voice_samples_url(voice_name: "bella"), as: :turbo_stream
+      post voice_samples_url(voice_name: "bella"), as: :turbo_stream
     end
 
     assert_response :success
     assert_equal 1, speech.calls
-    assert_equal 1, VoiceSample.where(voice_name: "coral").count
+    assert_equal 1, VoiceSample.where(voice_name: "bella").count
     assert_match "data-autoplay", response.body
     assert_match "data-voice-sample-target=\"player\"", response.body
   end
 
   test "a provider failure shows a message next to the voice" do
     with_stubbed_new(Ai::SpeechGenerator, FailingSpeech.new) do
-      post voice_samples_url(voice_name: "ash"), as: :turbo_stream
+      post voice_samples_url(voice_name: "puck"), as: :turbo_stream
     end
 
     assert_response :success

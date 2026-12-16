@@ -17,7 +17,7 @@ class CreditsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid=credits-page-balance]", text: /#{@user.reload.credits_balance}/
     assert_select "[data-testid=credit-prices] li", text: /AI image.*#{CreditPricing.ai_image}\s+credits/m
     assert_select "[data-testid=credit-prices] li", text: /AI thumbnail/
-    assert_select "[data-testid=credit-prices] li", text: /Standard voice.*TTS-1.*per 1,000 characters/m
+    assert_select "[data-testid=credit-prices] li", text: /Standard voice.*Kokoro 82M.*per 1,000 characters/m
     assert_select "[data-testid=credit-prices] li", text: /Balanced.*Wan 3\.0.*per second · 720p\s+20\s+credits/m
     assert_select "[data-testid=credit-totals]", text: /Spent\s+−#{CreditPricing.ai_image}.*Added\s+\+40/m
     rows = css_select("[data-testid=credit-history] tbody tr").map(&:text)

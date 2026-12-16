@@ -49,7 +49,7 @@ module Media
     # Short the same range is scaled to its shape (fill_ratio?).
     FILL_RATIO_RANGE = (1.45..2.2)
     # The narration's own polish before any mixing: 48 kHz, no rumble under 70 Hz, a gentle
-    # compressor, then a limiter for the few sharp peaks. tts-1 voices arrive near -25 LUFS with
+    # compressor, then a limiter for the few sharp peaks. TTS voices can arrive near -25 LUFS with
     # peaks 24 dB over the average; letting loudnorm alone lift them about 10 dB squashed the voice.
     VOICE_CHAIN = "aresample=48000,highpass=f=70," \
                   "acompressor=threshold=-24dB:ratio=2.5:attack=15:release=200:makeup=6dB," \

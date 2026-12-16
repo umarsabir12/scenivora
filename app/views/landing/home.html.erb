@@ -1,5 +1,5 @@
 <% content_for :title, "Scenivora: AI video, images and voice-overs from one sentence" %>
-<% content_for :description, "Make AI video clips for TikTok, Reels and Shorts, pictures in any style, voice-overs in nine voices, or a whole researched YouTube video, from one sentence." %>
+<% content_for :description, "Make AI video clips for TikTok, Reels and Shorts, pictures in any style, voice-overs in #{Ai::SpeechGenerator::VOICES.size} voices, or a whole researched YouTube video, from one sentence." %>
 <%# The home page: everything Scenivora makes, for any feed. The YouTube page (/youtube, landing#show)
     tells the full YouTube story; this page links to it. Uses only media already made (the clips in
     LandingHelper::CLIPS, the looks' samples, the shipped voice samples) and shows no prices. %>
@@ -27,7 +27,7 @@
       <div class="home-hero-copy">
         <span class="eyebrow">AI studio for video, images and voice</span>
         <h1>One sentence&nbsp;in.<br><em>Video, pictures</em><br>and voice out.</h1>
-        <p class="lede">Clips for TikTok, Reels and Shorts. Pictures in any style. Voice-overs in nine voices. Or a whole researched video for your YouTube channel. Type what you want, and Scenivora makes it.</p>
+        <p class="lede">Clips for TikTok, Reels and Shorts. Pictures in any style. Voice-overs in <%= Ai::SpeechGenerator::VOICES.size %> voices. Or a whole researched video for your YouTube channel. Type what you want, and Scenivora makes it.</p>
         <div class="hero-actions">
           <%= link_to new_user_registration_path, class: "btn btn-primary" do %>Start creating <span aria-hidden="true">→</span><% end %>
           <a class="btn btn-ghost" href="#video">See what it makes</a>
@@ -62,10 +62,10 @@
 
         <div class="show-panel" data-for="voice">
           <div class="show-voice">
-            <%= render "voice_samples/sample", voice_name: "onyx", sample: nil %>
+            <%= render "voice_samples/sample", voice_name: "michael", sample: nil %>
             <div>
               <b>Onyx</b>
-              <span><%= voices["onyx"] %></span>
+              <span><%= voices["michael"] %></span>
               <p>“<%= VoiceSample::SAMPLE_TEXT %>”</p>
             </div>
           </div>
