@@ -49,7 +49,7 @@ module Media
     # Short the same range is scaled to its shape (fill_ratio?).
     FILL_RATIO_RANGE = (1.45..2.2)
     # The narration's own polish before any mixing: 48 kHz, no rumble under 70 Hz, a gentle
-    # compressor, then a limiter for the few sharp peaks. TTS voices can arrive near -25 LUFS with
+    # compressor, then a limiter for the few sharp peaks. Narration arrives at -25 LUFS (Narration) with
     # peaks 24 dB over the average; letting loudnorm alone lift them about 10 dB squashed the voice.
     VOICE_CHAIN = "aresample=48000,highpass=f=70," \
                   "acompressor=threshold=-24dB:ratio=2.5:attack=15:release=200:makeup=6dB," \
@@ -217,6 +217,24 @@ module Media
       ffmpeg!(*inputs, "-filter_complex", "[0:v]#{video.join(",").presence || "null"}[v];#{audio}", "-map", "[v]", "-map", "[a]",
               "-t", format("%.3f", seconds), "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
               "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", output_path, chdir: work_dir)
+      output_path
+    end
+
+    # A narration part with silence before and after it (Narration), as 16-bit WAV so the parts join
+    # without gaps.
+    def pad_audio(input_path, output_path, lead_ms:, tail_ms:)
+      filters = []
+      filters << "adelay=#{lead_ms}:all=1" if lead_ms.positive?
+      filters << "apad=pad_dur=#{tail_ms / 1000.0}" if tail_ms.positive?
+      ffmpeg!("-i", input_path, *([ "-af", filters.join(",") ] if filters.any?), "-c:a", "pcm_s16le", output_path)
+      output_path
+    end
+
+    # The joined narration as one MP3 at 192 kbps, encoded once, with gain_db applied. At 48 kHz, the
+    # final mix's rate: at Kokoro's own 24 kHz, MP3 tops out at 160 kbps.
+    def encode_mp3(input_path, output_path, gain_db: 0.0)
+      ffmpeg!("-i", input_path, *([ "-af", "volume=#{gain_db}dB" ] unless gain_db.zero?), "-ar", "48000",
+              "-c:a", "libmp3lame", "-b:a", "192k", output_path)
       output_path
     end
 

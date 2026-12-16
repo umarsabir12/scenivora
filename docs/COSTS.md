@@ -247,7 +247,12 @@ length, or several hundred scripts with no voice-over.
 
 1. **Set a monthly usage limit** on the OpenAI dashboard (**Settings → Limits**). This is the
    hard stop, and it protects you from a bug that loops.
-2. **Keep the default `tts-1`** unless a sample sounds clearly worse. `tts-1-hd` costs twice as much.
+2. **Each project stops at $0.50** (`Project::COST_CAP_USD`, `PROJECT_COST_CAP_USD` to change it).
+   Before each paid step is queued, what the project has spent plus estimates for the steps still
+   running (`STEP_ESTIMATES_USD`: AI image $0.006, opening clip $0.07, thumbnail $0.02) must stay
+   under it; each step checks again before it runs. A skipped step says so and refunds its credits:
+   AI images and the opening clip leave the scene for the user, and research, script and picture
+   steps stop the run. The voice and YouTube details (under a cent) are never skipped.
 3. **Do not run live tests in a loop.** Use one short script and one short voice sentence to check
    connectivity. That costs under $0.10 in total.
 4. **Use the tests for development.** They never call OpenAI and cost nothing.

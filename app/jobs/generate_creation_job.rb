@@ -33,24 +33,16 @@ class GenerateCreationJob < ApplicationJob
   end
 
   private
-    # Long text is voiced in parts at sentence breaks, then joined into one MP3.
+    # Voiced like a video's narration (Narration: a part per paragraph, pauses, one encode), then
+    # mastered for download.
     def make_speech(creation)
-      chunks = NarrationParts.new(creation.prompt, limit: Ai::SpeechGenerator::MAX_INPUT_CHARACTERS).parts
-      generator = Ai::SpeechGenerator.new
-      results = chunks.map { |chunk| generator.call(text: chunk, voice: creation.voice, speed: creation.speed) }
-
-      creation.api_usages.create!(provider: creation.model.provider, operation: "create_speech",
-                                  units: results.sum(&:characters), cost_usd: results.sum(&:cost_usd))
-
       Dir.mktmpdir("creation-#{creation.id}") do |dir|
-        paths = results.each_with_index.map do |result, index|
-          File.join(dir, format("part-%03d.mp3", index + 1)).tap { |path| File.binwrite(path, result.audio) }
-        end
-        joined = File.join(dir, "joined.mp3")
+        narration = Narration.new(creation.prompt, voice: creation.voice, speed: creation.speed).build(dir)
+        creation.api_usages.create!(provider: creation.model.provider, operation: "create_speech",
+                                    units: narration.characters, cost_usd: narration.cost_usd)
         output = File.join(dir, "speech.mp3")
         ffmpeg = Media::Ffmpeg.new
-        ffmpeg.concat(paths, joined)
-        ffmpeg.master_voice(joined, output)
+        ffmpeg.master_voice(narration.path, output)
 
         File.open(output, "rb") do |io|
           creation.file.attach(io: io, filename: "speech-#{creation.id}.mp3", content_type: "audio/mpeg")

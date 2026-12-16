@@ -4,7 +4,7 @@ class ScenesController < ApplicationController
   before_action :set_project
   # Nothing that changes the storyboard or starts a run while the storyboard is made, the video
   # finished or rendered; Rewrite and Approve also wait for AI images and the opening clip.
-  before_action :refuse_while_working, only: %i[rewrite approve finish create narrator]
+  before_action :refuse_while_working, only: %i[rewrite approve finish create narrator pronunciations]
   before_action :refuse_while_busy, only: %i[rewrite approve]
 
   def show
@@ -62,6 +62,15 @@ class ScenesController < ApplicationController
     redirect_to back, notice: notice
   end
 
+  # The pronunciation list (Pronunciations), from the Voice pop-up. A change makes the next render
+  # voice the narration again (AudioTrack#stale_for?).
+  def pronunciations
+    @project.merge_settings!({ "pronounce" => Pronunciations.parse(params[:pronounce]) })
+    back = params[:return_to] == "render" ? project_render_path(@project) : project_scenes_path(@project)
+    count = @project.pronunciations.size
+    redirect_to back, notice: count.zero? ? "Pronunciations cleared." : "#{count} #{"pronunciation".pluralize(count)} saved. The next render uses them."
+  end
+
   # Writes a new script and storyboard for the same brief (the research is reused).
   def rewrite
     @project.start_production!(resume: true)
@@ -110,6 +119,8 @@ class ScenesController < ApplicationController
     def find_images
       if @project.settings["scenes_searching"]
         redirect_to project_scenes_path(@project), notice: "Already finding images."
+      elsif @project.spent_usd >= Project::COST_CAP_USD
+        redirect_to project_scenes_path(@project), alert: @project.over_budget_message("Finding images")
       else
         mode = params[:image_mode].presence_in(Project::IMAGE_MODES) || @project.image_mode
         @project.merge_settings!({ "scenes_searching" => true, "image_mode" => mode })

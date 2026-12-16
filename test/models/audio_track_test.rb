@@ -75,4 +75,29 @@ class AudioTrackTest < ActiveSupport::TestCase
     script.update!(body: "Edited narration.")
     assert track.stale_for?(script.reload)
   end
+
+  test "a pronunciation change makes the voice stale; tracks made before pronunciations still match" do
+    project = users(:one).projects.create!(prompt: "Grain ships", tone: "documentary", target_length_minutes: 3)
+    script = project.scripts.create!(body: "Abdülmecid sent grain.", version: 1)
+    track = project.audio_tracks.create!(kind: "voice", voice_name: "michael", speed: 1.1, status: :ready, script_digest: script.digest,
+                                         file: { io: StringIO.new("MP3"), filename: "n.mp3", content_type: "audio/mpeg" })
+
+    assert_not track.stale_for?(script)
+
+    project.merge_settings!({ "pronounce" => { "Abdülmecid" => "Abdul-meh-jeed" } })
+    assert track.reload.stale_for?(script)
+
+    track.update!(script_digest: AudioTrack.digest_for(script, project.pronunciations))
+    assert_not track.stale_for?(script)
+  end
+
+  test "speed runs from 0.8 to 1.4" do
+    track = AudioTrack.new(kind: "voice", voice_name: "michael", speed: 1.3)
+    track.validate
+    assert_empty track.errors[:speed]
+
+    track.speed = 1.45
+    track.validate
+    assert_not_empty track.errors[:speed]
+  end
 end

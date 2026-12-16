@@ -191,4 +191,16 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
     with_stubbed_new(Ai::ImageGenerator, generator) { GenerateSceneImageJob.perform_now(@scene.reload, "A gym.", 5) }
     assert_equal "1024x1536", generator.size
   end
+
+  test "a project that has spent its cost cap makes no image and gives the credits back" do
+    @project.api_usages.create!(provider: "openai", operation: "research", units: 1, cost_usd: Project::COST_CAP_USD)
+    generator = FakeGenerator.new
+
+    run_job(generator)
+
+    assert_nil generator.prompts
+    assert_equal "failed", @scene.reload.ai_status
+    assert_match "of its $0.50 limit", @scene.ai_error
+    assert_equal 5, @user.reload.credits_balance
+  end
 end

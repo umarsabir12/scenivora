@@ -55,7 +55,7 @@ class VoicesControllerTest < ActionDispatch::IntegrationTest
     Ai::SpeechGenerator::VOICES.each_key do |name|
       assert_select "input[type=radio][value=?]", name
     end
-    assert_select "input[type=range][min='0.85'][max='1.15']"
+    assert_select "input[type=range][min='0.8'][max='1.4']"
     assert_select "input[type=submit][value='Generate voice']"
     assert_select "[data-controller~=voice-sample] input[type=range][data-voice-sample-target=speed]"
     assert_select "p", text: /Free during early access/

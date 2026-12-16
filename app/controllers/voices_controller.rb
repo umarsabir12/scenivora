@@ -6,7 +6,7 @@ class VoicesController < ApplicationController
   # The Voice step: the narration voices beside the speed rail, with the generated voice
   # (Generate, Confirm, Continue) below.
   def show
-    @track = @project.voice_track || @project.build_voice_track(voice_name: default_voice, speed: 1.0)
+    @track = @project.voice_track || @project.build_voice_track(voice_name: default_voice, speed: @project.default_voice_speed)
     @samples = VoiceSample.where(voice_name: Ai::SpeechGenerator::VOICES.keys).index_by(&:voice_name)
   end
 
@@ -19,7 +19,7 @@ class VoicesController < ApplicationController
     same = track.ready? && !track.stale_for?(@project.latest_script)
     track.assign_attributes(voice_settings)
     track.voice_name ||= default_voice
-    track.speed ||= 1.0
+    track.speed ||= @project.default_voice_speed
     if same && !track.changed? && params[:again] != "1"
       return redirect_to(project_voice_path(@project), notice: "This voice is already made from this script, with this voice and speed.")
     end

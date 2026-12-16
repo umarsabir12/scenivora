@@ -20,7 +20,7 @@
         <div class="flex w-full max-w-xs items-center gap-3 sm:w-72">
           <label for="audio_track_speed" class="studio-mono shrink-0 text-[11px] uppercase tracking-[.18em] text-zinc-500">Speed</label>
           <%= range_field_tag "audio_track[speed]", (@track.speed || 1.0), id: "audio_track_speed", form: "voice_form",
-                min: 0.85, max: 1.15, step: 0.05, class: "min-w-0 flex-1 cursor-pointer accent-[#f4b545]",
+                min: AudioTrack::SPEED_RANGE.min, max: AudioTrack::SPEED_RANGE.max, step: 0.05, class: "min-w-0 flex-1 cursor-pointer accent-[#f4b545]",
                 data: { range_output_target: "input", voice_sample_target: "speed", action: "input->range-output#update input->voice-sample#speed" } %>
           <output data-range-output-target="output" class="studio-display w-14 shrink-0 text-right text-2xl font-extrabold leading-none text-[#f4b545]"><%= format("%.2f", @track.speed || 1.0) %>x</output>
         </div>

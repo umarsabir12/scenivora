@@ -25,6 +25,14 @@ class ScriptWriter
     - Name a thing in full the first time, then call it something short ("the upgraded 4-bedroom
       house", then "the new house"); never repeat a long name word for word.
     - Match the requested tone.
+
+    Written to be heard (a synthetic voice reads every character as written):
+    - One idea per sentence. Long sentences make the voice go flat.
+    - Write numbers and years as they are spoken: "eighteen forty-seven", "two hundred thousand",
+      "one in six". Never digits, symbols or abbreviations ("c.", "approx.", "%%", "&").
+    - A question or a cliffhanger now and then ("So how much arrived?"): the voice lifts on a
+      question mark. Commas and full stops set the rhythm; a dash gives a short pause.
+    - Straight apostrophes and plain letters in names.
   PROMPT
 
   RESEARCH_RULES = <<~PROMPT.freeze

@@ -10,8 +10,20 @@ class Project < ApplicationRecord
   TARGET_LENGTH_MINUTES = (3..10).freeze
   # Narration speed at 1x, which the script's length is sized with.
   WORDS_PER_MINUTE = 155
+  # The most one project may spend on AI providers (its ApiUsage), in dollars (PROJECT_COST_CAP_USD
+  # to change it). A paid step that would go over it is skipped and says so (OverBudget). The voice
+  # and YouTube details are left out: under a cent, and the video can't be finished without them.
+  COST_CAP_USD = BigDecimal(ENV.fetch("PROJECT_COST_CAP_USD", "0.50"))
+  # What a queued step will cost, held back while it runs so a batch of them can't overshoot the cap.
+  # Measured (docs/COSTS.md): an AI image and its check about $0.0026, twice that when it's remade; the
+  # opening clip $0.0625 with its prompt and check; a thumbnail is one image (up to $0.013 on OpenAI).
+  STEP_ESTIMATES_USD = { ai_image: "0.006", opening_clip: "0.07", thumbnail: "0.02" }.transform_values { |usd| BigDecimal(usd) }.freeze
   SCENES_APPROVED_STATUSES = %w[scenes_ready media_ready rendering rendered].freeze
   MEDIA_READY_STATUSES = %w[media_ready rendering rendered].freeze
+
+  # A paid step skipped because the project reached COST_CAP_USD. An Ai::Error, so the jobs' own
+  # failure paths refund its credits and show the message.
+  class OverBudget < Ai::Error; end
 
   belongs_to :user
   has_many :scripts, -> { order(:version) }, dependent: :destroy, inverse_of: :project
@@ -286,12 +298,15 @@ class Project < ApplicationRecord
     return "No opening clip: the opening scene involves a revered figure." unless first.depiction == "normal"
 
     seconds, quality, credits = self.class.hook_format(engine, ((first.duration_ms + HOOK_MARGIN_MS) / 1000.0).ceil)
+    reserve_budget!(:opening_clip, "The opening clip")
     user.charge_credits!(credits, reason: "ai_hook", project: self)
     merge_settings!({ "hook" => { "status" => "generating", "credits" => credits } })
     GenerateHookJob.perform_later(self, engine.key, seconds, quality, credits)
     nil
   rescue User::InsufficientCredits
     "No opening clip: not enough credits."
+  rescue OverBudget => e
+    e.message
   end
 
   # Charges for and queues the AI thumbnail (progress in settings["thumbnail"]). Returns a note when
@@ -300,12 +315,15 @@ class Project < ApplicationRecord
     return unless ai_thumbnail?
 
     credits = CreditPricing.ai_image
+    reserve_budget!(:thumbnail, "The AI thumbnail")
     user.charge_credits!(credits, reason: "ai_thumbnail", project: self)
     merge_settings!({ "thumbnail" => { "status" => "generating" } })
     GenerateThumbnailJob.perform_later(self, credits)
     nil
   rescue User::InsufficientCredits
     "No AI thumbnail: not enough credits."
+  rescue OverBudget => e
+    e.message
   end
 
   # Captions are burned into the video unless the user turned them off.
@@ -561,9 +579,49 @@ class Project < ApplicationRecord
     short? ? "portrait" : "landscape"
   end
 
-  # The reading speed of the voice that will narrate.
+  # The reading speed of the narration.
   def words_per_minute
     WORDS_PER_MINUTE
+  end
+
+  # The speed a new narration starts at: Shorts read faster.
+  def default_voice_speed
+    short? ? Ai::SpeechGenerator::SHORT_SPEED : Ai::SpeechGenerator::LONG_SPEED
+  end
+
+  # What the project has spent on AI providers so far, in dollars.
+  def spent_usd
+    api_usages.sum(:cost_usd)
+  end
+
+  # Estimates for the paid steps queued and not finished yet.
+  def committed_usd
+    images = scenes.where(ai_status: "generating").count * STEP_ESTIMATES_USD[:ai_image]
+    clip = settings.dig("hook", "status") == "generating" ? STEP_ESTIMATES_USD[:opening_clip] : 0
+    thumbnail = settings.dig("thumbnail", "status") == "generating" ? STEP_ESTIMATES_USD[:thumbnail] : 0
+    images + clip + thumbnail
+  end
+
+  # Before queuing a paid step (a key of STEP_ESTIMATES_USD): raises OverBudget when what's spent,
+  # what's queued and this step's estimate would pass the cap.
+  def reserve_budget!(step, what)
+    return if spent_usd + committed_usd + STEP_ESTIMATES_USD.fetch(step) <= COST_CAP_USD
+
+    raise OverBudget, over_budget_message(what)
+  end
+
+  # Before a paid step runs: raises OverBudget once the project has spent its cap.
+  def check_budget!(what)
+    raise OverBudget, over_budget_message(what) if spent_usd >= COST_CAP_USD
+  end
+
+  def over_budget_message(what)
+    format("%s skipped: this video has spent $%.2f of its $%.2f limit.", what, spent_usd, COST_CAP_USD)
+  end
+
+  # Words the voice says wrong => how to spell them for it (Pronunciations).
+  def pronunciations
+    settings["pronounce"].is_a?(Hash) ? settings["pronounce"] : {}
   end
 
   # The narrator picked on New project, or nil to use the video type's (VideoType#voice).
@@ -585,6 +643,12 @@ class Project < ApplicationRecord
   # was made: the next render makes the narration again first (FinishVideoJob#narrate).
   def voice_change_pending?
     storyboard? && voice_track&.ready? && voice_track.voice_name != narrator
+  end
+
+  # The narration must be made again before the next render: a new narrator, or a script or
+  # pronunciation change since it was made.
+  def narration_outdated?
+    voice_change_pending? || (storyboard? && voice_track&.ready? && voice_track.stale_for?(latest_script))
   end
 
   # Why Publish can't open yet: a video rendered before the storyboard changed is out of date.

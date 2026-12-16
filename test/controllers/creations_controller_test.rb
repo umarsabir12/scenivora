@@ -21,7 +21,7 @@ class CreationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h1", /Give it a voice/i
     steps = css_select("form p.studio-mono").map(&:text).grep(/\A0\d —/).map(&:squish)
     assert_equal [ "01 — The script", "02 — Voice", "03 — Speed", "04 — Engine the AI model that reads it" ], steps
-    assert_select "[data-speech-studio-target=voiceRowName]", "heart"
+    assert_select "[data-speech-studio-target=voiceRowName]", "michael"
     assert_select "[data-key=deepinfra-kokoro]" do
       assert_select "input[type=radio][name=?][checked]", "creation[model_key]"
       assert_select "span", text: "Standard voice · Kokoro 82M"

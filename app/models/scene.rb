@@ -156,7 +156,7 @@ class Scene < ApplicationRecord
   end
 
   # Charges the user and queues an AI image. Returns false when one is already being generated.
-  # Raises User::InsufficientCredits when the balance is too low. The credits are kept on the scene
+  # Raises User::InsufficientCredits when the balance is too low, Project::OverBudget at the cost cap. The credits are kept on the scene
   # (ai_credits) until the image is made: whoever moves it off "generating" gives them back once, the
   # job when the image fails, or deleting the scene (refund_ai_image).
   def start_ai_image!(user, prompt, look: nil)
@@ -165,6 +165,7 @@ class Scene < ApplicationRecord
       lock!
       next false if ai_generating?
 
+      project.reserve_budget!(:ai_image, "This AI image")
       user.charge_credits!(cost, reason: "ai_image", project: project)
       update!(ai_status: "generating", ai_error: nil, ai_credits: cost)
       true

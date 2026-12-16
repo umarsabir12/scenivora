@@ -8,6 +8,9 @@ module Captions
   # and up to 2.7 s behind the voice: each part ends in 0.2 to 0.9 s of silence, and the voice pauses
   # at every comma and full stop.
   #
+  # A part with the voice's own word timings ("words", from Narration) uses them as they are, so the
+  # captions follow the voice word for word; the estimates are the fallback.
+  #
   # Voice tracks made before part timings existed have none; their words are spread across the
   # whole narration instead, which is approximate.
   class WordTimings
@@ -53,6 +56,11 @@ module Captions
       end
 
       def part_words(part)
+        spoken = Array(part["words"])
+        if spoken.any?
+          return spoken.map { |text, from, to| Word.new(text: text.to_s, start_ms: from.to_i, end_ms: to.to_i) }
+        end
+
         words = part["text"].to_s.split
         start_ms, end_ms = part["start_ms"].to_i, part["end_ms"].to_i
         pauses = Array(part["pauses"]).map { |from, to| [ from.to_i, to.to_i ] }.sort

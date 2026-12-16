@@ -10,7 +10,7 @@ class GenerateVoiceJobTest < ActiveJob::TestCase
       @error = error
     end
 
-    def call(text:, voice:, speed:)
+    def call(text:, voice:, speed:, **)
       raise @error if @error
 
       @calls << { text: text, voice: voice, speed: speed }
@@ -35,6 +35,18 @@ class GenerateVoiceJobTest < ActiveJob::TestCase
       File.binwrite(output_path, @joined_parts.join)
       output_path
     end
+
+    def pad_audio(input_path, output_path, **)
+      FileUtils.cp(input_path, output_path)
+      output_path
+    end
+
+    def encode_mp3(input_path, output_path, **)
+      FileUtils.cp(input_path, output_path)
+      output_path
+    end
+
+    def loudness(_path) = -25.0
 
     def duration_ms(_path)
       DURATION_MS

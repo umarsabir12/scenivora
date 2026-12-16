@@ -14,6 +14,7 @@ class GenerateSceneImageJob < ApplicationJob
   # look: the look picked for this one scene, or nil for the video's.
   def perform(scene, prompt, credits_charged, look = nil)
     project = scene.project
+    project.check_budget!("This AI image")
     style = scene.ai_style(look)
     selected_before = scene.selected_image
     result, problem = checked_picture(project, scene, prompt, style)

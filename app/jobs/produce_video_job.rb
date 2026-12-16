@@ -20,17 +20,17 @@ class ProduceVideoJob < ApplicationJob
     project.time_step!("to_storyboard") do
       advance(project, "writing")
       if project.media_first?
-        step(project, run, "research") { ScriptWriter.new.research(project) }
-        step(project, run, "catalog") { project.time_step!("catalog") { PictureCatalog.new.build(project) } }
+        step(project, run, "research") { paid(project, "Research") { ScriptWriter.new.research(project) } }
+        step(project, run, "catalog") { paid(project, "The picture catalog") { project.time_step!("catalog") { PictureCatalog.new.build(project) } } }
       else
         project.merge_settings!(remove: %w[catalog catalog_key])
       end
-      step(project, run, "script") { ScriptWriter.new.write(project) }
-      step(project, run, "scenes") { build_storyboard(project) }
+      step(project, run, "script") { paid(project, "The script") { ScriptWriter.new.write(project) } }
+      step(project, run, "scenes") { paid(project, "The storyboard") { build_storyboard(project) } }
 
       advance(project, "pictures")
-      step(project, run, "shots") { project.time_step!("shots") { PictureCatalog.new.assign(project) } } if project.media_first?
-      FindSceneImagesJob.perform_now(project)
+      step(project, run, "shots") { paid(project, "Picking pictures") { project.time_step!("shots") { PictureCatalog.new.assign(project) } } } if project.media_first?
+      paid(project, "Finding pictures") { FindSceneImagesJob.perform_now(project) }
 
       advance(project, "ai_images")
       write_period_look(project)
@@ -43,7 +43,11 @@ class ProduceVideoJob < ApplicationJob
     end
   rescue StandardError => e
     Rails.logger.error("Creating the video failed for project #{project.id}: #{e.class}: #{e.message}")
-    error = e.is_a?(Ai::OutOfCredits) ? OUT_OF_CREDITS : FAILED
+    error = case e
+    when Ai::OutOfCredits then OUT_OF_CREDITS
+    when Project::OverBudget then e.message
+    else FAILED
+    end
     # The step it stopped at, so the storyboard can show what was finished and what wasn't.
     failed_at = project.production_step.presence_in(Project::PRODUCTION_STEPS)
     project.merge_settings!({ "production" => { "step" => "failed", "error" => error, "failed_at" => failed_at }.compact })
@@ -71,6 +75,12 @@ class ProduceVideoJob < ApplicationJob
         project.update!(settings: project.settings.merge("production_run" => current.merge("done" => Array(current["done"]) | [ name ])))
       end
       result
+    end
+
+    # A paid step runs only while the project is under its cost cap (Project#check_budget!).
+    def paid(project, what)
+      project.check_budget!(what)
+      yield
     end
 
     def advance(project, step)
@@ -147,11 +157,11 @@ class ProduceVideoJob < ApplicationJob
       first = project.scenes.first
       first.start_ai_image!(project.user, first.suggested_ai_prompt) if note && first&.ai_suggested? && !first.ai_generating?
       note
-    rescue User::InsufficientCredits
+    rescue User::InsufficientCredits, Project::OverBudget
       note
     end
 
-    # AI images for every scene no real picture fits, in order, while the user's credits last (no cap:
+    # AI images for every scene no real picture fits, in order, while the user's credits last and under the project's cost cap (no other cap:
     # on Runware an image costs us about $0.001). Scene 1 is skipped when an AI video hook will
     # replace it. Returns a note for the user when some were left for later.
     def start_ai_images(project)
@@ -159,9 +169,13 @@ class ProduceVideoJob < ApplicationJob
       waiting = scenes.select(&:ai_suggested?)
       waiting -= [ scenes.first ] if scenes.first&.depiction == "normal"
       started = 0
+      reason = "not enough credits"
       waiting.each do |scene|
         started += 1 if scene.start_ai_image!(project.user, scene.suggested_ai_prompt)
       rescue User::InsufficientCredits
+        break
+      rescue Project::OverBudget
+        reason = format("the video reached its $%.2f limit", Project::COST_CAP_USD)
         break
       end
 
@@ -169,6 +183,6 @@ class ProduceVideoJob < ApplicationJob
       return if left.zero?
 
       verb = left == 1 ? "still needs" : "still need"
-      "#{ActionController::Base.helpers.pluralize(left, "scene")} #{verb} an AI image (not enough credits)."
+      "#{ActionController::Base.helpers.pluralize(left, "scene")} #{verb} an AI image (#{reason})."
     end
 end

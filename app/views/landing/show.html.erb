@@ -231,7 +231,7 @@
           <%# What each studio offers, not its price: the landing page shows no prices (see Pricing). %>
           <% facts = { "video" => "#{CreationModels.for("video").size} engines · up to #{CreationModels.for("video").flat_map { |m| m.qualities }.map(&:to_i).max}p",
                        "image" => "#{Ai::ImageGenerator::LOOKS.size} looks · 3 shapes",
-                       "speech" => "#{Ai::SpeechGenerator::VOICES.size} narrators · 0.85x to 1.15x" } %>
+                       "speech" => "#{Ai::SpeechGenerator::VOICES.size} narrators · #{AudioTrack::SPEED_RANGE.min}x to #{AudioTrack::SPEED_RANGE.max}x" } %>
           <article class="studio-card">
             <h3><%= CreationsController::TITLES.fetch(kind) %></h3>
             <p><%= text %></p>

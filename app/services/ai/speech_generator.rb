@@ -9,22 +9,36 @@ module Ai
   class SpeechGenerator
     Error = Ai::Error
 
-    Result = Data.define(:audio, :provider, :model, :characters, :cost_usd)
+    # words: [[text, start_ms, end_ms], ...] as spoken, when timestamps were asked for.
+    Result = Data.define(:audio, :provider, :model, :characters, :cost_usd, :words) do
+      def initialize(words: nil, **rest) = super
+    end
 
     PROVIDER = "deepinfra".freeze
     MODEL = "hexgrad/Kokoro-82M".freeze
     URL = "https://api.deepinfra.com/v1/inference".freeze
-    # The schema allows 10,000; shorter parts keep the captions' timing closer to the voice.
-    MAX_INPUT_CHARACTERS = 4096
+    # The schema allows 10,000, but one paragraph per request reads more naturally and gets its own
+    # timing (the voice guide, docs/VOICE.md): a longer paragraph is split at sentences.
+    MAX_INPUT_CHARACTERS = 1_000
     SPEED_RANGE = (0.25..4.0).freeze
+    # The narration speed a video starts with: 1.1 for long videos, 1.3 for Shorts (the guide; our
+    # Shorts pipeline settled on 1.35 after "still too slow").
+    LONG_SPEED = 1.1
+    SHORT_SPEED = 1.3
     # USD per one million input characters (deepinfra.com, 2026-12-17), for when a reply leaves out
     # its cost.
     PRICE_PER_MILLION_CHARACTERS = 0.99
 
-    # Voice name => what the picker says about it: every English voice Kokoro has, best first by the
-    # model's own grades (huggingface.co/hexgrad/Kokoro-82M, VOICES.md). Its other 26 voices are for
-    # other languages and mispronounce English.
+    # Voice name => what the picker says about it. The voice guide's five (tested against tts-1 on the
+    # same script) come first, then every other English voice Kokoro has, best first by the model's
+    # own grades (huggingface.co/hexgrad/Kokoro-82M, VOICES.md). Its other 26 voices are for other
+    # languages and mispronounce English.
     VOICES = {
+      "michael" => "American man, calm and warm · history documentaries",
+      "fenrir" => "American man, deeper and dramatic · tension, war, mystery",
+      "george" => "British narrator · UK topics, classic documentary",
+      "puck" => "American man, energetic · Shorts",
+      "onyx" => "American man, deep",
       "heart" => "American woman · grade A",
       "bella" => "American woman · grade A-",
       "nicole" => "American woman · grade B-",
@@ -32,14 +46,10 @@ module Ai
       "aoede" => "American woman · grade C+",
       "kore" => "American woman · grade C+",
       "sarah" => "American woman · grade C+",
-      "fenrir" => "American man · grade C+",
-      "michael" => "American man · grade C+",
-      "puck" => "American man · grade C+",
       "alloy" => "American woman · grade C",
       "nova" => "American woman · grade C",
       "isabella" => "British woman · grade C",
       "fable" => "British man · grade C",
-      "george" => "British man · grade C",
       "sky" => "American woman · grade C-",
       "lewis" => "British man · grade D+",
       "jessica" => "American woman · grade D",
@@ -47,7 +57,6 @@ module Ai
       "echo" => "American man · grade D",
       "eric" => "American man · grade D",
       "liam" => "American man · grade D",
-      "onyx" => "American man · grade D",
       "alice" => "British woman · grade D",
       "lily" => "British woman · grade D",
       "daniel" => "British man · grade D",
@@ -98,11 +107,15 @@ module Ai
       @client = client || Http.new
     end
 
-    def call(text:, voice:, speed: 1.0)
+    # format: "wav" for narration that's joined and encoded once (Narration), "mp3" for a single
+    # clip. timestamps: true returns each spoken word's start and end.
+    def call(text:, voice:, speed: 1.0, format: "mp3", timestamps: false)
       name = self.class.current_voice(voice) || raise(Error, "Unknown voice: #{voice}")
       raise Error, "Text is #{text.length} characters; the limit is #{MAX_INPUT_CHARACTERS}" if text.length > MAX_INPUT_CHARACTERS
 
-      status, body = @client.post(MODEL, { text: text, preset_voice: [ PRESETS.fetch(name) ], speed: speed, output_format: "mp3" })
+      request = { text: text, preset_voice: [ PRESETS.fetch(name) ], speed: speed, output_format: format }
+      request[:return_timestamps] = true if timestamps
+      status, body = @client.post(MODEL, request)
       raise_error(status, body) unless status == 200
 
       # Binary fields come back as base64, with or without a data: prefix.
@@ -111,10 +124,16 @@ module Ai
 
       cost = body.dig("inference_status", "cost") || (text.length * PRICE_PER_MILLION_CHARACTERS / 1_000_000)
       Result.new(audio: Base64.decode64(audio), provider: PROVIDER, model: MODEL, characters: text.length,
-                 cost_usd: cost.to_d.round(6))
+                 cost_usd: cost.to_d.round(6), words: (words(body) if timestamps))
     end
 
     private
+      def words(body)
+        Array(body["words"]).filter_map do |word|
+          [ word["text"].to_s, (word["start"].to_f * 1000).round, (word["end"].to_f * 1000).round ] if word.is_a?(Hash)
+        end
+      end
+
       def raise_error(status, body)
         detail = body.is_a?(Hash) ? body["detail"] : nil
         detail = detail["error"] if detail.is_a?(Hash)

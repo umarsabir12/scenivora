@@ -82,6 +82,7 @@ Rails.application.routes.draw do
       post :approve
       post :finish
       patch :narrator
+      patch :pronunciations
       post :rewrite
     end
     resource :music, only: %i[show create update destroy], controller: "music" do

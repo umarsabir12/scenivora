@@ -3,7 +3,7 @@
 class Creation < ApplicationRecord
   MAX_SPEECH_CHARACTERS = 10_000
   MAX_IMAGE_PROMPT = 1_000
-  SPEED_RANGE = (0.75..1.25).freeze
+  SPEED_RANGE = (0.75..1.4).freeze
   # Styles the image and video tools offer; the generators add their safety rules (no text or logos).
   # Real people may be shown (GenerateCreationJob::STUDIO_REAL_PEOPLE).
   IMAGE_STYLES = Ai::ImageGenerator::LOOKS

@@ -6,6 +6,7 @@ class GenerateThumbnailJob < ApplicationJob
   around_perform { |job, run| job.arguments.first.time_step!("thumbnail", &run) }
 
   def perform(project, credits)
+    project.check_budget!("The AI thumbnail")
     first = project.scenes.first
     title = project.yt_title.presence || project.title
     prompt = "A striking YouTube thumbnail for a documentary titled \"#{title}\": one bold, dramatic focal point, " \

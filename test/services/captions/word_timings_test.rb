@@ -16,6 +16,15 @@ class Captions::WordTimingsTest < ActiveSupport::TestCase
     assert_not Captions::WordTimings.new(track, nil).approximate?
   end
 
+  test "a part with the voice's own word timings uses them as they are, the rest are estimated" do
+    track = Track.new([ { "text" => "Hi there", "start_ms" => 0, "end_ms" => 1_000, "words" => [ [ "Hi", 150, 300 ], [ "there", 420, 800 ] ] },
+                        { "text" => "Extraordinary", "start_ms" => 1_000, "end_ms" => 3_000 } ], 3_000)
+
+    words = Captions::WordTimings.new(track, nil).words
+
+    assert_equal [ [ "Hi", 150, 300 ], [ "there", 420, 800 ], [ "Extraordinary", 1_000, 3_000 ] ], words.map { [ _1.text, _1.start_ms, _1.end_ms ] }
+  end
+
   test "with measured pauses, words fill only the speech, and each pause falls after its clause" do
     # 0.3 s of silence before the speech, a pause after the comma, and 0.6 s of silence at the end.
     part = { "text" => "First words, then the rest.", "start_ms" => 0, "end_ms" => 4_000,

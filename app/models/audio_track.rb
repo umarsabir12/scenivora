@@ -13,7 +13,9 @@ class AudioTrack < ApplicationRecord
 
   # Only when it changes: tracks made with a voice that has since been replaced stay valid.
   validates :voice_name, inclusion: { in: Ai::SpeechGenerator::VOICES.keys }, if: -> { voice? && (new_record? || voice_name_changed?) }
-  validates :speed, numericality: { greater_than_or_equal_to: 0.85, less_than_or_equal_to: 1.15 }, if: :voice?
+  # 0.8 to 1.4: Shorts read at 1.3 (Ai::SpeechGenerator::SHORT_SPEED).
+  SPEED_RANGE = (0.8..1.4).freeze
+  validates :speed, numericality: { greater_than_or_equal_to: SPEED_RANGE.min, less_than_or_equal_to: SPEED_RANGE.max }, if: :voice?
   validates :duration_ms, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validates :volume, numericality: { only_integer: true, in: 0..MAX_MUSIC_VOLUME }, if: :music?
   validates :title, presence: true, if: :music?
@@ -24,9 +26,17 @@ class AudioTrack < ApplicationRecord
     confirmed_at.present?
   end
 
-  # True when the script was edited after this track was generated.
+  # What a voice was made from: the script, and the project's pronunciations when it has any (so
+  # tracks made before them keep matching).
+  def self.digest_for(script, pronounce)
+    return script.digest if pronounce.blank?
+
+    Digest::SHA256.hexdigest([ script.digest, pronounce.sort ].to_json)
+  end
+
+  # True when the script or the pronunciations changed after this track was generated.
   def stale_for?(script)
-    ready? && script.present? && script_digest != script.digest
+    ready? && script.present? && script_digest != self.class.digest_for(script, project.pronunciations)
   end
 
   private

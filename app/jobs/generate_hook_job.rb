@@ -13,6 +13,8 @@ class GenerateHookJob < ApplicationJob
     engine = CreationModels.find_video(engine_key)
     raise Ai::Error, "Unknown video engine #{engine_key}" unless scene && engine
 
+    project.check_budget!("The opening clip")
+
     selected_before = scene.selected_image
 
     idea = scene.suggested_ai_prompt
@@ -57,6 +59,8 @@ class GenerateHookJob < ApplicationJob
       first.start_ai_image!(project.user.reload, first.suggested_ai_prompt)
     rescue User::InsufficientCredits
       first.update!(media_note: "Scene 1 still needs a picture: not enough credits for its AI image.")
+    rescue Project::OverBudget => e
+      first.update!(media_note: "Scene 1 still needs a picture. #{e.message}")
     end
 
     # A frame from the middle of the clip, or nil when ffmpeg can't read one (the clip is then used unchecked).

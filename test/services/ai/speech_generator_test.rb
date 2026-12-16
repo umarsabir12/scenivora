@@ -44,6 +44,16 @@ class Ai::SpeechGeneratorTest < ActiveSupport::TestCase
     assert_equal({ text: "Hello.", preset_voice: [ "bm_george" ], speed: 0.9, output_format: "mp3" }, client.body)
   end
 
+  test "asks for timestamps and returns each word's start and end in milliseconds" do
+    client = FakeClient.new(response: { "audio" => Base64.strict_encode64("WAV"),
+                                        "words" => [ { "id" => 0, "text" => "Hello", "start" => 0.1, "end" => 0.42 } ] })
+
+    result = Ai::SpeechGenerator.new(client: client).call(text: "Hello", voice: "michael", format: "wav", timestamps: true)
+
+    assert_equal({ text: "Hello", preset_voice: [ "am_michael" ], speed: 1.0, output_format: "wav", return_timestamps: true }, client.body)
+    assert_equal [ [ "Hello", 100, 420 ] ], result.words
+  end
+
   test "reads an older project's OpenAI voice with its replacement" do
     client = FakeClient.new
 
@@ -53,7 +63,7 @@ class Ai::SpeechGeneratorTest < ActiveSupport::TestCase
   end
 
   test "every voice has a preset and every replacement is a voice" do
-    assert_equal Ai::SpeechGenerator::VOICES.keys, Ai::SpeechGenerator::PRESETS.keys
+    assert_equal Ai::SpeechGenerator::VOICES.keys.sort, Ai::SpeechGenerator::PRESETS.keys.sort
     assert_empty Ai::SpeechGenerator::REPLACED_VOICES.values - Ai::SpeechGenerator::VOICES.keys
   end
 

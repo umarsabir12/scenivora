@@ -24,8 +24,8 @@ class RendersController < ApplicationController
       redirect_to project_render_path(@project), alert: "The music track could not be prepared. Choose another, or remove it."
     elsif track && !track.ready?
       redirect_to project_render_path(@project), alert: "Wait until the music track is ready, or remove it."
-    elsif @project.voice_change_pending?
-      # A new narrator: "Finish my video" makes the narration in it, re-times the scenes, keeps the
+    elsif @project.narration_outdated?
+      # A new narrator (or new pronunciations): "Finish my video" makes the narration in it, re-times the scenes, keeps the
       # chosen music and renders. Its progress shows on the storyboard.
       @project.merge_settings!({ "captions" => render_captions?, "finish" => { "step" => "voice" } })
       FinishVideoJob.perform_later(@project)

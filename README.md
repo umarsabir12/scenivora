@@ -253,7 +253,7 @@ the page shows "Generating..." or "Starting..." until it starts.
    Scene times are estimated from the words until the voice is made.
 4. **Voice.** A card per voice with a play button for its sample (`voice_sample_controller.js`,
    which plays it at the chosen speed and moves the card's waveform; a voice with no sample yet
-   shows **Play**, which makes one and plays it). The speed slider (0.85x to 1.15x) sits in the
+   shows **Play**, which makes one and plays it). The speed slider (0.8x to 1.4x; a new narration starts at 1.1x, a Short's at 1.3x) sits in the
    narrator panel. The narration is free during early access. Pick a voice and click
    **Generate voice**. The narration is voiced one scene at a
    time, with live progress ("Generating part 2 of 30..."). **Confirm voice** times every scene
@@ -1025,17 +1025,21 @@ step headings are in `StudioHelper`.
 - A `Creation` row holds the tool, model, prompt, options (voice, speed; style, size; style, shape,
   duration, resolution, sound), status, the file and, for a video, its `input_image`.
   `Creation.start!` charges the credits and queues `GenerateCreationJob`, which refunds them if it
-  fails. Speech: up to 10,000 characters, voiced in parts with `NarrationParts`, joined with
-  ffmpeg into one MP3. Image: one `Ai::ImageGenerator` call, saved as a PNG. Video: one
+  fails. Speech: up to 10,000 characters, voiced like a video's narration (`Narration`)
+  and mastered to one MP3. Image: one `Ai::ImageGenerator` call, saved as a PNG. Video: one
   `Ai::VideoGenerator` call, saved as an MP4. The real cost goes to `ApiUsage` against the creation
   (`create_speech`, `create_image`, `create_video`).
 
 ### Captions (SRT)
 
-Voice generation makes one speech request per paragraph (`NarrationParts`; a paragraph over the
-4,096-character limit is split at sentences) and measures each part with ffprobe. The track stores
+Voice generation makes one speech request per paragraph (`NarrationParts`; a paragraph over
+1,000 characters is split at sentences) and measures each part with ffprobe. The track stores
 each part's text, start and end (`audio_tracks.timings`), scaled to the joined file's length.
 TTS is billed per character, so this costs the same as before.
+
+Kokoro returns each spoken word's start and end. When a part's words pair up one to one with the
+script's, the part keeps them (`"words"`, under the script's own spelling) and the captions use
+them as they are. The estimates below are the fallback.
 
 The joined narration's pauses are measured too (`Media::Ffmpeg#silences`, ffmpeg `silencedetect` at
 -35 dB, 150 ms or longer, free) and kept with each part (`"pauses"`); a voice made before this gets
@@ -1058,11 +1062,17 @@ The same word timings drive the burned-in captions (see Render).
 voice the project's narrator (`voice_name`, so Finish my video keeps it instead of making it again in the
 storyboard pop-up's voice) and enqueues `GenerateVoiceJob`. The job:
 
-1. Splits the latest script into chunks of at most 4,096 characters, breaking only at sentence
-   boundaries (`NarrationChunker`).
-2. Synthesizes each chunk through `Ai::SpeechGenerator`, broadcasting "Generating part N of M...".
-3. Joins the MP3 parts with ffmpeg without re-encoding (`Media::Ffmpeg#concat`) and reads the
-   duration with ffprobe.
+1. Builds the narration with `Narration`, as the voice guide says (`docs/VOICE.md`):
+   - one request per paragraph, as WAV with word timestamps, through `Ai::SpeechGenerator`
+     ("Generating part N of M...");
+   - the project's pronunciations (`settings["pronounce"]`, set in the Voice pop-up) replace
+     whole words in the text sent, never in the script or captions;
+   - silence around each part: 0.15 s before the first, 0.45 s after a paragraph, 0.6 s after a
+     question or a line of 8 words or fewer, 0.8 s at the end, counted in the part's timing;
+   - the WAV parts joined, brought to -25 LUFS and encoded to MP3 once, at 192 kbps.
+2. Measures the narration's pauses, for parts without the voice's word timings.
+3. Stores the parts' timings; the track's digest covers the script and the pronunciations, so a
+   change to either makes the next render voice it again (`Project#narration_outdated?`).
 4. Attaches the MP3 (replacing any earlier file), sets the track `ready`, the project
    `voice_ready`, and `settings["ai_voice"]`, and records an `ApiUsage` row.
 
@@ -1073,6 +1083,16 @@ Voice samples are shipped as files in `public/voice_samples/`, so previews make 
 They were generated once with `bin/rails voice_samples:generate`, which skips voices that already
 have a file. Run it again after adding a voice. Previews play at the chosen speed in the browser,
 so moving the slider costs nothing. The final narration sends the voice and `speed` to DeepInfra.
+
+### Cost cap
+
+Each project may spend $0.50 on AI providers (`Project::COST_CAP_USD`, from `PROJECT_COST_CAP_USD`).
+`Project#reserve_budget!` runs before an AI image, the opening clip or the AI thumbnail is queued
+(spent plus the estimates of queued work, `STEP_ESTIMATES_USD`), and `Project#check_budget!` before
+each paid step runs (research, picture catalog, script, storyboard, picture search, and each queued
+job). Either raises `Project::OverBudget`, an `Ai::Error`, so the step fails the usual way, refunds
+its credits and shows "… skipped: this video has spent $0.49 of its $0.50 limit." The voice and
+YouTube details are never skipped. See `docs/COSTS.md`.
 
 ### Provider boundary
 

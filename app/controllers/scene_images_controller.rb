@@ -64,6 +64,8 @@ class SceneImagesController < ApplicationController
     back_to_scene(notice: "Generating an AI image. #{helpers.pluralize(cost, "credit")} charged.", source: "ai")
   rescue User::InsufficientCredits
     back_to_scene alert: "You need #{helpers.pluralize(cost, "credit")} to generate an image. You have #{current_user.reload.credits_balance}.", source: "ai"
+  rescue Project::OverBudget => e
+    back_to_scene alert: e.message, source: "ai"
   end
 
   # Leaves the scene without a selected image. Its candidates stay available in the swap panel.
