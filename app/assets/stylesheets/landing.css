@@ -225,8 +225,9 @@ html:has(body.landing) { scroll-behavior: smooth; }
   @media (max-width: 860px) { .ex { grid-template-columns: minmax(0, 1fr); } }
   .ex-brief { background: var(--ink); padding: 26px; display: grid; gap: 16px; align-content: start; }
   .ex-frame {
-    overflow: hidden; border-radius: var(--r); border: 1px solid var(--line);
+    margin: 0; overflow: hidden; border-radius: var(--r); border: 1px solid var(--line);
     img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+    figcaption { padding: 8px 12px; font: 400 .72rem/1.4 var(--mono); color: var(--dim); border-top: 1px solid var(--line); }
   }
 
   /* The examples played live (landing_examples_controller): typing with a cursor, chips popping in,
@@ -503,9 +504,32 @@ html:has(body.landing) { scroll-behavior: smooth; }
   }
   .show-voice button { width: 56px; height: 56px; }
 
-  .home-yt { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+  .home-yt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
   .home-yt .sec-head { margin-bottom: 0; }
   @media (max-width: 960px) { .home-yt { grid-template-columns: minmax(0, 1fr); } }
+  /* A finished video with sound (landing/_sample_video), on the home page and the YouTube page */
+  .watch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+  .watch .sec-head { margin-bottom: 0; }
+  @media (max-width: 960px) { .watch { grid-template-columns: minmax(0, 1fr); } }
+  .sample {
+    margin: 0; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--ink-2);
+    box-shadow: 0 24px 60px -24px rgba(0, 0, 0, .7);
+    video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+    figcaption { display: grid; gap: 4px; padding: 14px 16px; }
+  }
+  .sample-title { font: 600 .95rem/1.3 var(--body); }
+  .sample-credits {
+    margin-top: 6px; font-size: .8rem; color: var(--muted);
+    summary { cursor: pointer; width: fit-content; font: 400 .72rem/1.4 var(--mono); color: var(--dim); }
+    summary:hover { color: var(--paper); }
+    ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+    a { color: var(--paper); }
+    p { margin: 8px 0 0; color: var(--dim); }
+  }
+
+  .home-yt + .home-yt-steps { margin-top: 32px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 960px) { .home-yt + .home-yt-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .home-yt + .home-yt-steps { grid-template-columns: minmax(0, 1fr); } }
   .home-yt-steps {
     list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden;
     counter-reset: yt;
@@ -558,6 +582,18 @@ html:has(body.landing) { scroll-behavior: smooth; }
     li { padding: 14px 0; border-top: 1px solid var(--line); color: var(--paper); }
     li::before { content: "● "; color: var(--teal); }
   }
+
+  /* Privacy, Terms and Contact (legal/): one readable column of prose */
+  .legal {
+    max-width: 760px;
+    h2 { font-size: clamp(1.5rem, 2.6vw, 1.9rem); margin: 40px 0 12px; }
+    p, li { color: var(--muted); }
+    p { margin: 0 0 14px; }
+    strong { color: var(--paper); font-weight: 600; }
+    ul { padding-left: 1.2em; display: grid; gap: 8px; }
+    a { color: var(--amber); }
+  }
+  .legal-email { font: 700 clamp(1.4rem, 3vw, 2rem)/1.2 var(--display); a { color: var(--amber); } }
 
   /* Closing call to action and footer */
   .cta {

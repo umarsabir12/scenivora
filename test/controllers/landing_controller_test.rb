@@ -103,6 +103,29 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "both pages play a finished video with sound, only when pressed, with its credits beside it" do
+    sample = LandingHelper::SAMPLE_VIDEO
+    { root_url => "#youtube", youtube_landing_url => "#watch" }.each do |url, section|
+      get url
+
+      assert_select "#{section} .sample video[controls][playsinline][preload=none][poster*=?]", sample.file
+      assert_select "#{section} .sample video:not([muted])"
+      assert_select "#{section} .sample source[src*=?][type='video/mp4']", sample.file
+      assert_select "#{section} .sample-credits li", sample.credits.size
+      sample.credits.select(&:license).each { |credit| assert_select "#{section} .sample-credits li", text: /#{Regexp.escape(credit.license)}/ }
+    end
+    assert Rails.root.join("app/assets/videos/#{sample.file}.mp4").exist?
+  end
+
+  test "each example's picture says it's a sample of the look, not a frame from that video" do
+    get youtube_landing_url
+
+    LandingHelper::EXAMPLES.each do |example|
+      assert_select "[data-example=#{example.key}] .ex-frame figcaption",
+                    text: "Sample of the #{Ai::ImageGenerator::LOOKS.fetch(example.look)} look, not a frame from this video"
+    end
+  end
+
   test "the menu marks the page you're on" do
     get root_url
     assert_select ".nav-links a[aria-current=page]", text: "Home"

@@ -1,0 +1,53 @@
+<% content_for :title, "Terms · Scenivora" %>
+<% content_for :description, "The terms for using Scenivora: your account, what you make and own, credits, and fair use." %>
+<%# Written to match how the app works on 2026-12-11 (credits refunded when a job fails, pictures
+    and music under their own licences, no payment provider yet). Not legal advice: have it reviewed,
+    and add the governing law and the operator's legal name, before taking payments. %>
+
+<%= render "landing/nav" %>
+
+<main id="top">
+  <section>
+    <div class="wrap legal">
+      <div class="sec-head">
+        <span class="eyebrow">Terms</span>
+        <h1 class="page-title">The terms of use.</h1>
+        <p class="lede">By creating an account or using Scenivora, you agree to these terms. They're written to be read.</p>
+        <p class="src">Last updated 11 December 2026</p>
+      </div>
+
+      <h2>Your account</h2>
+      <p>Keep your sign-in details to yourself; you're responsible for what's done with your account. You must be at least 13, and old enough where you live to agree to these terms.</p>
+
+      <h2>What you make, and who owns it</h2>
+      <p>What you put in (your topics, scripts and uploads) stays yours. As far as we're able to give it, what Scenivora makes for you is yours to use, including commercially, and we claim no ownership of it. You give us permission to store and process it only to run the service for you.</p>
+      <p>Some parts of a video belong to others and stay under their own licences: archive pictures from Wikipedia and Wikimedia Commons, footage from Pixabay, and music. Scenivora writes their credits into each video's description. Keep those credits when you publish, and follow each licence.</p>
+
+      <h2>Check before you publish</h2>
+      <p>Scenivora researches from sources and checks its facts, but AI can still get things wrong. Read the script and look at the pictures before you publish. You're responsible for what you publish, and for following the rules of the platform you publish on, including YouTube's rules on labelling altered or synthetic content. Scenivora doesn't promise that any video will be monetised, recommended or watched.</p>
+
+      <h2>Fair use of Scenivora</h2>
+      <p>Don't use Scenivora to make anything illegal, anything that harasses or deceives people, sexual content involving minors, or content that pretends to be a real person or organisation in order to mislead. Don't upload material you don't have the right to use. Don't try to break, overload or get around the limits of the service. We may remove content or close accounts that break these rules.</p>
+
+      <h2>Credits</h2>
+      <p>Paid steps use credits, and each shows its price before you start it. If a job fails, its credits are returned automatically. Credits have no cash value and can't be transferred. <%= link_to "See pricing", pricing_path %>.</p>
+
+      <h2>YouTube</h2>
+      <p>If you connect a YouTube channel, you also agree to the <a href="https://www.youtube.com/t/terms" rel="noopener" target="_blank">YouTube Terms of Service</a>. Scenivora publishes only when you ask it to. Our <%= link_to "privacy policy", privacy_path %> explains what access we use and how to remove it.</p>
+
+      <h2>The service</h2>
+      <p>We work to keep Scenivora running and your work safe, but the service is provided as it is, without guarantees that it will always be available or free of errors. Keep your own copies of anything important. As far as the law allows, we aren't liable for indirect losses or lost profits, and our total liability is limited to what you paid us in the 12 months before the claim.</p>
+
+      <h2>Ending your use</h2>
+      <p>You can delete your account at any time under Account settings. We may suspend or close an account that breaks these terms, and will tell you why where we can.</p>
+
+      <h2>Changes</h2>
+      <p>If we change these terms, we'll update them here and change the date above. Using Scenivora after a change means you accept the new terms.</p>
+
+      <h2>Questions</h2>
+      <p><%= link_to "Contact us", contact_path %>.</p>
+    </div>
+  </section>
+</main>
+
+<%= render "landing/footer" %>

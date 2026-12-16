@@ -10,6 +10,9 @@ Rails.application.routes.draw do
   end
   root "landing#home"
   get "pricing", to: "pricing#show"
+  get "privacy", to: "legal#privacy"
+  get "terms", to: "legal#terms"
+  get "contact", to: "legal#contact"
   # The YouTube landing page for visitors. Signed in, /youtube is the user's channels (below).
   unauthenticated :user do
     get "youtube", to: "landing#show", as: :youtube_landing

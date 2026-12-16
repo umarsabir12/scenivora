@@ -184,13 +184,14 @@
             <%= link_to youtube_landing_path, class: "btn btn-primary" do %>See how YouTube videos work <span aria-hidden="true">→</span><% end %>
           </div>
         </div>
-        <ol class="home-yt-steps" role="list">
-          <li><b>Research</b><span>Facts from Wikipedia and trusted sources, checked</span></li>
-          <li><b>Storyboard</b><span>Real archive photos first, AI pictures for the gaps</span></li>
-          <li><b>Finish</b><span>Narration, music, captions and a 1080p render</span></li>
-          <li><b>Publish</b><span>Title, description, tags and credits, ready to upload</span></li>
-        </ol>
+        <%= render "landing/sample_video" %>
       </div>
+      <ol class="home-yt-steps" role="list">
+        <li><b>Research</b><span>Facts from Wikipedia and trusted sources, checked</span></li>
+        <li><b>Storyboard</b><span>Real archive photos first, AI pictures for the gaps</span></li>
+        <li><b>Finish</b><span>Narration, music, captions and a 1080p render</span></li>
+        <li><b>Publish</b><span>Title, description, tags and credits, ready to upload</span></li>
+      </ol>
     </div>
   </section>
 

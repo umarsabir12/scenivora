@@ -1,0 +1,62 @@
+<% content_for :title, "Privacy · Scenivora" %>
+<% content_for :description, "What Scenivora collects, why, who processes it, and how to delete it." %>
+<%# What the app really collects and sends, checked against the code on 2026-12-11: Devise email and
+    password, projects and studio media, credit history, YouTube channels with an encrypted refresh token
+    (Youtube::Oauth::SCOPES), AI providers OpenAI, DeepInfra and Runware, picture searches on Wikipedia,
+    Wikimedia Commons, Wikidata and Pixabay, and no analytics or advertising scripts. Update this page
+    when any of that changes. %>
+
+<%= render "landing/nav" %>
+
+<main id="top">
+  <section>
+    <div class="wrap legal">
+      <div class="sec-head">
+        <span class="eyebrow">Privacy</span>
+        <h1 class="page-title">Your data, plainly.</h1>
+        <p class="lede">What Scenivora keeps, why, who else sees it to do the work, and how to remove it.</p>
+        <p class="src">Last updated 11 December 2026</p>
+      </div>
+
+      <h2>What we keep</h2>
+      <ul>
+        <li><strong>Your account:</strong> your email address and your password, stored only as a one-way hash that no one can read back.</li>
+        <li><strong>What you make:</strong> your topics and instructions, the research, scripts and storyboards made from them, the pictures, audio and files you upload, and the pictures, clips, voice-overs and videos Scenivora makes for you.</li>
+        <li><strong>Your credits:</strong> your balance and a record of each charge and refund.</li>
+        <li><strong>YouTube channels you connect:</strong> the channel's ID, name and picture, and the access Google gives us, stored encrypted.</li>
+        <li><strong>Sign-in:</strong> a cookie that keeps you signed in. There are no advertising or tracking cookies and no third-party analytics.</li>
+      </ul>
+
+      <h2>Why we keep it</h2>
+      <p>Only to run Scenivora for you: to make what you ask for, show it back to you, keep your credits right, publish to YouTube when you choose to, answer you when you write, and keep the service secure. We don't sell your data and we don't show ads.</p>
+
+      <h2>Who else sees it, and why</h2>
+      <p>Some steps run on outside services. Each gets only what that step needs, never your password.</p>
+      <ul>
+        <li><strong>AI providers</strong> (OpenAI, DeepInfra and Runware) receive the text and pictures needed to research, write, check pictures, make images and clips, and read narration aloud.</li>
+        <li><strong>Picture and music sources</strong> (Wikipedia, Wikimedia Commons, Wikidata and Pixabay) receive search words taken from your topic, not your account details.</li>
+        <li><strong>Google and YouTube</strong>, when you connect a channel or publish to it.</li>
+        <li><strong>Our hosting and email providers</strong>, which store the service and send account emails such as password resets.</li>
+      </ul>
+
+      <h2>YouTube and Google</h2>
+      <p>Scenivora uses YouTube API Services. When you connect a channel, you give Scenivora permission to <strong>upload videos</strong> you choose to publish and to <strong>read your channel</strong> (its name, its videos and their statistics) so the app can list your channels and show how your videos are doing. We use this access for nothing else, and we never send your YouTube data to AI providers.</p>
+      <p>Scenivora's use and transfer of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener" target="_blank">Google API Services User Data Policy</a>, including its Limited Use requirements. By connecting a channel you also agree to the <a href="https://www.youtube.com/t/terms" rel="noopener" target="_blank">YouTube Terms of Service</a>, and Google's handling of your data is covered by the <a href="https://policies.google.com/privacy" rel="noopener" target="_blank">Google Privacy Policy</a>.</p>
+      <p>To remove our access, press Disconnect on the channel in Scenivora, which also revokes the access at Google, or remove Scenivora at <a href="https://myaccount.google.com/permissions" rel="noopener" target="_blank">your Google Account's permissions</a>. The stored access is deleted when you disconnect.</p>
+
+      <h2>How long we keep it, and how to delete it</h2>
+      <p>We keep your account and what you've made until you delete them. You can delete a single clip, picture or voice-over from the studios at any time, and you can delete your whole account under Account settings ("Cancel my account"), which removes your projects, media, credit history and connected channels. To have one video project removed without closing your account, <%= link_to "contact us", contact_path %>. Backups and server logs may hold copies for a short time afterwards before they are overwritten.</p>
+
+      <h2>Your rights</h2>
+      <p>You can ask to see, correct, export or delete the personal data we hold about you. <%= link_to "Contact us", contact_path %> and we'll answer within 30 days.</p>
+
+      <h2>Children</h2>
+      <p>Scenivora isn't meant for children under 13, and we don't knowingly keep their data.</p>
+
+      <h2>Changes</h2>
+      <p>If we change this policy, we'll update it here and change the date above.</p>
+    </div>
+  </section>
+</main>
+
+<%= render "landing/footer" %>

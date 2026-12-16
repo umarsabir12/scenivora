@@ -1,11 +1,12 @@
 module LandingHelper
   # The landing page's "Real output" tabs: briefs from the 2026-11-24 video type tests (projects 27-31)
   # with the opening paragraphs of the script each one produced, unedited, and how long its research
-  # and script took. The look is a suggestion shown with its sample picture, not a frame from that video.
+  # and script took. Those runs stopped at the script, so the look is a suggestion shown with its sample
+  # picture, labelled as a sample on the page; each look is picked so its sample fits the brief.
   Example = Data.define(:key, :type, :minutes, :look, :brief, :seconds, :opening)
 
   EXAMPLES = [
-    Example.new(key: "countdown", type: "countdown", minutes: 4, look: "illustration", seconds: 72,
+    Example.new(key: "countdown", type: "countdown", minutes: 4, look: "cinematic", seconds: 72,
                 brief: "The greatest cavalry charges in history",
                 opening: [ "One charge came late in the day, down a slope, after a city had nearly been strangled by siege.",
                            "It gathered thousands of horsemen under one king, and within hours, an empire’s army was in retreat. " \
@@ -17,7 +18,7 @@ module LandingHelper
                            "Nine hikers crawl into the black wind without boots, without coats, and without the gear that " \
                            "could keep them alive.",
                            "Outside the Dyatlov group’s tent site, the temperature is somewhere near minus 25 to minus 40 Celsius." ]),
-    Example.new(key: "motivation", type: "motivation", minutes: 3, look: "cinematic", seconds: 58,
+    Example.new(key: "motivation", type: "motivation", minutes: 3, look: "vintage", seconds: 58,
                 brief: "Thomas Edison's factory fire of 1914, and what he did the next morning",
                 opening: [ "What would you do if your life’s work burned in one night, while you stood close enough to see " \
                            "the sky turn red?",
@@ -72,6 +73,32 @@ module LandingHelper
     FilmShot.new(file: "thermopylae-leonidas", caption: "Dawn: Leonidas faces the Persian army"),
     FilmShot.new(file: "thermopylae-helmet", caption: "Sunset: a helmet on an empty shield")
   ].freeze
+
+  # A finished YouTube video, played with sound on both landing pages: the first 45 s (scenes 1-4,
+  # cut where scene 5 starts, after the narration's last word) of project 42's render (2026-11-30,
+  # 4 min documentary, Documentary photo look, Onyx), re-encoded at 720p, 128k AAC, -16.4 LUFS, into
+  # app/assets/videos/sample-simo-hayha.mp4 with a poster frame. The credits are those scenes'
+  # pictures and the music, checked against the frames that play; CC BY and BY-SA need them shown
+  # beside the video.
+  SampleVideo = Data.define(:file, :title, :type, :minutes, :seconds, :credits)
+  Credit = Data.define(:what, :author, :license, :url)
+
+  SAMPLE_VIDEO = SampleVideo.new(
+    file: "sample-simo-hayha", title: "Simo Häyhä: the Finnish sniper of the Winter War", type: "documentary",
+    minutes: 4, seconds: 45,
+    credits: [
+      Credit.new(what: "The war in winter (RIA Novosti archive 284)", author: "Oleg Knorring", license: "CC BY-SA 3.0",
+                 url: "https://commons.wikimedia.org/wiki/File:RIAN_archive_284_The_war_in_winter.jpg"),
+      Credit.new(what: "A Finnish farmstead", author: "AI image made by Scenivora", license: nil, url: nil),
+      Credit.new(what: "Soviet tracks during the chase", author: "Unknown author", license: "Public domain",
+                 url: "https://commons.wikimedia.org/wiki/File:Soviet_tracks_during_chase.jpg"),
+      Credit.new(what: "A Finnish guard during the Battle of Salla", author: "Finnish Wartime Photograph Archive (sa-kuva.fi)",
+                 license: "CC0", url: "https://commons.wikimedia.org/wiki/File:A_Finnish_guard_during_the_Battle_of_Salla.jpg"),
+      Credit.new(what: "Music: Landforms", author: "Infraction (No Copyright Music)", license: "CC BY 3.0",
+                 url: "https://commons.wikimedia.org/wiki/File:Infraction_-_Landforms.opus"),
+      Credit.new(what: "Narration", author: "AI voice (Onyx)", license: nil, url: nil)
+    ]
+  ).freeze
 
   # One line per look for the "Any style" cards, in Ai::ImageGenerator::LOOKS order.
   LOOK_BLURBS = {

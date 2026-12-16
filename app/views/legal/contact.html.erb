@@ -1,0 +1,33 @@
+<% content_for :title, "Contact · Scenivora" %>
+<% content_for :description, "How to reach the people behind Scenivora." %>
+<%# @email is CONTACT_EMAIL from .env (LegalController#contact). %>
+
+<%= render "landing/nav" %>
+
+<main id="top">
+  <section>
+    <div class="wrap legal">
+      <div class="sec-head">
+        <span class="eyebrow">Contact</span>
+        <h1 class="page-title">Talk to a person.</h1>
+        <p class="lede">A question, a bug, a video that came out wrong, a privacy request: write to us and a person will answer.</p>
+      </div>
+
+      <% if @email %>
+        <p class="legal-email"><a href="mailto:<%= @email %>"><%= @email %></a></p>
+      <% else %>
+        <p class="legal-email">Our contact address is on its way.</p>
+      <% end %>
+
+      <h2>Help us help you</h2>
+      <ul>
+        <li>Write from the email address on your Scenivora account, so we can find it.</li>
+        <li>For a problem with a video, tell us its title, or paste its link from your browser.</li>
+        <li>For a privacy request (to see, export or delete your data), say which.</li>
+      </ul>
+      <p>See also our <%= link_to "privacy policy", privacy_path %> and <%= link_to "terms", terms_path %>.</p>
+    </div>
+  </section>
+</main>
+
+<%= render "landing/footer" %>

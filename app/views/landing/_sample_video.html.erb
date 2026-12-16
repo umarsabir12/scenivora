@@ -1,0 +1,24 @@
+<%# A finished YouTube video, as rendered, with sound (LandingHelper::SAMPLE_VIDEO). It plays only when
+    pressed: preload none, so the page doesn't fetch 9 MB nobody asked for. The credits sit beside it,
+    as the pictures' and music's licences ask. %>
+<% sample = LandingHelper::SAMPLE_VIDEO %>
+<figure class="sample">
+  <video controls playsinline preload="none" poster="<%= asset_path("#{sample.file}.jpg") %>"
+         aria-label="The first <%= sample.seconds %> seconds of a Scenivora video: <%= sample.title %>"><source src="<%= asset_path("#{sample.file}.mp4") %>" type="video/mp4"></video>
+  <figcaption>
+    <span class="sample-title"><%= sample.title %></span>
+    <span class="src"><%= VideoType.find(sample.type).name %> · first <%= sample.seconds %> s of <%= sample.minutes %> min · as rendered, unedited · sound on</span>
+    <details class="sample-credits">
+      <summary>Picture and music credits</summary>
+      <ul role="list">
+        <% sample.credits.each do |credit| %>
+          <li>
+            <% if credit.url %><a href="<%= credit.url %>" rel="noopener" target="_blank"><%= credit.what %></a><% else %><%= credit.what %><% end %>
+            · <%= credit.author %><%= " · #{credit.license}" if credit.license %>
+          </li>
+        <% end %>
+      </ul>
+      <p>Pictures are cropped, panned and captioned for the video.</p>
+    </details>
+  </figcaption>
+</figure>

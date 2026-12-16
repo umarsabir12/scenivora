@@ -28,6 +28,17 @@
     <div class="rec" aria-hidden="true"><i></i><span class="tc" data-landing-stage-target="timecode">00:00:00:00</span></div>
   </section>
 
+  <section id="watch" class="band" aria-labelledby="watch-heading">
+    <div class="wrap watch">
+      <div class="sec-head">
+        <span class="eyebrow">Watch one</span>
+        <h2 id="watch-heading">A finished video, as it came out.</h2>
+        <p class="lede">The opening of a 4-minute documentary, researched, written, pictured with checked archive photos, narrated, scored and captioned by Scenivora, shown exactly as it rendered. Turn the sound on.</p>
+      </div>
+      <%= render "landing/sample_video" %>
+    </div>
+  </section>
+
   <%# Clips made in Video studio, as made (re-encoded for the web, without sound). %>
   <section id="reel" class="reel-strip" aria-labelledby="reel-heading" data-controller="landing-reel">
     <div class="wrap">
@@ -105,7 +116,10 @@
                 <div><dt>Length</dt><dd><%= example.minutes %> min</dd></div>
                 <div><dt>Look</dt><dd><%= Ai::ImageGenerator::LOOKS[example.look] %></dd></div>
               </dl>
-              <div class="ex-frame"><img src="<%= look_src.call(example.look) %>" alt="A sample picture in the <%= Ai::ImageGenerator::LOOKS[example.look] %> look" loading="lazy"></div>
+              <figure class="ex-frame">
+                <img src="<%= look_src.call(example.look) %>" alt="A sample picture in the <%= Ai::ImageGenerator::LOOKS[example.look] %> look" loading="lazy">
+                <figcaption>Sample of the <%= Ai::ImageGenerator::LOOKS[example.look] %> look, not a frame from this video</figcaption>
+              </figure>
             </div>
             <div class="ex-script">
               <span class="src">The opening, as written</span>
