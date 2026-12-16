@@ -15,7 +15,7 @@ module Ai
     end
 
     PROVIDER = "openai".freeze
-    DEFAULT_MODEL = "gpt-5-mini".freeze
+    DEFAULT_MODEL = "gpt-6-luna".freeze
     PRICING_PER_MILLION = Ai::PictureScout::PRICING_PER_MILLION
     BATCH_SIZE = 16
     # Project 56's 15 batches took 4 minutes at 4 at once.
@@ -138,7 +138,7 @@ module Ai
             { type: "image_url", image_url: { url: "data:image/jpeg;base64,#{Base64.strict_encode64(jpeg)}", detail: "low" } } ]
         end
         parameters = { model: model, messages: [ { role: "system", content: SYSTEM_PROMPT }, { role: "user", content: content } ] }
-        parameters[:reasoning_effort] = "low" if model.start_with?("gpt-5", "o")
+        parameters[:reasoning_effort] = "low" if model.start_with?("gpt-5", "gpt-6", "o")
         response = client.chat(parameters: parameters)
         [ parse(response.dig("choices", 0, "message", "content")), response.fetch("usage", {}) ]
       rescue OpenAI::Error, Faraday::Error => e

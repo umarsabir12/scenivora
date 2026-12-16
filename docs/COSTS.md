@@ -15,7 +15,8 @@ relying on these numbers. The app's price constants live in code and must match:
   110%). Rewrites with the same brief reuse the research. With the Director `off`, `gpt-4o-mini`
   writes from the brief alone for about **$0.0007**. (Research with `gpt-5.5`, before 2026-11-10,
   cost $0.48-0.51.)
-- **One voice-over (5 minutes, `tts-1`):** about **$0.07**. This is almost all of the cost of a video.
+- **One voice-over (5 minutes, Kokoro-82M):** about **$0.005** at list price. The `tts-1` figures
+  further down are from before the switch on 2026-12-17.
 - **Running the test suite:** **$0**. Tests never call OpenAI.
 - **Setting up all nine voice samples, once:** about **$0.005**. After that, playing them is free.
 
@@ -25,12 +26,10 @@ relying on these numbers. The app's price constants live in code and must match:
 | --------------------------- | ------------- | ------------------------------ | ----------------------- |
 | Script (input)              | `gpt-4o-mini` | $0.15 per 1M input tokens      | OpenAI pricing page     |
 | Script (output)             | `gpt-4o-mini` | $0.60 per 1M output tokens     | OpenAI pricing page     |
-| Voice-over                  | `tts-1`       | $15.00 per 1M characters       | OpenAI pricing page     |
-| Voice-over, higher quality  | `tts-1-hd`    | $30.00 per 1M characters       | OpenAI pricing page     |
-| Voice-over (not used by default) | `gpt-4o-mini-tts` | $12.00 per 1M audio output tokens, $0.60 per 1M text input tokens | OpenAI pricing page |
+| Voice-over                  | Kokoro-82M    | $0.99 per 1M characters        | DeepInfra model page, 2026-12-17 |
 
-The defaults are `gpt-4o-mini` for scripts and `tts-1` for voices. Override them with
-`OPENAI_TEXT_MODEL` and `OPENAI_SPEECH_MODEL` in `.env`.
+The defaults are `gpt-4o-mini` for scripts and Kokoro-82M for voices. Override the script
+model with `OPENAI_TEXT_MODEL` in `.env`.
 
 ## Cost per video
 
@@ -46,9 +45,9 @@ Estimates assume about 155 words per minute (measured on real narrations; Coral 
 **Each rewrite of a script costs the same as the first script.** Each voice regeneration costs
 the same as the first voice. Voice samples are paid once per voice and then reused.
 
-**Voice samples:** the sample sentence is 50 characters, so one sample costs about $0.00075 with
-`tts-1`. The nine shipped samples were generated once for about $0.005 in total. Playing them is free:
-they are static files in `public/voice_samples/`, so no request goes to OpenAI. Regenerate a sample
+**Voice samples:** the sample sentence is 50 characters, so one sample costs about $0.00005 with Kokoro.
+The 28 shipped Kokoro samples were generated once for $0.0014 in total. Playing them is free:
+they are static files in `public/voice_samples/`, so no request goes to DeepInfra. Regenerate a sample
 only if you change its text or voice list.
 
 **Scene images:** searching Wikipedia, Wikimedia Commons and Pixabay, scoring the results and
@@ -224,10 +223,10 @@ length, or several hundred scripts with no voice-over.
 
 ## Single tools (sidebar: Create)
 
-- **Text to speech:** OpenAI `tts-1`, $15 per 1M characters, so the 10,000-character maximum costs
-  about $0.15 and a 1,000-character text about $0.015. Recorded in `ApiUsage` as `create_speech`
+- **Text to speech:** Kokoro-82M on DeepInfra, $0.99 per 1M characters (was `tts-1` at $15), so the 10,000-character maximum costs
+  about $0.01 and a 1,000-character text about $0.001. Recorded in `ApiUsage` as `create_speech`
   against the creation. Users pay 1 credit per started 1,000 characters (placeholder, set in
-  `config/creation_models.yml`). Measured 2026-11-11: 161 characters cost $0.0024 (matches the
+  `config/creation_models.yml`). Measured with `tts-1` on 2026-11-11: 161 characters cost $0.0024 (matches the
   rate), 9.9 s of audio, 24 kHz mono MP3 at -24.5 LUFS. Downloads are now mastered locally (free) to
   48 kHz, about -16 LUFS.
 - **Create image:** OpenAI `gpt-image-1-mini`, medium quality, about $0.013 per image (cost read from
@@ -272,6 +271,8 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 | 2026-11-16 | Runware klein 4B test (4 images)  | $0.0024      | Confirmed request shape, sizes and the reported cost |
 | 2026-11-16 | Runware klein prompt-rule tests (4 images) | $0.0024 | Found the face rule made FLUX add people; fixed |
 | 2026-11-17 | Voice comparison (Inworld TTS-2 on Runware, tts-1), 424 chars each | $0.0212 | $0.0148 + $0.0064; kept tts-1 for cost |
+| 2026-12-17 | Kokoro-82M first call (47 chars, voice michael) | $0.000047 | Reported by DeepInfra, matches $0.99/1M; 4.45 s, 24 kHz mono MP3 |
+| 2026-12-17 | Kokoro voice samples (28 calls, 50 chars each) | $0.0014 | `public/voice_samples/`, 3.6–4.2 s each |
 | 2026-11-18 | Full video, project 25 (Shackleton, 5:22) | $0.3072 | Script $0.085, voice $0.073, research $0.050, picture check $0.049, scout $0.028, 16 AI images on Runware $0.018 (8 redone), scene plan $0.003, metadata $0.0003 |
 | 2026-11-18 | FLUX 3 Video tests on Runware: 2 clips, 5 s at 720p, plus 1 starting picture | $1.7153 | Archive photo animated ($0.8571, a zoom only); Ottoman cavalry from an AI picture ($0.0011 + $0.8571, real action). A draft request was refused before running: draft mode can't take a starting image |
 | 2026-11-19 | Look samples for the style picker: 5 Runware klein images, one per look | $0.0055 | Same desert-caravan scene in each look; saved to app/assets/images/looks |
@@ -305,3 +306,17 @@ Record real charges here as you incur them. Use the OpenAI dashboard for the amo
 ## Revision history
 
 - 2026-10-24: first version. Prices checked against OpenAI's pricing page.
+
+## Model change, 2026-12-16
+
+OpenAI shut down `gpt-5-mini` on 2026-12-11, so research, the script check and the shot plan failed
+and scripts were written unresearched. Read on developers.openai.com on 2026-12-16 (per 1M tokens,
+input/output): `gpt-6.1-terra` $1.00/$5.00 (research, script check, maths check, shot plan),
+`gpt-6-luna` $0.10/$0.50 (picture catalog and scout). Web search $10 per 1,000 calls. The
+`gpt-5-mini` figures elsewhere in this file are from before the change.
+
+Measured: maths check on an 18-scene script $0.0060; one `gpt-6.1-terra` call with one Wikipedia
+search $0.0194. A full research run and the picture catalog are not yet measured on the new models.
+
+Still to move: OpenAI shuts down `gpt-4o-mini` and `gpt-4.1` on 2027-01-14.
+

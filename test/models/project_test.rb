@@ -90,14 +90,15 @@ class ProjectTest < ActiveSupport::TestCase
     assert_not @project.valid?
   end
 
-  test "the target word count follows the narrator's measured reading speed" do
+  test "the target word count follows the length" do
     assert_equal 5 * 155, @project.target_word_count
+  end
 
-    @project.video_type = "explainer"
-    assert_equal 5 * 170, @project.target_word_count, "Coral, the explainer's voice, reads faster"
+  test "a project saved with a replaced voice is read by its replacement, and re-made on the next render" do
+    @project.merge_settings!({ "voice_name" => "ash", "storyboard" => true })
 
-    @project.create_voice_track!(kind: "voice", voice_name: "onyx", speed: 1.0)
-    assert_equal 5 * 155, @project.target_word_count, "the picked voice wins over the type's"
+    assert_equal "michael", @project.voice_name
+    assert_equal "michael", @project.narrator
   end
 
   test "latest script is the highest version and next version increments" do
@@ -139,7 +140,7 @@ class ProjectTest < ActiveSupport::TestCase
     @project.scripts.create!(body: "Old.", version: 1)
     @project.scenes.create!(position: 2, text: "#{"word " * 15}end.", start_ms: 0, duration_ms: 9_000)
     @project.scenes.create!(position: 3, text: "Short.", start_ms: 9_000, duration_ms: 9_000)
-    track = @project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0, confirmed_at: Time.current)
+    track = @project.create_voice_track!(kind: "voice", voice_name: "sarah", speed: 1.0, confirmed_at: Time.current)
 
     @project.storyboard_changed!
 
@@ -180,7 +181,7 @@ class ProjectTest < ActiveSupport::TestCase
     @project.scripts.create!(body: "Tariq is famous for a fire that never happened.\n\nThe story says his ships burned.", version: 1)
     texts = [ "Tariq is famous for a fire that never", "happened.", "The story says his ships burned." ]
     texts.each_with_index { |text, index| @project.scenes.create!(position: index + 1, text: text, start_ms: index * 2_000, duration_ms: 2_000) }
-    @project.create_voice_track!(kind: "voice", voice_name: "ash", speed: 1.0, duration_ms: 8_000,
+    @project.create_voice_track!(kind: "voice", voice_name: "puck", speed: 1.0, duration_ms: 8_000,
                                  timings: [ { "text" => "Tariq is famous for a fire that never happened.", "start_ms" => 0, "end_ms" => 4_300 },
                                             { "text" => "The story says his ships burned.", "start_ms" => 4_300, "end_ms" => 8_000 } ])
 
@@ -199,7 +200,7 @@ class ProjectTest < ActiveSupport::TestCase
     [ "One", "two.", "Edited words." ].each_with_index do |text, index|
       @project.scenes.create!(position: index + 1, text: text, start_ms: index * 1_000, duration_ms: 1_000)
     end
-    @project.create_voice_track!(kind: "voice", voice_name: "ash", speed: 1.0, duration_ms: 6_000,
+    @project.create_voice_track!(kind: "voice", voice_name: "puck", speed: 1.0, duration_ms: 6_000,
                                  timings: [ { "text" => "One two.", "start_ms" => 0, "end_ms" => 3_000 },
                                             { "text" => "Three four.", "start_ms" => 3_000, "end_ms" => 6_000 } ])
 

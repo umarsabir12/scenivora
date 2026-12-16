@@ -18,6 +18,7 @@ class MusicController < ApplicationController
     track = replace_track(title: params[:title], credit: params[:credit], license: params[:license],
                           page_url: params[:page_url], source_url: url)
     if track.save
+      @project.merge_settings!(remove: [ "no_music" ])
       PrepareMusicTrackJob.perform_later(track)
       redirect_to render_page, notice: "Preparing the track..."
     else
@@ -32,6 +33,7 @@ class MusicController < ApplicationController
     track.file.attach(file)
 
     if track.save
+      @project.merge_settings!(remove: [ "no_music" ])
       PrepareMusicTrackJob.perform_later(track)
       redirect_to render_page, notice: "Preparing your track..."
     else
@@ -52,6 +54,8 @@ class MusicController < ApplicationController
 
   def destroy
     @project.music_track&.destroy!
+    # Remembered, so "Finish my video" (also run by a re-render with a new voice) doesn't add one back.
+    @project.merge_settings!({ "no_music" => true })
     redirect_to render_page, notice: "Music removed. The video will have narration only."
   end
 

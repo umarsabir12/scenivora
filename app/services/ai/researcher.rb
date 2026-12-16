@@ -30,7 +30,7 @@ module Ai
     STORY_STATUSES = %w[verified attributed unverified].freeze
     # A small model with a few searches is enough to gather facts and article titles: about $0.05
     # a video, against $0.40 with gpt-5.5. OPENAI_RESEARCH_MODEL overrides it.
-    DEFAULT_MODEL = "gpt-5-mini".freeze
+    DEFAULT_MODEL = "gpt-6.1-terra".freeze
     MAX_SEARCHES = 6
     MAX_FACTS = 20
     MAX_ARTICLES = 12

@@ -60,6 +60,7 @@ class RenderVideoJob < ApplicationJob
         music_volume: music ? music.volume / 100.0 : 0.0,
         duration_ms: scenes.last.end_ms,
         captions_path: captions_path,
+        shade: !flat_look?(project),
         output_path: File.join(dir, "final.mp4")
       )
       thumbnail_path = ffmpeg.thumbnail(final_path, File.join(dir, "thumbnail.jpg"))
@@ -79,6 +80,12 @@ class RenderVideoJob < ApplicationJob
   end
 
   private
+    # Flat drawings, the user's own style included: no photo shading, and no big title over the
+    # opening, which covered the whiteboard it sat on.
+    def flat_look?(project)
+      [ *Ai::ImageGenerator::DRAWN_LOOKS, Ai::ImageGenerator::CUSTOM_LOOK ].include?(project.ai_look)
+    end
+
     # Writes the caption file, or returns nil when captions are off or ffmpeg can't draw them.
     def write_captions(project, voice, ffmpeg, narration_path, path)
       unless project.captions_enabled?
@@ -93,7 +100,7 @@ class RenderVideoJob < ApplicationJob
       project.merge_settings!(remove: [ "render_warning" ])
       measure_pauses(voice, ffmpeg, narration_path)
       words = Captions::WordTimings.new(voice, project.latest_script).words
-      Captions::AssBuilder.new(words, hook: project.yt_title, **project.frame_size).write(path)
+      Captions::AssBuilder.new(words, hook: (project.yt_title unless flat_look?(project)), **project.frame_size).write(path)
     end
 
     # A voice made before pauses were measured (GenerateVoiceJob) gets them now, once, so its captions

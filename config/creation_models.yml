@@ -265,13 +265,13 @@ image:
     sizes: { landscape: [ 1344, 768 ], portrait: [ 768, 1344 ], square: [ 1024, 1024 ], thumbnail: [ 1344, 768 ] }
 
 speech:
-  - key: openai-tts-1
+  - key: deepinfra-kokoro
     name: Standard voice
-    product: TTS-1
-    tagline: Clear, natural narration in nine voices
-    provider: openai
-    model: tts-1
-    price: "$15 per 1M characters"
+    product: Kokoro 82M
+    tagline: Natural narration in 28 English voices
+    provider: deepinfra
+    model: hexgrad/Kokoro-82M
+    price: "$0.99 per 1M characters (deepinfra.com, 2026-12-17)"
     credits_per_1000_characters: 1
 
 # The opening clip's engines (Project::HOOK_ENGINE_KEY), kept out of the Video studio: they make a

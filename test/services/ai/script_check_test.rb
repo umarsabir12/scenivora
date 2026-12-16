@@ -67,4 +67,19 @@ class Ai::ScriptCheckTest < ActiveSupport::TestCase
     assert_equal SCRIPT, result.text
     assert_empty result.fixes
   end
+
+  test "a fix that brings a source into the narration is dropped" do
+    reply = { problems: [ { paragraph: 1, kind: "uncertain_as_fact", issue: "unconfirmed",
+                            fix: "According to Wikipedia, THH wins 3 times in 4." } ] }.to_json
+    generator = Class.new do
+      define_method(:call) do |**|
+        Ai::ResearchGenerator::Result.new(text: reply, provider: "openai", model: "x", total_tokens: 1, cost_usd: 0, searches: 0)
+      end
+    end.new
+
+    result = Ai::ScriptCheck.new(generator: generator).call(script: "With that answer, THH wins 3 times in 4.", research: {})
+
+    assert_equal "With that answer, THH wins 3 times in 4.", result.text
+    assert_empty result.fixes
+  end
 end

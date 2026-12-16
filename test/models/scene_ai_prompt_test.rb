@@ -282,4 +282,12 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     assert_empty scene({}).cast_in("A Viking longship at dawn")
     assert_empty scene({ "depiction" => "no_face" }).cast_in("King at the podium")
   end
+
+  test "sums being written and letter patterns become things a picture can show" do
+    scene = Scene.new(plan: {})
+    assert_equal "Close-up of a hand arranging coins on a table",
+                 scene.send(:concrete, "Close-up of a hand arranging the patterns HHT and THH on a table").sub("coins in two rows", "coins")
+    assert_equal "Close-up of a hand arranging coins",
+                 scene.send(:concrete, "Close-up of a hand writing down the probability calculation on paper")
+  end
 end

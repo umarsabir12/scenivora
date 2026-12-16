@@ -1,75 +1,144 @@
+require "base64"
+require "json"
+require "net/http"
+
 module Ai
-  # The only place that talks to a text-to-speech provider. Callers depend on
-  # Result and Error, so the provider can be swapped by changing this class.
+  # The only place that talks to a text-to-speech provider: Kokoro-82M on DeepInfra (Apache 2.0).
+  # Callers depend on Result and Error, so the provider can be swapped by changing this class.
+  # Request and response fields: DeepInfra's schema (api.deepinfra.com/models/hexgrad/Kokoro-82M).
   class SpeechGenerator
     Error = Ai::Error
 
     Result = Data.define(:audio, :provider, :model, :characters, :cost_usd)
 
-    PROVIDER = "openai".freeze
-    DEFAULT_MODEL = "tts-1".freeze
-    # Per-request input limit for OpenAI's speech endpoint. Unverified against the current
-    # API docs (the docs page was not reachable); confirm before relying on it.
+    PROVIDER = "deepinfra".freeze
+    MODEL = "hexgrad/Kokoro-82M".freeze
+    URL = "https://api.deepinfra.com/v1/inference".freeze
+    # The schema allows 10,000; shorter parts keep the captions' timing closer to the voice.
     MAX_INPUT_CHARACTERS = 4096
     SPEED_RANGE = (0.25..4.0).freeze
+    # USD per one million input characters (deepinfra.com, 2026-12-17), for when a reply leaves out
+    # its cost.
+    PRICE_PER_MILLION_CHARACTERS = 0.99
 
-    # Voice name => short description for the voice picker. Names are the voices the `tts-1`
-    # model accepts (checked against the API's own validation message). Descriptions are ours.
+    # Voice name => what the picker says about it: every English voice Kokoro has, best first by the
+    # model's own grades (huggingface.co/hexgrad/Kokoro-82M, VOICES.md). Its other 26 voices are for
+    # other languages and mispronounce English.
     VOICES = {
-      "alloy" => "Neutral and balanced",
-      "ash" => "Warm and conversational",
-      "coral" => "Bright and friendly",
-      "echo" => "Clear and direct",
-      "fable" => "Warm and storytelling",
-      "nova" => "Energetic and upbeat",
-      "onyx" => "Deep and authoritative",
-      "sage" => "Calm and measured",
-      "shimmer" => "Gentle and airy"
+      "heart" => "American woman · grade A",
+      "bella" => "American woman · grade A-",
+      "nicole" => "American woman · grade B-",
+      "emma" => "British woman · grade B-",
+      "aoede" => "American woman · grade C+",
+      "kore" => "American woman · grade C+",
+      "sarah" => "American woman · grade C+",
+      "fenrir" => "American man · grade C+",
+      "michael" => "American man · grade C+",
+      "puck" => "American man · grade C+",
+      "alloy" => "American woman · grade C",
+      "nova" => "American woman · grade C",
+      "isabella" => "British woman · grade C",
+      "fable" => "British man · grade C",
+      "george" => "British man · grade C",
+      "sky" => "American woman · grade C-",
+      "lewis" => "British man · grade D+",
+      "jessica" => "American woman · grade D",
+      "river" => "American woman · grade D",
+      "echo" => "American man · grade D",
+      "eric" => "American man · grade D",
+      "liam" => "American man · grade D",
+      "onyx" => "American man · grade D",
+      "alice" => "British woman · grade D",
+      "lily" => "British woman · grade D",
+      "daniel" => "British man · grade D",
+      "santa" => "American man · grade D-",
+      "adam" => "American man · grade F+"
     }.freeze
-
-    # USD per one million input characters. Source: OpenAI pricing page.
-    PRICE_PER_MILLION_CHARACTERS = {
-      "tts-1" => 15.00,
-      "tts-1-hd" => 30.00
+    PRESETS = {
+      "heart" => "af_heart",
+      "bella" => "af_bella",
+      "nicole" => "af_nicole",
+      "emma" => "bf_emma",
+      "aoede" => "af_aoede",
+      "kore" => "af_kore",
+      "sarah" => "af_sarah",
+      "fenrir" => "am_fenrir",
+      "michael" => "am_michael",
+      "puck" => "am_puck",
+      "alloy" => "af_alloy",
+      "nova" => "af_nova",
+      "isabella" => "bf_isabella",
+      "fable" => "bm_fable",
+      "george" => "bm_george",
+      "sky" => "af_sky",
+      "lewis" => "bm_lewis",
+      "jessica" => "af_jessica",
+      "river" => "af_river",
+      "echo" => "am_echo",
+      "eric" => "am_eric",
+      "liam" => "am_liam",
+      "onyx" => "am_onyx",
+      "alice" => "bf_alice",
+      "lily" => "bf_lily",
+      "daniel" => "bm_daniel",
+      "santa" => "am_santa",
+      "adam" => "am_adam"
     }.freeze
+    # OpenAI voices that older projects were saved with and Kokoro has no voice of that name for =>
+    # the Kokoro voice that now reads them (alloy, echo, fable, nova and onyx are Kokoro voices too).
+    REPLACED_VOICES = { "ash" => "michael", "coral" => "bella", "sage" => "emma", "shimmer" => "heart" }.freeze
 
-    def initialize(model: ENV.fetch("OPENAI_SPEECH_MODEL", DEFAULT_MODEL), client: nil)
-      @model = model
-      @client = client
+    # The voice a stored name means today, or nil for a name that was never a voice.
+    def self.current_voice(name)
+      REPLACED_VOICES.fetch(name, name).presence_in(VOICES.keys)
+    end
+
+    # client: anything with post(model, body) returning [HTTP status, parsed body] (tests).
+    def initialize(client: nil)
+      @client = client || Http.new
     end
 
     def call(text:, voice:, speed: 1.0)
-      raise Error, "Unknown voice: #{voice}" unless VOICES.key?(voice)
+      name = self.class.current_voice(voice) || raise(Error, "Unknown voice: #{voice}")
       raise Error, "Text is #{text.length} characters; the limit is #{MAX_INPUT_CHARACTERS}" if text.length > MAX_INPUT_CHARACTERS
 
-      audio = client.audio.speech(parameters: {
-        model: model,
-        input: text,
-        voice: voice,
-        speed: speed,
-        response_format: "mp3"
-      })
+      status, body = @client.post(MODEL, { text: text, preset_voice: [ PRESETS.fetch(name) ], speed: speed, output_format: "mp3" })
+      raise_error(status, body) unless status == 200
+
+      # Binary fields come back as base64, with or without a data: prefix.
+      audio = body["audio"].to_s.split(",", 2).last.to_s
       raise Error, "Provider returned no audio" if audio.blank?
 
-      Result.new(audio: audio, provider: PROVIDER, model: model, characters: text.length, cost_usd: cost_for(text.length))
-    rescue OpenAI::Error, Faraday::Error => e
-      raise Ai::Error.from(e, "Speech generation failed")
+      cost = body.dig("inference_status", "cost") || (text.length * PRICE_PER_MILLION_CHARACTERS / 1_000_000)
+      Result.new(audio: Base64.decode64(audio), provider: PROVIDER, model: MODEL, characters: text.length,
+                 cost_usd: cost.to_d.round(6))
     end
 
     private
-      attr_reader :model
+      def raise_error(status, body)
+        detail = body.is_a?(Hash) ? body["detail"] : nil
+        detail = detail["error"] if detail.is_a?(Hash)
+        message = "Speech generation failed: #{detail.presence || "DeepInfra answered #{status}"}"
+        raise Ai::OutOfCredits, message if status == 402 || detail.to_s.match?(/balance|payment|credit/i)
 
-      def client
-        @client ||= Ai::OpenaiClient.build
+        raise Error, message
       end
 
-      def cost_for(characters)
-        rate = PRICE_PER_MILLION_CHARACTERS.fetch(model) do
-          Rails.logger.warn("No speech pricing configured for #{model}; recording $0 cost")
-          0
+      class Http
+        def post(model, body)
+          key = ENV["DEEPINFRA_API_KEY"].presence || raise(Ai::Error, "DEEPINFRA_API_KEY is not set")
+          uri = URI("#{URL}/#{model}")
+          request = Net::HTTP::Post.new(uri, "Content-Type" => "application/json", "Authorization" => "bearer #{key}")
+          request.body = body.to_json
+          response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 300) do |http|
+            http.request(request)
+          end
+          [ response.code.to_i, JSON.parse(response.body) ]
+        rescue JSON::ParserError
+          [ response.code.to_i, {} ]
+        rescue SocketError, SystemCallError, OpenSSL::SSL::SSLError, Net::OpenTimeout, Net::ReadTimeout => e
+          raise Ai::Error, "Speech generation failed: DeepInfra could not be reached (#{e.class.name})"
         end
-
-        (characters * rate / 1_000_000).to_d.round(6)
       end
   end
 end

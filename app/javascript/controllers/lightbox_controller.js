@@ -19,4 +19,14 @@ export default class extends Controller {
   hide() {
     this.dialogTarget.close()
   }
+
+  // A closed dialog's video stops playing.
+  stop() {
+    this.dialogTarget.querySelectorAll("video").forEach((video) => video.pause())
+  }
+
+  // A page refresh (a job finishing) would otherwise take "open" off the dialog being looked at.
+  keepOpen(event) {
+    if (event.detail.attributeName === "open") event.preventDefault()
+  }
 }

@@ -30,7 +30,7 @@ a channel insights page (below).
 
 ## Getting an OpenAI API key
 
-The app calls OpenAI for two things: writing scripts (text model) and narrating them (speech model).
+The app calls OpenAI to write scripts and Kokoro-82M on DeepInfra to narrate them.
 Without a key, both features fail with a clear message in the UI. Everything else still works.
 
 1. Create or sign in to an account at https://platform.openai.com.
@@ -77,10 +77,10 @@ If port 3000 is taken, run `PORT=3100 bin/dev`.
 
 | Service           | Key needed            | Used for                                      |
 | ----------------- | --------------------- | --------------------------------------------- |
-| OpenAI            | `OPENAI_API_KEY`      | Scripts, voices, scene planner, AI images, YouTube details |
+| OpenAI            | `OPENAI_API_KEY`      | Scripts, scene planner, AI images, YouTube details |
 | Wikimedia Commons | None                  | Scene images and background music             |
 | Runware           | `RUNWARE_API_KEY`     | AI images with `IMAGE_PROVIDER=runware`, and the opening clip (prepaid; keep a balance) |
-| DeepInfra         | `DEEPINFRA_API_KEY`   | Optional: the FastWan opening clip engine (`deepinfra-fastwan-2-2`), once the account has a balance |
+| DeepInfra         | `DEEPINFRA_API_KEY`   | Narration (Kokoro-82M). Also the FastWan opening clip engine (`deepinfra-fastwan-2-2`), once the account has a balance |
 | Google            | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Connecting YouTube channels (upload and insights) |
 | Pixabay           | `PIXABAY_API_KEY`     | Optional, currently skipped                   |
 | ffmpeg            | None (local install)  | Joining narration, rendering the MP4          |
@@ -96,9 +96,8 @@ from the real environment. `.env.example` lists every setting.
 | -------------------- | -------- | ------------- | ---------------------------------------------------- |
 | `OPENAI_API_KEY`     | Yes, for AI features | none   | Authenticates every OpenAI request                   |
 | `OPENAI_TEXT_MODEL`  | No       | `gpt-4o-mini` | Model used to write scripts                          |
-| `OPENAI_SPEECH_MODEL`| No       | `tts-1`       | Model used for narration and voice samples           |
 | `OPENAI_DIRECTOR_MODEL` | No    | `gpt-5.5`     | The research before the script, and the Director that plans projects without research; `off` turns both off |
-| `OPENAI_SCOUT_MODEL` | No    | `gpt-5-mini`  | The picture scout, a small search agent for scenes still without a picture |
+| `OPENAI_SCOUT_MODEL` | No    | `gpt-6-luna`  | The picture scout, a small search agent for scenes still without a picture |
 | `IMAGE_PROVIDER`     | No       | `openai`           | Who makes AI scene images in drawn looks (`Ai::ImageGenerator::PROVIDERS`); Studio models name their own in `config/creation_models.yml` |
 | `REALISTIC_IMAGE_PROVIDER` | No | `IMAGE_PROVIDER`  | Who makes AI scene images and thumbnails in realistic looks (photo, cinematic, vintage), `Ai::ImageGenerator.for_style`. It was OpenAI's gpt-image-1-mini (period clothing right where FLUX klein drew modern parkas), but OpenAI shut that model down on 2026-12-01; back on `IMAGE_PROVIDER` until gpt-image-2.6-flare is tested on scene pictures (Image studio uses it since 2026-12-04, $0.0285 an image) |
 | `OPENAI_IMAGE_MODEL` | No       | `gpt-image-2.6-flare` | Model used for AI images when the provider is `openai` |
@@ -204,9 +203,9 @@ the page shows "Generating..." or "Starting..." until it starts.
      (`Project::HOOK_MARGIN_MS`, `Project#first_scene_max_ms`): a longer first paragraph is split at a sentence, else a comma, else a
      word (`StoryboardScenes` `first_max_ms`), so the voice never outlasts the clip. If the measured voice
      still runs longer, the render slows the clip to fill the scene, up to 1.6×, instead of freezing its
-     last frame (`Media::Ffmpeg#video_clip` `stretch:`). The clip is in a look the app picks (`Project#ai_hook_look`): a drawn video's own look,
-     painted when scene 1 is about a real person (so it can't pass as real footage of them), else
-     cinematic. `GenerateHookJob` turns the scene's plan into a shot with AI Enhance and makes the clip,
+     last frame (`Media::Ffmpeg#video_clip` `stretch:`). The clip is in a look the app picks (`Project#ai_hook_look`): a drawn video's own look; else
+     painted when scene 1 is about a real person (so it can't pass as real footage of them); else your
+     own style when the video has one; else cinematic. `GenerateHookJob` turns the scene's plan into a shot with AI Enhance and makes the clip,
      never by animating a real photo, then shows a frame from its middle to the AI picture check
      (`Media::Ffmpeg#frame_at`, `Ai::AiPictureCheck`, told the clip's look); a clip that fails isn't used:
      its credits come back, scene 1 keeps its picture, and the clip waits in scene 1's swap panel, since the
@@ -236,14 +235,14 @@ the page shows "Generating..." or "Starting..." until it starts.
    for its picture (tabs: Commons, Videos, AI generate). A scene showing an AI picture or clip
    carries only its AI badge. A bar pinned under the top bar as you scroll says whether every scene
    has a picture (its buttons are disabled until then) and holds:
-   - **Choose a voice** (`scenes/_voice_picker`, `modal_controller.js`): a pop-up with all nine voices,
+   - **Choose a voice** (`scenes/_voice_picker`, `modal_controller.js`): a pop-up with all 28 voices,
      each with ▶ to hear its shipped sample (free) and **Use this voice** (`ScenesController#narrator`,
      `settings["voice_name"]`). The button then shows "Voice: Coral". Storyboard projects have no Voice
      step (Storyboard → Render → Publish, `ProjectsHelper#wizard_steps`).
    - **Finish my video** (`ScenesController#finish`, `FinishVideoJob`), disabled until a voice is chosen:
      approves the storyboard, makes the narration in the chosen voice (`Project#narrator`; a ready voice
      from this script in that voice is kept, another voice is made again), confirms it, adds the
-     first hand-picked music track for the tone (`config/music.yml`, `Media::MusicPicks`; Commons
+     first hand-picked music track for the tone (none when you removed the music) (`config/music.yml`, `Media::MusicPicks`; Commons
      search only when there is none), renders, and writes the YouTube details when there are none
      yet (about $0.0003). The rest is free. The storyboard shows the three steps
      while it runs (Voice and Render refuse changes meanwhile), then "Your video is ready" with **Go
@@ -393,7 +392,12 @@ before the storyboard keep the old order (script → voice → scenes).
 
 `ScriptWriter`:
 
-1. **Research first** (`Ai::Researcher`, `gpt-5-mini` with up to 6 searches, about $0.03). First
+**Maths and logic check** (`Ai::LogicCheck`, one `gpt-6.1-terra` call, $0.006 measured on a 2-minute
+script): a script that argues with odds or percentages has each claim worked out again, with or
+without research, and wrong paragraphs rewritten. When research or a check can't run, the storyboard
+says so.
+
+1. **Research first** (`Ai::Researcher`, `gpt-6.1-terra` with up to 6 searches; about $0.03 on the retired `gpt-5-mini`, not yet measured on this model). First
    `Ai::NichePicker` (one gpt-4o-mini call, about $0.0001) sorts the brief into one niche of
    `config/research_niches.yml` (`ResearchNiche`: finance, health, history, science, nature, sports,
    crime, entertainment, travel, or general when none fits or the call fails). The research then
@@ -441,7 +445,7 @@ before the storyboard keep the old order (script → voice → scenes).
    (`weak_opening?`: a question or a stock opener, a first paragraph too long for scene 1, or the
    opening naming its parts) and, when it fails, has the same model rewrite only
    the opening once (about $0.005); a rewrite that is still weak keeps the draft.
-   **Then the script is checked against the research** (`Ai::ScriptCheck`, one `gpt-5-mini` call): each
+   **Then the script is checked against the research** (`Ai::ScriptCheck`, one `gpt-6.1-terra` call): each
    paragraph with a detail the research doesn't give, an uncertain item said as plain fact, two people
    (or an actor and the role they played) mixed up, or a mystery the research doesn't raise is rewritten,
    and every other paragraph stays word for word. Project 58 said Nichelle Nichols would leave "after
@@ -531,7 +535,7 @@ skipped). Each step's time is recorded
    suggested**, so nothing unchecked reaches the video, while a mood scene (planner subject type
    `abstract` or `generic_scene`) gets filler footage instead (below). If the check itself fails, the
    scene is marked for manual review.
-7. **Picture scout** (`Ai::PictureScout`, `OPENAI_SCOUT_MODEL`, default `gpt-5-mini`, about 1-2
+7. **Picture scout** (`Ai::PictureScout`, `OPENAI_SCOUT_MODEL`, default `gpt-6-luna`, about 1-2
    cents a scene): each scene still without a picture (at most 10 per run, hook scenes first) gets a
    small search agent. It has three tools: a Commons search, an article's pictures and Commons
    category, and a look at up to 6 previews. It searches with short archive-style queries, looks
@@ -705,6 +709,9 @@ an hour.
 
 ### Render (step 5)
 
+Drawn looks and your own style are flat drawings, so their render has no vignette, no dark band
+behind the captions and no title over the opening.
+
 `RenderVideoJob` builds the MP4 with ffmpeg (`Media::Ffmpeg`), at no API cost:
 1. **Fit.** Each scene's image is fitted to a still slightly larger than 16:9. Images close to 16:9
    (width/height 1.45–2.2) fill it, cropped from 35% down where faces usually are; portraits,
@@ -846,7 +853,7 @@ step headings are in `StudioHelper`.
 
 - Models live in `config/creation_models.yml` (key, name, provider, model, price, credits). A tool
   with no models shows "Models coming soon" and a **Soon** badge in the sidebar. So far:
-  - **Text to speech:** OpenAI `tts-1`, shown as "Standard voice · TTS-1", 1 credit per started
+  - **Text to speech:** Kokoro-82M on DeepInfra, shown as "Standard voice · Kokoro 82M", 1 credit per started
     1,000 characters (placeholder). A studio like the others (`creations/_speech_studio`,
     `speech_studio_controller.js`): the script with a character count, the **Voice** row opening
     nine voice cards whose play buttons preview the sample (and pick the voice without closing the
@@ -1065,7 +1072,7 @@ On any error the track is marked `failed` with a readable message. A missing ffm
 Voice samples are shipped as files in `public/voice_samples/`, so previews make no API calls.
 They were generated once with `bin/rails voice_samples:generate`, which skips voices that already
 have a file. Run it again after adding a voice. Previews play at the chosen speed in the browser,
-so moving the slider costs nothing. The final narration sends `voice` and `speed` to OpenAI.
+so moving the slider costs nothing. The final narration sends the voice and `speed` to DeepInfra.
 
 ### Provider boundary
 
@@ -1120,17 +1127,17 @@ See [docs/COSTS.md](docs/COSTS.md) for what each script and voice costs, the fre
 expense log. In short: a 5-minute script costs well under a cent, and its voice-over about 7 cents.
 
 - **Text:** `Ai::TextGenerator::PRICING_PER_MILLION` holds per-token prices for `gpt-4o-mini`.
-- **Speech:** `Ai::SpeechGenerator::PRICE_PER_MILLION_CHARACTERS` holds `tts-1` at $15 and
-  `tts-1-hd` at $30 per million characters, taken from OpenAI's pricing page.
+- **Speech:** `Ai::SpeechGenerator` records the cost DeepInfra reports for each call, or $0.99 per
+  million characters (the list price) when a reply leaves it out.
 - Update these constants when you change models or when prices change. The app uses them only
   for the estimates it records.
 
 ## Known gaps and unverified details
 
-- **Speech input limit:** `Ai::SpeechGenerator::MAX_INPUT_CHARACTERS` is 4,096. The OpenAI API
-  reference page could not be read while writing this, so confirm the limit before relying on it.
-- **Voice list:** `Ai::SpeechGenerator::VOICES` holds the nine voices `tts-1` accepts. The names
-  were confirmed from the API's own validation message. The short descriptions are ours.
+- **Speech input limit:** `Ai::SpeechGenerator::MAX_INPUT_CHARACTERS` is 4,096; DeepInfra's schema
+  allows 10,000.
+- **Voice list:** `Ai::SpeechGenerator::VOICES` holds all 28 of Kokoro's English voices, best-graded first (`PRESETS`
+  maps each to its Kokoro id). `REPLACED_VOICES` reads projects saved with an OpenAI voice.
 - **Stuck jobs:** if the worker process dies during a voice run, the track stays `processing` and
   the page offers no reset. A timeout or cleanup task would fix this.
 - **Sample usage:** voice samples are generated without a project, so their cost is not recorded

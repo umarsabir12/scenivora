@@ -9,7 +9,7 @@ module Ai
     # pictures: catalog entry hashes. ai_prompt: nil, or the illustration to make when no picture fits.
     Shot = Data.define(:paragraph, :text, :pictures, :ai_prompt)
 
-    DEFAULT_MODEL = "gpt-5-mini".freeze
+    DEFAULT_MODEL = "gpt-6.1-terra".freeze
     MAX_PICTURES = 3
     OPENING = 4
 

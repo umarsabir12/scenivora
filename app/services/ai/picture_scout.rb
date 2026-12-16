@@ -9,9 +9,10 @@ module Ai
     Result = Data.define(:choice, :reason, :total_tokens, :cost_usd)
 
     PROVIDER = "openai".freeze
-    DEFAULT_MODEL = "gpt-5-mini".freeze
+    DEFAULT_MODEL = "gpt-6-luna".freeze
     # USD per one million tokens. Keep in sync with the provider's price list.
     PRICING_PER_MILLION = {
+      "gpt-6-luna" => { input: 0.10, output: 0.50 },
       "gpt-5-mini" => { input: 0.25, output: 2.00 },
       "gpt-4o-mini" => { input: 0.15, output: 0.60 }
     }.freeze
@@ -119,7 +120,8 @@ module Ai
       def ask(messages, last:)
         parameters = { model: model, messages: messages, tools: TOOLS }
         parameters[:tool_choice] = "none" if last
-        parameters[:reasoning_effort] = "low" if model.start_with?("gpt-5", "o")
+        # The gpt-6 models take tools here only without reasoning (developers.openai.com, 2026-12-16).
+        parameters[:reasoning_effort] = (model.start_with?("gpt-6") ? "none" : "low") if model.start_with?("gpt-5", "gpt-6", "o")
         response = client.chat(parameters: parameters)
         usage = response.fetch("usage", {})
         @usage[:input] += usage.fetch("prompt_tokens", 0)

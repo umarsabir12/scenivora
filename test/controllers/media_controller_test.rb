@@ -15,7 +15,7 @@ class MediaControllerTest < ActionDispatch::IntegrationTest
 
   test "lists the user's finished clips, images and voice-overs by kind, with counts" do
     made("image", "A lighthouse at dawn", options: { "style" => "photo", "size" => "1536x1024" })
-    made("speech", "Tides follow the moon.", options: { "voice" => "onyx", "speed" => 1.0 })
+    made("speech", "Tides follow the moon.", options: { "voice" => "michael", "speed" => 1.0 })
     made("video", "Cavalry at dawn", options: { "style" => "cinematic", "shape" => "landscape", "duration" => 5, "resolution" => "720p" })
     made("image", "Still being made", status: "processing", options: { "style" => "photo", "size" => "1536x1024" })
     users(:two).creations.create!(kind: "image", model_key: "openai-gpt-image-1-mini", prompt: "Someone else's", status: "ready",

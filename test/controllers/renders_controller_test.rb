@@ -39,7 +39,7 @@ class RendersControllerTest < ActionDispatch::IntegrationTest
     get project_render_url(@project)
 
     assert_response :success
-    assert_select "dd", text: /Alloy/
+    assert_select "dd", text: /Sarah/
     assert_select "dd", text: "2 scenes"
     assert_select "dd", text: "None"
     assert_select "form[action=?] button[type=submit]", project_render_path(@project), text: /Render video/
@@ -157,13 +157,13 @@ class RendersControllerTest < ActionDispatch::IntegrationTest
     assert_select "button[data-action='modal#open']", text: "Change"
     assert_select "form[action=?] input[name=return_to][value=render]", narrator_project_scenes_path(@project), count: Ai::SpeechGenerator::VOICES.size - 1
 
-    patch narrator_project_scenes_url(@project), params: { voice_name: "ash", return_to: "render" }
+    patch narrator_project_scenes_url(@project), params: { voice_name: "puck", return_to: "render" }
     assert_redirected_to project_render_url(@project)
-    assert_equal "Ash will narrate your video. Re-render to make the new narration.", flash[:notice]
+    assert_equal "Puck will narrate your video. Re-render to make the new narration.", flash[:notice]
 
     get project_render_url(@project)
-    assert_select "dd", text: /Alloy → Ash/
-    assert_select "form[action=?][data-turbo-confirm*='narration again in Ash'] button", project_render_path(@project), text: /Re-render with Ash/
+    assert_select "dd", text: /Sarah → Puck/
+    assert_select "form[action=?][data-turbo-confirm*='narration again in Puck'] button", project_render_path(@project), text: /Re-render with Puck/
 
     assert_enqueued_with(job: FinishVideoJob, args: [ @project ]) { post project_render_url(@project), params: { captions: "1" } }
     assert_no_enqueued_jobs(only: RenderVideoJob)
@@ -176,8 +176,8 @@ class RendersControllerTest < ActionDispatch::IntegrationTest
     @project.update!(settings: @project.settings.merge("storyboard" => true))
     attach_rendered_video(@project)
 
-    patch narrator_project_scenes_url(@project), params: { voice_name: "alloy", return_to: "render" }
-    assert_equal "Alloy will narrate your video.", flash[:notice]
+    patch narrator_project_scenes_url(@project), params: { voice_name: "sarah", return_to: "render" }
+    assert_equal "Sarah will narrate your video.", flash[:notice]
     assert_not @project.reload.voice_change_pending?
     assert_enqueued_with(job: RenderVideoJob) { post project_render_url(@project) }
   end

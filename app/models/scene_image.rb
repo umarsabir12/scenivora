@@ -7,6 +7,8 @@ class SceneImage < ApplicationRecord
 
   belongs_to :scene
   has_one_attached :file
+  # A still from an AI clip, shown wherever the clip needs a picture.
+  has_one_attached :poster
 
   validates :provider, presence: true
   validates :media_type, inclusion: { in: MEDIA_TYPES }

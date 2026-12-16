@@ -346,8 +346,14 @@ class Scene < ApplicationRecord
     VAGUE_CLAUSE = /,?\s*(?:symboli[sz]ing|representing|highlighting|illustrating|showcasing|reflecting)\b[^.]*|
                     \b(?:an?\s+)?symbolic\s+representations?\s+of\s+|\bthe\s+(?:historical\s+)?context\s+of\s+/ix
 
+    # Sums being written and letter or number patterns: asked for "a hand writing down the probability
+    # calculation" or "the patterns HHT and TTH", the image model drew gibberish (the Penney's game video).
+    SUMS = /\b(?:writing(?:\s+down)?|calculating|working\s+out|solving)\s+[^,.;]*?\b(?:(?:calculations?|probabilit(?:y|ies)|
+            sums?|maths?|equations?)\b\s*)+(?:\bon\s+(?:(?:a|the)\s+)?(?:paper|notebook|board|whiteboard)\b)?/ix
+    PATTERNS = /\b(?:the\s+)?(?i:patterns?|sequences?|letters?)\s+[A-Z0-9]{2,}(?:\s+(?i:and|or|vs\.?)\s+[A-Z0-9]{2,})*\b/
+
     def concrete(intent)
-      intent.to_s.gsub(VAGUE_CLAUSE, "").sub(/\A\s*(?:show|display|depict)\s+/i, "").squish.sub(/\s+\.\z/, ".").upcase_first
+      intent.to_s.gsub(SUMS, "arranging coins ").gsub(PATTERNS, "coins in two rows").gsub(VAGUE_CLAUSE, "").sub(/\A\s*(?:show|display|depict)\s+/i, "").squish.sub(/\s+\.\z/, ".").upcase_first
     end
 
     # The place of the moment, for a shot that can't be drawn (writing, a question mark) or wasn't

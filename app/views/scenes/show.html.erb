@@ -199,6 +199,12 @@
               <% flagged_scenes = @scenes.select { |scene| scene.media_check == "ai_flagged" } %>
               <% if flagged_scenes.any? %> · <a href="#scene_<%= flagged_scenes.first.id %>" class="font-medium text-amber-300 underline-offset-4 hover:underline">⚠ <%= flagged_scenes.size %> to review</a><% end %>
             </p>
+            <% @project.settings.values_at("research_error", "check_error", "logic_error").compact.each do |warning| %>
+              <p class="mt-1 text-xs text-amber-300" role="status">⚠ <%= warning %></p>
+            <% end %>
+            <% Array(@project.settings["logic_check"]).each do |fix| %>
+              <p class="mt-1 text-xs text-zinc-400" role="status">The maths check rewrote a paragraph: <%= fix["issue"] %></p>
+            <% end %>
             <% unknown_numbers = @project.numbers_not_in_research %>
             <% if unknown_numbers.any? %>
               <p class="mt-1 text-xs text-amber-300" role="status">Check these numbers in the narration; the research doesn't give them: <%= unknown_numbers.to_sentence %>.</p>
@@ -241,10 +247,13 @@
               <%# Every card has the same 16:9 picture box, for images and videos alike, so cards share one height. %>
               <div class="relative aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-white/5 sm:w-[227px]">
                 <% if image %>
-                  <%= image_tag scene_image_src(image), alt: "#{image.video? ? "Video" : "Image"} for scene #{scene.position}", loading: "lazy",
-                        class: "h-full w-full object-cover #{"opacity-30" if scene.ai_generating?}" %>
-                  <% if image.video? %>
-                    <span class="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white">▶ Video</span>
+                  <%= render layout: "scenes/viewer", locals: { image: image, label: "the picture for scene #{scene.position}",
+                        wrapper: "size-full", trigger: "block size-full cursor-zoom-in" } do %>
+                    <%= image_tag scene_image_src(image), alt: "#{image.video? ? "Video" : "Image"} for scene #{scene.position}", loading: "lazy",
+                          class: "h-full w-full object-cover #{"opacity-30" if scene.ai_generating?}" %>
+                    <% if image.video? %>
+                      <span class="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white">▶ Video</span>
+                    <% end %>
                   <% end %>
                 <% elsif !scene.ai_generating? %>
                   <div class="flex h-full items-center justify-center p-3 text-center text-xs text-zinc-500">No image yet</div>
@@ -367,7 +376,7 @@
         <% selected = @current_scene.selected_image %>
         <% if selected&.video? %>
           <video controls muted playsinline preload="metadata" class="mt-4 aspect-video w-full rounded-xl bg-black"
-                 poster="<%= selected.poster_url %>" src="<%= scene_video_preview_src(selected, @current_scene) %>"></video>
+                 poster="<%= scene_image_src(selected) %>" src="<%= scene_video_preview_src(selected, @current_scene) %>"></video>
           <p class="mt-1 text-xs text-zinc-500">
             Plays the <%= format("%.0f", @current_scene.duration_ms / 1000.0) %> seconds used in the video,
             from <%= format_timecode(selected.clip_start_ms.to_i) %>.
@@ -399,6 +408,7 @@
         <% if candidates.any? %>
           <div class="mt-4 grid grid-cols-2 gap-3">
             <% candidates.each do |candidate| %>
+              <div class="relative">
               <%= button_to select_scene_image_path(@current_scene, candidate), method: :post,
                     title: "#{candidate.credit} · #{candidate.license}",
                     aria: { pressed: candidate.selected? },
@@ -413,6 +423,12 @@
                   <% end %>
                 </span>
               <% end %>
+              <%# Clicking the picture picks it, so looking at it full size has its own button. %>
+              <%= render layout: "scenes/viewer", locals: { image: candidate, label: "the candidate by #{candidate.credit}",
+                    wrapper: "absolute right-1.5 top-1.5", trigger: "block cursor-zoom-in rounded-md bg-black/70 p-1.5 text-white hover:bg-black" } do %>
+                <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+              <% end %>
+              </div>
             <% end %>
           </div>
         <% else %>

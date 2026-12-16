@@ -1,0 +1,22 @@
+<%# A picture that opens full size in a dialog (lightbox): the block is what's clicked. A video plays
+    there. Locals: image (SceneImage), label, wrapper and trigger (classes). %>
+<div data-controller="lightbox" class="<%= wrapper %>">
+  <button type="button" class="<%= trigger %>" data-action="lightbox#open" aria-label="View <%= label %> full size">
+    <%= yield %>
+  </button>
+  <% full = image.stored_file? ? rails_blob_path(image.file, disposition: "inline") : image.image_url %>
+  <dialog class="m-auto max-h-none max-w-none cursor-default bg-transparent p-0 backdrop:bg-black/85" aria-label="<%= label.upcase_first %>"
+          data-lightbox-target="dialog" data-action="click->lightbox#close close->lightbox#stop turbo:before-morph-attribute->lightbox#keepOpen">
+    <div class="flex h-dvh w-dvw flex-col items-center justify-center gap-3 p-4 lg:p-10">
+      <% if image.video? %>
+        <video controls muted playsinline preload="none" poster="<%= scene_image_src(image) %>" src="<%= full %>"
+               class="min-h-0 w-full max-w-6xl rounded-lg bg-black object-contain" data-lightbox-keep></video>
+      <% else %>
+        <%= image_tag full, alt: label.upcase_first, loading: "lazy", referrerpolicy: "no-referrer",
+              class: "min-h-0 w-full max-w-6xl flex-1 object-contain" %>
+      <% end %>
+      <button type="button" class="shrink-0 cursor-pointer rounded-lg border border-white/15 bg-black/60 px-4 py-2 text-sm font-medium text-zinc-100 hover:bg-white/10"
+              data-action="lightbox#hide">Close</button>
+    </div>
+  </dialog>
+</div>

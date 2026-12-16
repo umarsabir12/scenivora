@@ -13,7 +13,7 @@
   </button>
   <% end %>
 
-  <dialog data-modal-target="dialog" data-action="click->modal#backdrop" aria-labelledby="voice-picker-title"
+  <dialog data-modal-target="dialog" data-action="click->modal#backdrop turbo:submit-start->modal#close" aria-labelledby="voice-picker-title"
           class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-[#11131a] p-0 text-zinc-100 backdrop:bg-black/70">
     <div class="space-y-4 p-5">
       <div class="flex items-start justify-between gap-4">

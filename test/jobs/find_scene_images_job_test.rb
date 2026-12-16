@@ -128,7 +128,7 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
     @project = users(:one).projects.create!(prompt: "Nikola Tesla", tone: "documentary", target_length_minutes: 3)
     @project.scripts.create!(body: "Nikola Tesla was born in Croatia. " * 20, version: 1)
     @project.script_ready!
-    @track = @project.create_voice_track!(kind: "voice", voice_name: "alloy", speed: 1.0, duration_ms: 60_000,
+    @track = @project.create_voice_track!(kind: "voice", voice_name: "sarah", speed: 1.0, duration_ms: 60_000,
       script_digest: @project.latest_script.digest, confirmed_at: Time.current)
     @track.file.attach(io: StringIO.new("mp3"), filename: "n.mp3", content_type: "audio/mpeg")
     @track.update!(status: "ready")

@@ -8,11 +8,8 @@ class Project < ApplicationRecord
   }.freeze
   MAX_INSTRUCTIONS = 1_000
   TARGET_LENGTH_MINUTES = (3..10).freeze
-  # Narration speed at 1x, measured on real voice tracks (2026-11-25): most voices read about 155 words
-  # a minute; Coral read 170 (one track, which came out 2:31 for a 3-minute target at 150). The
-  # script is sized for the voice that will read it (words_per_minute).
+  # Narration speed at 1x, which the script's length is sized with.
   WORDS_PER_MINUTE = 155
-  VOICE_WORDS_PER_MINUTE = { "coral" => 170 }.freeze
   SCENES_APPROVED_STATUSES = %w[scenes_ready media_ready rendering rendered].freeze
   MEDIA_READY_STATUSES = %w[media_ready rendering rendered].freeze
 
@@ -59,10 +56,10 @@ class Project < ApplicationRecord
   end
 
   # The picture for this project's card: the first scene's chosen picture, skipping mood filler
-  # footage unless that's all there is. Clips with no poster frame (AI clips, the hook) are skipped:
-  # the card would show the look's sample picture in their place.
+  # footage unless that's all there is. Clips with no still of their own are skipped: the card would
+  # show the look's sample picture in their place.
   def cover_image
-    chosen = scenes.filter_map(&:selected_image).select { |image| !image.video? || image.poster_url.present? }
+    chosen = scenes.filter_map(&:selected_image).select { |image| !image.video? || image.poster.attached? || image.poster_url.present? }
     chosen.find { |image| !image.filler? } || chosen.first
   end
 
@@ -250,10 +247,12 @@ class Project < ApplicationRecord
   end
 
   # The opening clip's look, picked by the app: a drawn video's own look; a painted look when scene 1
-  # is about a real person, so the clip can't pass as real footage of them; else a cinematic one.
+  # is about a real person, so the clip can't pass as real footage of them; the user's own style when
+  # the video has one; else a cinematic one.
   def ai_hook_look
     return ai_look if Ai::ImageGenerator::DRAWN_LOOKS.include?(ai_look)
     return HOOK_LOOK if scenes.first&.real_person?
+    return ai_look if ai_look == Ai::ImageGenerator::CUSTOM_LOOK
 
     "cinematic"
   end
@@ -564,12 +563,12 @@ class Project < ApplicationRecord
 
   # The reading speed of the voice that will narrate.
   def words_per_minute
-    VOICE_WORDS_PER_MINUTE.fetch(narrator, WORDS_PER_MINUTE)
+    WORDS_PER_MINUTE
   end
 
   # The narrator picked on New project, or nil to use the video type's (VideoType#voice).
   def voice_name
-    settings["voice_name"].presence_in(Ai::SpeechGenerator::VOICES.keys)
+    Ai::SpeechGenerator.current_voice(settings["voice_name"])
   end
 
   def voice_name=(name)
@@ -579,7 +578,7 @@ class Project < ApplicationRecord
   # The voice that narrates. The voice picked in the storyboard's Voice pop-up comes first, then an older project's track, then
   # the video type's.
   def narrator
-    voice_name || voice_track&.voice_name || video_type.voice
+    voice_name || Ai::SpeechGenerator.current_voice(voice_track&.voice_name) || video_type.voice
   end
 
   # A storyboard project whose narrator was changed (on Render, after a render) since its narration

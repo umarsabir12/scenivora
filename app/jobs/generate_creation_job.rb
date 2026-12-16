@@ -36,7 +36,7 @@ class GenerateCreationJob < ApplicationJob
     # Long text is voiced in parts at sentence breaks, then joined into one MP3.
     def make_speech(creation)
       chunks = NarrationParts.new(creation.prompt, limit: Ai::SpeechGenerator::MAX_INPUT_CHARACTERS).parts
-      generator = Ai::SpeechGenerator.new(model: creation.model.model)
+      generator = Ai::SpeechGenerator.new
       results = chunks.map { |chunk| generator.call(text: chunk, voice: creation.voice, speed: creation.speed) }
 
       creation.api_usages.create!(provider: creation.model.provider, operation: "create_speech",

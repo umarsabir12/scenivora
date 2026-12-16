@@ -119,7 +119,7 @@ class Ai::ResearcherTest < ActiveSupport::TestCase
   test "researches with the small model unless OPENAI_RESEARCH_MODEL says otherwise" do
     previous = ENV["OPENAI_RESEARCH_MODEL"]
     ENV.delete("OPENAI_RESEARCH_MODEL")
-    assert_equal "gpt-5-mini", Ai::Researcher.model
+    assert_equal "gpt-6.1-terra", Ai::Researcher.model
     ENV["OPENAI_RESEARCH_MODEL"] = "gpt-5.5"
     assert_equal "gpt-5.5", Ai::Researcher.model
   ensure
