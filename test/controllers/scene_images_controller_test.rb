@@ -128,11 +128,11 @@ class SceneImagesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to project_scenes_url(@project, scene: @scene.id, source: "ai")
   end
 
-  test "a scene's own look goes to the job" do
+  test "a scene's own look and model go to the job" do
     @user.grant_credits!(10, reason: "manual_grant")
 
-    assert_enqueued_with(job: GenerateSceneImageJob, args: [ @scene, "Moon over a calm sea", CreditPricing.ai_image, "watercolor" ]) do
-      post scene_ai_image_url(@scene), params: { prompt: "Moon over a calm sea", look: "watercolor" }
+    assert_enqueued_with(job: GenerateSceneImageJob, args: [ @scene, "Moon over a calm sea", CreditPricing.ai_image, "watercolor", "fast" ]) do
+      post scene_ai_image_url(@scene), params: { prompt: "Moon over a calm sea", look: "watercolor", engine: "fast" }
     end
   end
 

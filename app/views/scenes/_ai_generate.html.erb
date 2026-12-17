@@ -36,6 +36,14 @@
           <%= form.select :look, options_for_select(scene.project.look_options.invert, scene.project.ai_look), {}, class: field_classes %>
           <p class="mt-1 text-xs text-zinc-500">Starts from this video's look; changing it here affects this scene only.</p>
         </div>
+        <div>
+          <%= form.label :engine, "Model", class: "block text-xs font-medium uppercase tracking-wide text-zinc-500" %>
+          <%= form.select :engine, options_for_select([ [ "Auto", "auto" ], [ "Fast · FLUX 3 Klein", "fast" ],
+                                                        [ "Detailed · FLUX 3.1", "detailed" ] ], "auto"), {}, class: field_classes %>
+          <p class="mt-1 text-xs text-zinc-500">
+            Auto uses FLUX 3.1 when the scene names someone from this video's cast, so they keep the same face, and FLUX 3 Klein otherwise.
+          </p>
+        </div>
       <% end %>
       <p class="text-xs text-zinc-500">
         Made-up people can show their faces; a real person is never shown in a photo look. Text, logos and watermarks are left out.

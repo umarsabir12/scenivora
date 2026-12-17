@@ -13,11 +13,67 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     assert_equal "A wooden ship in pack ice", scene({ "ai_prompt" => "A wooden ship in pack ice" }).suggested_ai_prompt
   end
 
-  test "a description gets the narration, which carries the year and place" do
-    prompt = scene({ "visual_intent" => "The Endurance departing South Georgia." }).suggested_ai_prompt
+  test "a description gets the planner's place, not the narration, which the image model drew as writing (project 66)" do
+    prompt = scene({ "visual_intent" => "The Endurance departing South Georgia.", "place" => "Grytviken harbour, 1914." }).suggested_ai_prompt
 
-    assert prompt.start_with?("The Endurance departing South Georgia.")
-    assert_includes prompt, "5 December 1914"
+    assert_equal "The Endurance departing South Georgia. No people in view. Setting: Grytviken harbour, 1914.", prompt
+    assert_not_includes prompt, "Weddell Sea"
+    assert_equal "The Endurance departing South Georgia. No people in view.",
+                 scene({ "visual_intent" => "The Endurance departing South Georgia." }).suggested_ai_prompt
+  end
+
+  test "blood as a body's measure and living bodies aren't violence; a battlefield's blood is (project 66)" do
+    [ "Close-up of a blood glucose meter on a table", "Medium shot of a person checking their blood sugar",
+      "A nurse taking blood pressure", "How our bodies use sugar after a meal" ].each do |idea|
+      assert scene({ "visual_intent" => idea }).suggested_ai_prompt.start_with?(idea), idea
+    end
+    [ "Blood on the snow at Kollaa", "Bodies lying in the snow" ].each do |idea|
+      assert scene({ "visual_intent" => idea }).suggested_ai_prompt.start_with?(Scene::CALM_MOMENT), idea
+    end
+  end
+
+  test "a whiteboard or a screen of data faces away, so no writing shows (project 67)" do
+    assert_equal "Medium shot of a researcher presenting findings beside a whiteboard seen edge-on from the side, its surface hidden.",
+                 scene({ "visual_intent" => "Medium shot of a researcher presenting findings on a whiteboard." }).suggested_ai_prompt
+    assert_equal "Medium shot of a researcher analyzing a computer #{Scene::TURNED_AWAY}.",
+                 scene({ "visual_intent" => "Medium shot of a researcher analyzing data on a computer screen." }).suggested_ai_prompt
+  end
+
+  test "a researcher is a person: the shot isn't told nobody is in view (project 66)" do
+    assert_not_includes scene({ "visual_intent" => "Medium shot of a researcher at a whiteboard" }).suggested_ai_prompt, "No people"
+  end
+
+  test "a woman reflecting is what she does; only a clause after a comma is a vague idea" do
+    assert scene({ "visual_intent" => "Close-up of a woman reflecting while looking at her meter" }).suggested_ai_prompt
+      .start_with?("Close-up of a woman reflecting while looking at her meter")
+    assert_not_includes scene({ "visual_intent" => "A king on his throne, reflecting his brief reign" }).suggested_ai_prompt, "reflecting"
+  end
+
+  test "a diagram in a painted or photo look shows the place instead, since its labels came out as scribbles (project 66)" do
+    prompt = scene({ "visual_intent" => "Medium shot of a diagram showing insulin signaling pathways", "place" => "a research lab, 2024" })
+      .suggested_ai_prompt
+
+    assert_equal format(Scene::PLACE_SHOT, place: "a research lab, 2024"), prompt
+  end
+
+  test "a woman in the shot is the cast's one woman the narration names; a researcher or two women are nobody (project 66)" do
+    @project.merge_settings!({ "cast" => [
+      { "name" => "Thanh", "also_called" => [], "looks" => "a 30-year-old Vietnamese woman, fair skin" },
+      { "name" => "Thanh's husband", "also_called" => [ "husband" ], "looks" => "a 32-year-old Vietnamese man, fair skin" },
+      { "name" => "Lan", "also_called" => [], "looks" => "a 60-year-old Vietnamese woman" }
+    ] })
+    worried = scene({ "visual_intent" => "Close-up of a worried woman's face" }, text: "Thanh could not sleep.")
+    couple = scene({ "visual_intent" => "Medium shot of a couple walking in a park" }, text: "Thanh walked with her husband.")
+    researcher = scene({ "visual_intent" => "Medium shot of a researcher at her desk" }, text: "Researchers called her Thanh.")
+    both = scene({ "visual_intent" => "Medium shot of a woman cooking" }, text: "Thanh cooked with Lan.")
+    unnamed = scene({ "visual_intent" => "Medium shot of a woman cooking" }, text: "She cooked.")
+
+    assert_equal "Close-up of a worried woman's face The woman is Thanh (a 30-year-old Vietnamese woman, fair skin).",
+                 worried.suggested_ai_prompt
+    assert_equal [ "Thanh" ], worried.cast_in(worried.suggested_ai_prompt).pluck("name")
+    assert_includes couple.suggested_ai_prompt, "The couple are Thanh (a 30-year-old Vietnamese woman, fair skin) and " \
+                                                "Thanh's husband (a 32-year-old Vietnamese man, fair skin)."
+    [ researcher, both, unnamed ].each { |shot| assert_empty shot.cast_in(shot.suggested_ai_prompt), shot.text }
   end
 
   test "violence, wounds and the dead show the calm around the moment instead (project 42)" do
@@ -166,7 +222,7 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     then_ = scene({ "visual_intent" => "Medium shot of a textile mill showing idle machinery." })
 
     assert_not_includes today.suggested_ai_prompt, "1965"
-    assert_includes today.suggested_ai_prompt, "Context: That shift"
+    assert_not_includes today.suggested_ai_prompt, "That shift"
     assert_nil today.period_for(today.suggested_ai_prompt)
     assert_includes then_.suggested_ai_prompt, "United States, 1965."
     assert_equal period, then_.period_for(then_.suggested_ai_prompt), "the era tag's own \"Nothing modern\" doesn't count"
@@ -180,10 +236,11 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     assert prompt.start_with?(Scene::TEXT_FREE_MOMENT)
   end
 
-  test "a story set today has no era tag, and the narration follows the shot as context" do
-    prompt = scene({ "visual_intent" => "Close-up of hands stretching on a yoga mat." }, text: "Start with two slow breaths.").suggested_ai_prompt
+  test "a story set today has no era tag, and the place follows the shot" do
+    prompt = scene({ "visual_intent" => "Close-up of hands stretching on a yoga mat.", "place" => "a living room, 2024" },
+                   text: "Start with two slow breaths.").suggested_ai_prompt
 
-    assert_equal "Close-up of hands stretching on a yoga mat. Context: Start with two slow breaths.", prompt
+    assert_equal "Close-up of hands stretching on a yoga mat. Setting: a living room, 2024.", prompt
   end
 
   test "ideas an image model can't draw are taken out of the shot" do

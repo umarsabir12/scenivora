@@ -2,6 +2,11 @@
 # they are refunded here if generation fails. Each picture is checked (Ai::AiPictureCheck) and made
 # once more if it fails, told what to avoid; a picture that fails twice is kept, flagged on the
 # storyboard ("ai_flagged") with what's wrong, for the user to remake or replace.
+#
+# Which model makes it, decided in code (no AI call): a scene that names a cast member goes to FLUX 3.1
+# with their reference pictures, so they keep their face (CastPictures); every other scene to the look's
+# usual generator (FLUX 3 klein on Runware), ten times cheaper and good enough for places, objects and
+# strangers. The user can pick either for one scene (ENGINES) when making it again.
 class GenerateSceneImageJob < ApplicationJob
   queue_as :default
   # The scene was deleted before the job ran, and its credits were given back then (Scene#refund_ai_image).
@@ -10,14 +15,17 @@ class GenerateSceneImageJob < ApplicationJob
   around_perform { |job, run| job.arguments.first.project.time_step!("ai_images", add: true, &run) }
 
   TRIES = 2
+  # "auto" as above; "fast" the look's usual generator with no cast pictures; "detailed" FLUX 3.1,
+  # with cast pictures when the scene names the cast.
+  ENGINES = %w[auto fast detailed].freeze
 
-  # look: the look picked for this one scene, or nil for the video's.
-  def perform(scene, prompt, credits_charged, look = nil)
+  # look: the look picked for this one scene, or nil for the video's. engine: one of ENGINES.
+  def perform(scene, prompt, credits_charged, look = nil, engine = "auto")
     project = scene.project
     project.check_budget!("This AI image")
     style = scene.ai_style(look)
     selected_before = scene.selected_image
-    result, problem = checked_picture(project, scene, prompt, style)
+    result, problem = checked_picture(project, scene, prompt, style, engine.presence_in(ENGINES) || "auto")
 
     label = Ai::ImageGenerator::PHOTO_LOOKS.include?(style) ? "AI generated" : "AI illustration"
     image = scene.images.build(provider: SceneImage::AI_PROVIDER, credit: label, license: label, prompt: prompt)
@@ -58,17 +66,34 @@ class GenerateSceneImageJob < ApplicationJob
     end
 
     # [the picture, nil] once one passes the check, else [the last one, what's wrong with it].
-    def checked_picture(project, scene, prompt, style)
+    def checked_picture(project, scene, prompt, style, engine)
+      references = engine == "fast" ? [] : CastPictures.new(project).references_for(scene.cast_in(prompt), style)
+      detailed = engine == "detailed" || references.any?
       attempt = prompt
       TRIES.times do |try|
-        result = Ai::ImageGenerator.for_style(style).call(prompt: attempt, style: style, real_person: scene.shows_real_person?(prompt),
-                                                          custom_style: project.custom_look,
-                                                          size: project.short? ? "1024x1536" : Ai::ImageGenerator::SIZE)
+        result = picture(project, scene, attempt, style, detailed ? references : nil, real_person: scene.shows_real_person?(prompt))
         project.api_usages.create!(provider: result.provider, operation: "ai_image", units: 1, cost_usd: result.cost_usd)
         problem = problem_with(project, scene, result, prompt, style)
         return [ result, problem ] if problem.nil? || try == TRIES - 1
 
         attempt = "#{prompt} Avoid: #{problem}."
+      end
+    end
+
+    # references: the cast pictures for FLUX 3.1, or nil for the look's usual generator. When FLUX 3.1
+    # fails (its moderation, a busy provider), the scene is made the usual way rather than not at all.
+    def picture(project, scene, prompt, style, references, real_person:)
+      options = { prompt: prompt, style: style, real_person: real_person, custom_style: project.custom_look,
+                  size: project.short? ? "1024x1536" : Ai::ImageGenerator::SIZE }
+      return Ai::ImageGenerator.for_style(style).call(**options) unless references
+
+      begin
+        CastPictures.generator.call(**options, references: references)
+      rescue Ai::OutOfCredits
+        raise
+      rescue Ai::Error => e
+        Rails.logger.warn("FLUX 3.1 failed for scene #{scene.id}, made the usual way: #{e.message}")
+        Ai::ImageGenerator.for_style(style).call(**options)
       end
     end
 

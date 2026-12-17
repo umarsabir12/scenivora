@@ -137,10 +137,36 @@ class Scene < ApplicationRecord
     return "#{DRAWN_MOMENT} #{drawable(intent)}" if drawn_look? && intent.match?(DRAWN_CANNOT_SHOW)
     return with_context(place_shot || "#{TEXT_FREE_MOMENT} #{without_quotes(text)}") if intent.match?(TEXT_SUBJECT)
     return without_writing(intent) if drawn_look?
+    # A drawn look turns a diagram into a simple drawing (without_writing); a painted or photo look drew
+    # it as labels in scribbles (project 66's insulin pathway), so it shows the place instead.
+    return with_context(place_shot || "#{TEXT_FREE_MOMENT} #{without_quotes(text)}") if intent.match?(/\bdiagrams?\b/i)
 
     intent = plain_uniforms(intent) unless fiction?
+    intent = without_board_writing(intent)
     intent = "#{intent.gsub(PORTRAIT_OF, "").strip.upcase_first} #{NOT_A_PORTRAIT}" if real_person?
-    with_context(intent, narration: true)
+    with_context(with_cast_named(intent), narration: true)
+  end
+
+  # The shot names the cast member it shows when the planner wrote "a woman" and the narration names
+  # one woman of the cast: "Close-up of a worried woman... The woman is Thanh." Then with_looks adds how
+  # she looks and the image job sends her reference picture (GenerateSceneImageJob). Project 66's
+  # Thanh was found only through the narration pasted after the shot, which the image model drew as
+  # scribbles. Only a plain woman, man, girl, boy or couple counts: "a researcher" in a scene whose
+  # narration names Thanh is someone else.
+  CAST_NOUNS = { "woman" => /\b(?:woman|lady)\b/i, "man" => /\b(?:man|gentleman)\b/i, "girl" => /\bgirl\b/i,
+                 "boy" => /\bboy\b/i }.freeze
+  SHOT_PERSON = /\b(?:an?|the)\s+(?:[a-z-]+\s+){0,2}?(woman|man|girl|boy|couple)\b/i
+
+  def with_cast_named(intent)
+    return intent if cast_in(intent).any?
+
+    noun = intent[SHOT_PERSON, 1]&.downcase or return intent
+    named = cast_in(text)
+    people = (noun == "couple" ? %w[woman man] : [ noun ]).map do |wanted|
+      matches = named.select { |person| person["looks"].to_s.match?(CAST_NOUNS.fetch(wanted)) }
+      matches.one? ? matches.first : (return intent)
+    end
+    "#{intent} The #{noun} #{noun == "couple" ? "are" : "is"} #{people.map { |person| person["name"] }.to_sentence}."
   end
 
   # A team's uniform by name ("a Kansas City Monarchs uniform") is drawn with the name on the chest, in
@@ -151,6 +177,18 @@ class Scene < ApplicationRecord
                  American|French|Japanese|Ottoman|Imperial|Italian|Russian|Finnish|Prussian|Austrian)\b/x
   PLAIN_UNIFORM = "a plain sports uniform with no lettering, logos or numbers".freeze
 
+  # A whiteboard or a screen of data faces away from the camera, so its writing can't show. FLUX klein
+  # filled project 67's "researcher presenting findings on a whiteboard" with scribbles, and the
+  # picture check let it through.
+  BOARD = /\b(?:on|at|to|in\s+front\s+of)\s+(?:an?|the|a\s+large)\s+(?:white|black|chalk)\s?boards?\b/i
+  DATA_SCREEN = /\b(?:(?:data|results|figures|numbers|charts?|graphs?)\s+on\s+(?:an?|the|their|his|her)\s+(?:computer\s+)?
+                 (?:screens?|monitors?)|(?:an?|the|their|his|her)\s+(?:computer\s+)?(?:screens?|monitors?)\s+(?:with|of)\s+data)\b/ix
+
+  def without_board_writing(intent)
+    intent.gsub(BOARD, "beside a whiteboard seen edge-on from the side, its surface hidden")
+          .gsub(DATA_SCREEN, "a computer #{TURNED_AWAY}")
+  end
+
   def plain_uniforms(intent)
     intent.gsub(TEAM_UNIFORM) { |uniform| Regexp.last_match(1).match?(NOT_A_TEAM) ? uniform : PLAIN_UNIFORM }
   end
@@ -159,7 +197,7 @@ class Scene < ApplicationRecord
   # Raises User::InsufficientCredits when the balance is too low, Project::OverBudget at the cost cap. The credits are kept on the scene
   # (ai_credits) until the image is made: whoever moves it off "generating" gives them back once, the
   # job when the image fails, or deleting the scene (refund_ai_image).
-  def start_ai_image!(user, prompt, look: nil)
+  def start_ai_image!(user, prompt, look: nil, engine: "auto")
     cost = CreditPricing.ai_image
     started = Scene.transaction do
       lock!
@@ -170,7 +208,7 @@ class Scene < ApplicationRecord
       update!(ai_status: "generating", ai_error: nil, ai_credits: cost)
       true
     end
-    GenerateSceneImageJob.perform_later(self, prompt, cost, look) if started
+    GenerateSceneImageJob.perform_later(self, prompt, cost, look, engine) if started
     started
   end
 
@@ -307,7 +345,13 @@ class Scene < ApplicationRecord
     # A picture idea showing violence, wounds or the dead. The planner is told never to plan them,
     # but project 42 still asked for "a soldier being hit in the face" and "a pile of corpses". Such a
     # scene shows the calm around its moment instead.
-    VIOLENT_SUBJECT = /\b(?:corpses?|dead\s+bodies|bodies|blood(?:y|ied)?|bleeding|gore|injur(?:y|ies|ed)|wound(?:s|ed)?|
+    # "Blood" as a body's measure (a blood glucose meter, blood pressure) and "bodies" as living ones
+    # (how our bodies use sugar) aren't violence: project 66's health video had 6 of 19 scenes turned
+    # into empty calm views by them, the narration drawn across each as scribbles.
+    MEDICAL_BLOOD = /(?:\s+(?:sugar|glucose|pressure|tests?|samples?|levels?|cells?|vessels?|flow|types?|donors?|donations?|
+                     work|meters?|counts?|readings?|stream|circulation|drawn?|draws?))/ix
+    VIOLENT_SUBJECT = /\b(?:corpses?|(?:dead|lifeless|fallen)\s+bodies|piles?\s+of\s+bodies|bodies\s+(?:on|in|lying|piled)\b|
+                       blood(?:y|ied)?(?!#{MEDICAL_BLOOD.source})|bleeding|gore|injur(?:y|ies|ed)|wound(?:s|ed)?|
                        (?:being|getting)\s+(?:hit|shot|killed|stabbed)|shot\s+in\s+the|hit\s+in\s+the|executions?|massacres?|
                        killing)\b/ix
     CALM_MOMENT = "A calm, wide view of the place and season of this moment, people small in the frame, with no " \
@@ -344,7 +388,9 @@ class Scene < ApplicationRecord
     # The narration without anything in quotation marks.
     # Ideas an image model can't draw, which the planner still wrote: "Show Edward VIII in a royal
     # setting, symbolizing his brief reign" (project 47).
-    VAGUE_CLAUSE = /,?\s*(?:symboli[sz]ing|representing|highlighting|illustrating|showcasing|reflecting)\b[^.]*|
+    # "Reflecting" only after a comma (", reflecting his doubts"): "a woman reflecting while looking at her
+    # meter" is what she does, and project 66's scene 18 shrank to "A woman." without it.
+    VAGUE_CLAUSE = /,?\s*(?:symboli[sz]ing|representing|highlighting|illustrating|showcasing)\b[^.]*|,\s*reflecting\b[^.]*|
                     \b(?:an?\s+)?symbolic\s+representations?\s+of\s+|\bthe\s+(?:historical\s+)?context\s+of\s+/ix
 
     # Sums being written and letter or number patterns: asked for "a hand writing down the probability
@@ -366,8 +412,9 @@ class Scene < ApplicationRecord
       format(PLACE_SHOT, place: plan["place"].to_s.squish.sub(/\.\z/, "")) if plan["place"].present?
     end
 
-    # The era tag after the shot for a story set in the past; for one set today, the narration (it names
-    # the place and time); a drawn look gets neither. A shot with nobody in it (an object, a building)
+    # The era tag after the shot for a story set in the past; for one set today, the planner's place
+    # ("a dining room, 2024"); a drawn look gets neither. It was the narration until project 66, where
+    # FLUX klein drew it across 8 of 19 pictures as handwriting. A shot with nobody in it (an object, a building)
     # says "No people in view" and drops the era's clothes: told what "anyone in view" wears, FLUX klein
     # put people in suits and hats around a microphone, a church and a villa (project 48). A shot of a
     # real person is never empty, named or not: project 58 asked for "Medium shot of Gene Roddenberry...
@@ -380,9 +427,14 @@ class Scene < ApplicationRecord
       return "#{prompt} #{without_people(period)}" if period && empty
       return "#{prompt} #{without_wear(period)}" if period && shows_real_person?(prompt) && !prompt.match?(CROWD)
       return "#{prompt} #{period}" if period
-      return "#{prompt}#{" No people in view." if empty} Context: #{without_quotes(text)}" if narration
+      return [ prompt, ("No people in view." if empty), setting ].compact.join(" ") if narration
 
       prompt
+    end
+
+    def setting
+      place = plan["place"].to_s.squish.sub(/\.\z/, "")
+      "Setting: #{place}." if place.present?
     end
 
     # The era tag without its sentence on what people wear, then "No people in view." before the rest.

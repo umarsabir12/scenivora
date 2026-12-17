@@ -38,6 +38,8 @@ class Project < ApplicationRecord
   # The optional AI thumbnail made with the storyboard (16:9, no text), kept apart from the frame
   # the render grabs as `thumbnail`. Not named ai_thumbnail: that's the setting for whether to make it.
   has_one_attached :ai_thumbnail_image
+  # One picture per cast member and look, so they keep their face from scene to scene (CastPictures).
+  has_many_attached :cast_pictures
 
   enum :status, {
     draft: "draft",

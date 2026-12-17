@@ -127,7 +127,8 @@ module Ai
                        historians?|journalists?|reporters?|scientists?|doctors?|nurses?|patients?|actors?|actress(?:es)?|
                        officers?|lieutenants?|captains?|candidates?|recruits?|students?|teachers?|leaders?|speakers?|
                        guests?|delegates?|politicians?|ministers?|priests?|monks?|merchants?|farmers?|villagers?|
-                       passengers?|astronauts?|engineers?|volunteers?|staff|employees?|officials?)\b/ix
+                       passengers?|astronauts?|engineers?|volunteers?|staff|employees?|officials?|researchers?|colleagues?|
+                       professionals?|clinicians?|participants?|interviewers?|experts?|individuals?)\b/ix
     FACE_RULE_STYLES = [ *LOOKS.keys, CUSTOM_LOOK ].freeze
     MAX_CUSTOM_STYLE = 200
 
@@ -139,6 +140,13 @@ module Ai
     # into camps with flags and people (2026-12-04); the user's prompt sets the scene.
     CHARACTER_LEAD = "The main person is the one in the reference %<pictures>s: keep the same face, hair, build " \
                      "and clothes.".freeze
+
+    # Said first when a video's cast pictures are sent along (CastPictures). Face and hair only, each
+    # dressed for the scene: told "face, hair and build", FLUX 3.1 still copied the picture's T-shirt.
+    CAST_LEAD = "The person named has the face in the reference picture: keep the same face and hair, dressed " \
+                "for this scene.".freeze
+    CAST_LEAD_MANY = "The people named have the faces in the reference pictures, in the order they are named: keep " \
+                     "the same faces and hair, each dressed differently for this scene.".freeze
 
     # Realistic looks go to REALISTIC_IMAGE_PROVIDER, the rest to IMAGE_PROVIDER. FLUX klein dressed 1940
     # Finns in today's parkas and modern camouflage in three runs of prompt changes (0 of 6 usable,
@@ -165,7 +173,8 @@ module Ai
     # marked so), so it isn't told the people are made up. custom_style: the words for the "custom" look; the
     # safety rules are still added after them. character: an Image studio Character whose pictures (front
     # and angles) are sent along, for providers that take reference pictures.
-    def call(prompt:, style: "photo", size: SIZE, real_person: false, custom_style: nil, character: nil)
+    # references: a video's cast pictures (CastPictures), for the people the prompt names.
+    def call(prompt:, style: "photo", size: SIZE, real_person: false, custom_style: nil, character: nil, references: [])
       rules =
         if style == CUSTOM_LOOK && custom_style.present?
           "In this style: #{custom_style.to_s.squish.first(MAX_CUSTOM_STYLE)}. #{SAME_STYLE} #{NO_MARKS}"
@@ -180,11 +189,12 @@ module Ai
 
       lead = STYLE_LEADS[style] || ("Illustration in the style described below:" if style == CUSTOM_LOOK)
       lead = "#{WORDLESS_LEAD} #{lead[0].downcase}#{lead[1..]}" if lead && !thumbnail
-      pictures = character&.reference_uris || []
+      pictures = character&.reference_uris || Array(references)
       lead = [ format(CHARACTER_LEAD, pictures: pictures.many? ? "pictures" : "picture"), lead ].compact.join(" ") if character
+      lead = [ (pictures.many? ? CAST_LEAD_MANY : CAST_LEAD), lead ].compact.join(" ") if !character && pictures.any?
       subject = [ lead, prompt.strip ].compact.join(" ")
-      references = { references: pictures } if character
-      image, content_type, cost_usd = @provider.generate(prompt: "#{subject}\n\n#{rules}", shape: shape, **references.to_h)
+      sent = { references: pictures } if pictures.any?
+      image, content_type, cost_usd = @provider.generate(prompt: "#{subject}\n\n#{rules}", shape: shape, **sent.to_h)
       Result.new(image: image, content_type: content_type, provider: @provider.class::NAME, model: @provider.model,
                  cost_usd: cost_usd)
     end

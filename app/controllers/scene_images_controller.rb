@@ -57,7 +57,8 @@ class SceneImagesController < ApplicationController
     return back_to_scene(alert: "Keep the description under #{MAX_PROMPT_LENGTH} characters.", source: "ai") if prompt.length > MAX_PROMPT_LENGTH
 
     cost = CreditPricing.ai_image
-    unless @scene.start_ai_image!(current_user, prompt, look: params[:look].presence_in(@scene.project.look_options.keys))
+    unless @scene.start_ai_image!(current_user, prompt, look: params[:look].presence_in(@scene.project.look_options.keys),
+                                                        engine: params[:engine].presence_in(GenerateSceneImageJob::ENGINES) || "auto")
       return back_to_scene(notice: "An image is already being generated for this scene.", source: "ai")
     end
 

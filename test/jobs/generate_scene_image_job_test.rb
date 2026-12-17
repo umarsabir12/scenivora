@@ -6,10 +6,11 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
       @error = error
     end
 
-    attr_reader :style, :real_person, :custom_style, :size, :prompts
+    attr_reader :style, :real_person, :custom_style, :size, :prompts, :references
 
-    def call(prompt:, style:, real_person:, custom_style: nil, size: Ai::ImageGenerator::SIZE)
+    def call(prompt:, style:, real_person:, custom_style: nil, size: Ai::ImageGenerator::SIZE, references: [])
       (@prompts ||= []) << prompt
+      (@references ||= []) << references
       @size = size
       @style = style
       @custom_style = custom_style
@@ -56,11 +57,11 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
     end
   end
 
-  def run_job(generator, check: FakeCheck.new, prompt: "Old gym with a broken heater")
+  def run_job(generator, check: FakeCheck.new, prompt: "Old gym with a broken heater", engine: "auto")
     with_stubbed_new(Ai::ImageGenerator, generator) do
       with_stubbed_new(Ai::AiPictureCheck, check) do
         with_stubbed_new(Media::Ffmpeg, FakeFfmpeg.new) do
-          GenerateSceneImageJob.perform_now(@scene, prompt, 5)
+          GenerateSceneImageJob.perform_now(@scene, prompt, 5, nil, engine)
         end
       end
     end
@@ -114,6 +115,45 @@ class GenerateSceneImageJobTest < ActiveJob::TestCase
     assert_equal "Frazier (Joe Frazier): a Black American man in his late 20s, short hair, stocky build.", check.calls.first[:people]
     assert_equal true, check.calls.first[:fiction]
     assert_equal true, generator.real_person
+  end
+
+  test "a scene naming a cast member is made on FLUX 3.1 with their picture, made once and kept (project 66)" do
+    @project.merge_settings!({ "cast" => [ { "name" => "Thanh", "also_called" => [], "looks" => "a 30-year-old Vietnamese woman" } ] })
+    generator = FakeGenerator.new
+    models = []
+    original = Ai::ImageGenerator.method(:new)
+    Ai::ImageGenerator.define_singleton_method(:new) { |**options| models << options[:model]; generator }
+    begin
+      with_stubbed_new(Ai::AiPictureCheck, FakeCheck.new) do
+        with_stubbed_new(Media::Ffmpeg, FakeFfmpeg.new) do
+          GenerateSceneImageJob.perform_now(@scene, "Thanh walks after dinner", 5)
+          @scene.update!(ai_status: "generating")
+          GenerateSceneImageJob.perform_now(@scene, "Thanh at the table", 5)
+        end
+      end
+    ensure
+      Ai::ImageGenerator.define_singleton_method(:new, original)
+    end
+
+    portrait, *scenes = generator.prompts
+    assert_includes portrait, "Tight close-up of the face of Thanh (a 30-year-old Vietnamese woman)"
+    assert_equal [ "Thanh walks after dinner", "Thanh at the table" ], scenes
+    picture = "data:image/png;base64,#{Base64.strict_encode64("\x89PNG fake".b)}"
+    assert_equal [ [], [ picture ], [ picture ] ], generator.references
+    assert_equal [ CastPictures.model.model ] * 3, models
+    assert_equal [ "cast-v2-thanh-#{@project.ai_look}.jpg" ], @project.reload.cast_pictures.map { |picture| picture.filename.to_s }
+    assert_equal 1, @project.api_usages.where(operation: "cast_picture").count
+  end
+
+  test "a scene with no cast, or made Fast, goes to the look's usual generator with no pictures" do
+    @project.merge_settings!({ "cast" => [ { "name" => "Thanh", "also_called" => [], "looks" => "a 30-year-old Vietnamese woman" } ] })
+    generator = FakeGenerator.new
+    run_job(generator)
+    @scene.update!(ai_status: "generating")
+    run_job(generator, prompt: "Thanh at the table", engine: "fast")
+
+    assert_equal [ [], [] ], generator.references
+    assert_not @project.reload.cast_pictures.attached?
   end
 
   test "each AI picture is checked, and the check's cost recorded" do

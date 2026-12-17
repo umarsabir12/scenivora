@@ -52,11 +52,10 @@ class SceneDepictionTest < ActiveSupport::TestCase
     assert_equal "no_face", scene("depiction" => "no_face").ai_style("watercolor"), "the depiction rule always wins"
   end
 
-  test "an AI image prompt leaves out quoted words, and a drawn look leaves out the narration" do
+  test "an AI image prompt leaves out the narration and its quoted words, in any look" do
     narrated = @project.scenes.create!(position: 9, start_ms: 0, duration_ms: 5_000, plan: { "visual_intent" => "A man at his desk at dawn." },
                                        text: "In 1914 he wrote, “If it is 9:00, I will start.” The cue removes the argument.")
-    assert_equal "A man at his desk at dawn. Context: In 1914 he wrote, The cue removes the argument.",
-                 narrated.suggested_ai_prompt
+    assert_equal "A man at his desk at dawn.", narrated.suggested_ai_prompt
 
     @project.update!(ai_look: "stickman")
     assert_equal "A man at his desk at dawn.", narrated.reload.suggested_ai_prompt
