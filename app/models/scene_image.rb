@@ -1,6 +1,8 @@
 class SceneImage < ApplicationRecord
   UPLOAD_PROVIDER = "upload".freeze
   AI_PROVIDER = "ai".freeze
+  # A teaching board's still (Board::Storyboard), drawn in code; the render animates it.
+  BOARD_PROVIDER = "board".freeze
   UPLOAD_TYPES = %w[image/jpeg image/png image/webp].freeze
   MAX_UPLOAD_BYTES = 10.megabytes
   MEDIA_TYPES = %w[image video].freeze
@@ -47,9 +49,13 @@ class SceneImage < ApplicationRecord
     provider == AI_PROVIDER
   end
 
-  # Uploads and AI images are kept in Active Storage; search results are links to their source.
+  def board?
+    provider == BOARD_PROVIDER
+  end
+
+  # Uploads, AI images and board stills are kept in Active Storage; search results are links to their source.
   def stored_file?
-    upload? || ai?
+    upload? || ai? || board?
   end
 
   # Picks this image for its scene and unpicks the others.

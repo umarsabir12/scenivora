@@ -15,7 +15,7 @@ class VoicesController < ApplicationController
   # cost the same again for the same narration) unless the user asks for a new take (again=1):
   # project 37's voice was made twice this way.
   def create
-    track = @project.voice_track || @project.build_voice_track
+    track = @project.voice_track || @project.build_voice_track(speed: @project.default_voice_speed)
     same = track.ready? && !track.stale_for?(@project.latest_script)
     track.assign_attributes(voice_settings)
     track.voice_name ||= default_voice

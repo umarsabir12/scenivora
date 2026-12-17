@@ -47,7 +47,8 @@ export default class extends Controller {
     const look = this.looksValue[lookKey] || ""
     const everyScene = this.checked("image_mode") === "ai_all"
     const scenes = minutes * this.scenesPerMinuteValue
-    const pictures = everyScene ? `Every scene drawn in ${look}` : `Real archive photos first; ${look} where none fits`
+    const pictures = lookKey === "board" ? "Drawn on a board as it's narrated, step by step" :
+      everyScene ? `Every scene drawn in ${look}` : `Real archive photos first; ${look} where none fits`
 
     this.typeNameTarget.textContent = type.name || ""
     this.typeTaglineTarget.textContent = type.tagline || ""

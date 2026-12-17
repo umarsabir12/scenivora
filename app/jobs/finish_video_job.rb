@@ -40,8 +40,9 @@ class FinishVideoJob < ApplicationJob
       track = project.voice_track
       # A ready voice is kept unless the script or the chosen narrator changed since it was made.
       unless track&.ready? && !track.stale_for?(project.latest_script) && track.voice_name == project.narrator
-        track ||= project.build_voice_track
-        track.assign_attributes(voice_name: project.narrator, speed: track.speed || project.default_voice_speed,
+        # A new track starts at the project's speed: the column's own default is 1.0.
+        track ||= project.build_voice_track(speed: project.default_voice_speed)
+        track.assign_attributes(voice_name: project.narrator, speed: track.speed,
                                 status: :pending, error: nil, confirmed_at: nil)
         track.save!
         GenerateVoiceJob.perform_now(track)

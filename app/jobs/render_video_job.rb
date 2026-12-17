@@ -1,6 +1,7 @@
 require "tmpdir"
 
-# Renders the final MP4 with ffmpeg: one clip per scene (a zooming still, or a cut from a video), burned-in captions, the narration,
+# Renders the final MP4 with ffmpeg: one clip per scene (a zooming still, a cut from a video, or a teaching board drawn as it's
+# narrated), burned-in captions, the narration,
 # and background music ducked underneath. Also makes a thumbnail. Runs locally, so it costs no API money.
 class RenderVideoJob < ApplicationJob
   queue_as :default
@@ -28,11 +29,14 @@ class RenderVideoJob < ApplicationJob
 
     Dir.mktmpdir("render-#{project.id}") do |dir|
       video_sources = {}
+      board = Board::Clips.new(project, scenes, voice, ffmpeg) if scenes.any? { |scene| scene.selected_image.board? }
       clips = scenes.each_with_index.map do |scene, index|
         progress(project, "Preparing scene #{index + 1} of #{scenes.size}...")
         media = scene.selected_image
         clip_path = File.join(dir, format("clip-%03d.mp4", index + 1))
-        if media.video?
+        if media.board?
+          board.clip(index, frames_for(scene), FPS, clip_path)
+        elsif media.video?
           # An AI clip (the video hook) is stored with the scene; archive footage is downloaded.
           key = media.stored_file? ? "stored-#{media.id}" : media.image_url
           source = video_sources[key] ||= begin
@@ -83,7 +87,7 @@ class RenderVideoJob < ApplicationJob
     # Flat drawings, the user's own style included: no photo shading, and no big title over the
     # opening, which covered the whiteboard it sat on.
     def flat_look?(project)
-      [ *Ai::ImageGenerator::DRAWN_LOOKS, Ai::ImageGenerator::CUSTOM_LOOK ].include?(project.ai_look)
+      [ *Ai::ImageGenerator::DRAWN_LOOKS, Ai::ImageGenerator::CUSTOM_LOOK, Project::BOARD_LOOK ].include?(project.ai_look)
     end
 
     # Writes the caption file, or returns nil when captions are off or ffmpeg can't draw them.
@@ -139,7 +143,7 @@ class RenderVideoJob < ApplicationJob
 
     def user_facing_error(error)
       case error
-      when RenderError, Media::Error, Media::Ffmpeg::Error then error.message
+      when RenderError, Media::Error, Media::Ffmpeg::Error, Board::Animator::Error then error.message
       else "Rendering failed. Please try again."
       end
     end

@@ -27,6 +27,7 @@ class ProduceVideoJob < ApplicationJob
       end
       step(project, run, "script") { paid(project, "The script") { ScriptWriter.new.write(project) } }
       step(project, run, "scenes") { paid(project, "The storyboard") { build_storyboard(project) } }
+      return finish_board(project, run) if project.board?
 
       advance(project, "pictures")
       step(project, run, "shots") { paid(project, "Picking pictures") { project.time_step!("shots") { PictureCatalog.new.assign(project) } } } if project.media_first?
@@ -104,6 +105,14 @@ class ProduceVideoJob < ApplicationJob
       end
     end
 
+    # A teaching board needs no pictures: its board is planned and each scene gets a still of it
+    # (Board::Storyboard). No opening clip either: the board's first lines are the opening.
+    def finish_board(project, run)
+      advance(project, "pictures")
+      step(project, run, "board") { paid(project, "The board") { project.time_step!("board") { Board::Storyboard.new(project).plan! } } }
+      project.merge_settings!({ "production" => { "step" => "done", "note" => story_note(project) }.compact }, status: :script_ready)
+    end
+
     # Tells the user when the research found no reliable source for the brief's own story, so they
     # know the script tells it as a story rather than as fact.
     def story_note(project)
@@ -120,7 +129,7 @@ class ProduceVideoJob < ApplicationJob
     # drawn look gets none either: its pictures are simple drawings with no era to get wrong.
     def write_period_look(project)
       research = project.settings["research"]
-      return if research.blank? || project.period_look || Ai::ImageGenerator::DRAWN_LOOKS.include?(project.ai_look)
+      return if research.blank? || project.period_look || Ai::ImageGenerator::DRAWN_LOOKS.include?(project.image_look)
       return unless Media::Fillers.historical?(project.prompt, *Array(research["facts"]))
 
       result = Ai::PeriodLook.new.call(topic: project.prompt, research: research)

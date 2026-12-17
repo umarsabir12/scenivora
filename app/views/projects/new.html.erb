@@ -4,7 +4,7 @@
     (type, length, look and pictures) shows each choice in one row that opens its cards; the rest
     waits under More options. The run panel beside it follows the choices and shows the estimate.
     Also shown again, with errors, when a brief can't be saved. %>
-<% samples = Ai::ImageGenerator::LOOKS.keys.select { |look| Rails.root.join("app/assets/images/looks/#{look}.jpg").exist? }
+<% samples = [ *Ai::ImageGenerator::LOOKS.keys, Project::BOARD_LOOK ].select { |look| Rails.root.join("app/assets/images/looks/#{look}.jpg").exist? }
                                        .to_h { |look| [ look, asset_path("looks/#{look}.jpg") ] } %>
 <% step = ->(number, title) { tag.p(class: "studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.18em] text-zinc-500") { safe_join([ tag.span(number, class: "text-[#f4b545]"), tag.span("—", class: "text-zinc-700"), title ], " ") } } %>
 <%# The opening's engines, cheapest first: project 37's 10-second FLUX opening cost 340 credits ($1.71
@@ -17,7 +17,8 @@
 <% estimate = most_images * image_credits + hook_credits %>
 <% type = @project.video_type %>
 <% look_label = @project.look_options[@project.ai_look] || Ai::ImageGenerator::LOOKS["photo"] %>
-<% pictures_text = ->(mode, look) { mode == "ai_all" ? "Every scene drawn in #{look}" : "Real archive photos first; #{look} where none fits" } %>
+<% pictures_text = ->(mode, look) { next "Drawn on a board as it's narrated, step by step" if @project.board?
+                                     mode == "ai_all" ? "Every scene drawn in #{look}" : "Real archive photos first; #{look} where none fits" } %>
 <% chip = "flex cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-zinc-300 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10 has-[:checked]:text-white" %>
 <% card = "flex cursor-pointer flex-col gap-1 rounded-xl border border-white/10 bg-black/20 p-3 transition hover:border-white/25 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#f4b545]/40 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/[.07]" %>
 <%# One setup row: a summary showing the current choice, which opens its cards. %>
@@ -185,12 +186,12 @@
             <% drawn = Ai::ImageGenerator::DRAWN_LOOKS %>
             <fieldset data-action="change->video-type#look">
               <legend class="sr-only">AI image look</legend>
-              <% [ [ "Photo & painting", Ai::ImageGenerator::LOOKS.except(*drawn) ], [ "Drawn & animated", Ai::ImageGenerator::LOOKS.slice(*drawn) ] ].each do |group, looks| %>
+              <% [ [ "Photo & painting", Ai::ImageGenerator::LOOKS.except(*drawn) ], [ "Drawn & animated", Ai::ImageGenerator::LOOKS.slice(*drawn).merge(Project::BOARD_LOOK => "Teaching board") ] ].each do |group, looks| %>
                 <p class="studio-mono mb-2 mt-3 text-[10px] uppercase tracking-[.18em] text-zinc-600 first:mt-0"><%= group %></p>
                 <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
                   <% looks.each do |value, label| %>
                     <label class="<%= tile %>">
-                      <%= form.radio_button :ai_look, value, checked: @project.ai_look == value, class: "peer sr-only", data: { drawn: drawn.include?(value) } %>
+                      <%= form.radio_button :ai_look, value, checked: @project.ai_look == value, class: "peer sr-only", data: { drawn: drawn.include?(value) || value == Project::BOARD_LOOK } %>
                       <% if samples[value] %>
                         <img src="<%= samples[value] %>" alt="" loading="lazy" class="absolute inset-0 size-full object-cover opacity-70 transition group-hover/tile:opacity-90 peer-checked:opacity-100">
                       <% end %>

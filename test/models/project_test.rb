@@ -20,6 +20,18 @@ class ProjectTest < ActiveSupport::TestCase
     assert timings.values.all? { |seconds| seconds.is_a?(Numeric) && seconds >= 0 }
   end
 
+  test "a teaching board: no AI image credits up front, no picture catalog, and its AI pictures are whiteboard sketches" do
+    project = users(:one).projects.build(prompt: "Dice", target_length_minutes: 5, image_mode: "ai_all", ai_look: Project::BOARD_LOOK)
+
+    assert project.board?
+    assert_equal "Teaching board", project.look_options[Project::BOARD_LOOK]
+    assert_equal 0, project.all_ai_credits
+    assert_not project.media_first?
+    assert_equal "whiteboard", project.image_look
+    assert_equal "whiteboard", project.ai_hook_look
+    assert_equal "photo", users(:one).projects.build(ai_look: "photo").image_look
+  end
+
   test "points out the narration's numbers that the research doesn't give" do
     @project.scenes.create!(position: 1, text: "Tandey was born in 1891 and died at 100.", start_ms: 0, duration_ms: 5_000)
     assert_empty @project.numbers_not_in_research

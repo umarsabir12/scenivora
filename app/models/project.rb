@@ -94,7 +94,7 @@ class Project < ApplicationRecord
 
   # A long video of real pictures gathers them before its script is written (PictureCatalog).
   def media_first?
-    !short? && image_mode == "real_first"
+    !short? && image_mode == "real_first" && !board?
   end
 
   # The kind of video (VideoType): how its script is built. Documentary for projects from before types.
@@ -113,7 +113,23 @@ class Project < ApplicationRecord
   end
 
   def ai_look=(look)
-    self.settings = settings.merge("ai_look" => look.presence_in([ *Ai::ImageGenerator::LOOKS.keys, Ai::ImageGenerator::CUSTOM_LOOK ]) || "photo")
+    looks = [ *Ai::ImageGenerator::LOOKS.keys, Ai::ImageGenerator::CUSTOM_LOOK, BOARD_LOOK ]
+    self.settings = settings.merge("ai_look" => look.presence_in(looks) || "photo")
+  end
+
+  # A teaching board: every scene is drawn in code as the narration speaks (Board::Storyboard,
+  # RenderVideoJob), like a maths teacher at a blackboard, instead of pictures. No picture search, AI
+  # images or opening clip.
+  BOARD_LOOK = "board".freeze
+
+  def board?
+    ai_look == BOARD_LOOK
+  end
+
+  # The look of an AI image made for this video: a board video's own picture (a remake, the
+  # thumbnail) is a whiteboard sketch.
+  def image_look
+    board? ? "whiteboard" : ai_look
   end
 
   # The user's own style, in words (at most Ai::ImageGenerator::MAX_CUSTOM_STYLE characters).
@@ -215,7 +231,8 @@ class Project < ApplicationRecord
 
   # The looks this video's AI images can use, as { key => label }: every look, plus its own style.
   def look_options
-    custom_look ? Ai::ImageGenerator::LOOKS.merge(Ai::ImageGenerator::CUSTOM_LOOK => "Your own style") : Ai::ImageGenerator::LOOKS
+    looks = Ai::ImageGenerator::LOOKS.merge(BOARD_LOOK => "Teaching board")
+    custom_look ? looks.merge(Ai::ImageGenerator::CUSTOM_LOOK => "Your own style") : looks
   end
 
   # Paid in credits when made (AI images aren't an option: every scene with no fitting real picture
@@ -252,7 +269,7 @@ class Project < ApplicationRecord
   # What an AI image for every scene costs at this length, when the video has no real pictures.
   # A balance below it would leave scenes with no picture, and a storyboard that can't be approved.
   def all_ai_credits
-    image_mode == "ai_all" ? self.class.most_ai_images(target_length_minutes, short: short?) * CreditPricing.ai_image : 0
+    image_mode == "ai_all" && !board? ? self.class.most_ai_images(target_length_minutes, short: short?) * CreditPricing.ai_image : 0
   end
 
   # The Video studio engine for the opening clip (every video has one).
@@ -264,6 +281,7 @@ class Project < ApplicationRecord
   # is about a real person, so the clip can't pass as real footage of them; the user's own style when
   # the video has one; else a cinematic one.
   def ai_hook_look
+    return image_look if board?
     return ai_look if Ai::ImageGenerator::DRAWN_LOOKS.include?(ai_look)
     return HOOK_LOOK if scenes.first&.real_person?
     return ai_look if ai_look == Ai::ImageGenerator::CUSTOM_LOOK

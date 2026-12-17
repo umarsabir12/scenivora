@@ -217,6 +217,12 @@ length, or several hundred scripts with no voice-over.
 
 - **Music:** free. Tracks come from Wikimedia Commons, and uploads are your own.
 - **Render:** free. ffmpeg runs on this machine. Large videos use local disk under `storage/`.
+- **Teaching board:** the drawing is free (`rsvg-convert` and ffmpeg on this machine). Planning it is one
+  call on the script's model per video (`Ai::BoardPlanner`, recorded in `ApiUsage` as `board_plan`):
+  measured $0.041 for a 13-scene Short on gpt-5.5 (2,449 tokens, project 6, 2026-12-18). Also $0.050 for 16 and 13 scenes (projects 7 and 8).
+  A board video makes no picture checks, AI images or opening clip, so it costs less than any picture
+  video: whole Shorts measured $0.147 (Pythagoras, 16 scenes) and $0.110 (y = 2x + 1, 13 scenes)
+  against $0.222 for the same kind of Short with AI pictures (project 5).
 - **Captions (SRT):** free. Timings come from measuring the narration parts and their pauses (local ffmpeg).
 - **YouTube details:** one text-model call per **Write details** click, about $0.0005 for a
   5-minute script with `gpt-4o-mini` (estimate; recorded in `ApiUsage` as `metadata`).

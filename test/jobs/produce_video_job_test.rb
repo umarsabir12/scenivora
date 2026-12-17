@@ -64,6 +64,34 @@ class ProduceVideoJobTest < ActiveJob::TestCase
     assert_enqueued_jobs 1, only: GenerateHookJob
   end
 
+  # Stands in for Board::Storyboard, counting its plans.
+  class FakeBoard
+    attr_reader :plans
+
+    def initialize
+      @plans = 0
+    end
+
+    def plan!
+      @plans += 1
+    end
+  end
+
+  test "a teaching board is planned instead of finding pictures: no AI images, no opening clip" do
+    @project.update!(settings: @project.settings.merge("ai_look" => Project::BOARD_LOOK, "image_mode" => "ai_all"))
+    board = FakeBoard.new
+
+    with_stubbed_new(Board::Storyboard, board) { produce }
+
+    @project.reload
+    assert @project.script_ready?
+    assert_equal "done", @project.production_step
+    assert_equal 1, board.plans
+    assert_equal 0, @searches
+    assert_equal 100, @user.reload.credits_balance
+    assert_no_enqueued_jobs only: [ GenerateSceneImageJob, GenerateHookJob ]
+  end
+
   # Stands in for Ai::PeriodLook, counting its calls.
   class FakePeriodLook
     attr_reader :calls

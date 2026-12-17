@@ -37,7 +37,7 @@ class Scene < ApplicationRecord
   def ai_style(look = nil)
     return depiction unless depiction == "normal"
 
-    look.presence_in(project.look_options.keys) || project.ai_look
+    look.presence_in(project.look_options.keys.without(Project::BOARD_LOOK)) || project.image_look
   end
 
   # The planner marks a close-up of a real person by allowing no AI fallback (a real picture of them

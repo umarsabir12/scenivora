@@ -26,6 +26,9 @@ a channel insights page (below).
   any existing ffmpeg (keg-only) and the app finds it automatically at
   `/opt/homebrew/opt/ffmpeg-full/bin`. Set `FFMPEG_BIN` / `FFPROBE_BIN` to use another build. The plain
   `brew install ffmpeg` works too, but renders then skip burned-in captions.
+- librsvg (`rsvg-convert`) for Teaching board videos: `brew install librsvg` (`librsvg2-bin` on Debian;
+  the Dockerfile installs it). Its handwriting font, Kalam (SIL Open Font License), is in `vendor/fonts`
+  and found through a generated fontconfig file (`Board::Fonts`), so nothing is installed system-wide.
 - An OpenAI API key with billing enabled (see below)
 
 ## Getting an OpenAI API key
@@ -177,6 +180,22 @@ the page shows "Generating..." or "Starting..." until it starts.
    for gaps) or "AI image for every scene" (`settings["image_mode"]` `ai_all`, 5 credits a scene).
    Picking a drawn look or your own style picks AI for every scene, and a photo or painted look real
    pictures first (`video_type_controller.js`); the user can change it, and the estimate follows.
+   **Teaching board** (look key `board`, `Project#board?`, in the Drawn & animated group) is for maths
+   explainers in the style of Khan Academy: no pictures at all. After the script, one call on the
+   script's model (`Ai::BoardPlanner`, `OPENAI_BOARD_MODEL` to change it) plans what each scene draws,
+   from a fixed set of pieces: writing, dice, coins, fractions, the two-dice outcome grid, circles on
+   its cells, number lines, shapes (triangle, right triangle, rectangle, square, circle, with labelled
+   sides and angles), graphs (up to three curves y = a·x² + b·x + c, and points), bar charts, fraction
+   circles and dot arrays, each with a cue copied from the narration. Code checks the maths
+   (`Board::Plan`: a wrong written sum, squares included, is dropped; a right triangle must fit
+   Pythagoras and a triangle's angles add up to 180°; dice totals are added up and fractions
+   simplified in code), lays the pieces out page by page (`Board::Layout`) and gives each scene a still
+   of its finished board (`Board::Storyboard`, SceneImage provider `board`). The render draws each
+   scene as it's narrated (`Board::Clips`, `Board::Animator`): every piece starts on its cue word in
+   the voice's word timings (`Board::Cues`), and the camera scrolls to a new page when the lesson moves
+   on. Frames are SVG made into PNGs by `rsvg-convert`, at most 15 drawing states a second, rendered
+   in parallel. No picture search, AI images or opening clip; an AI picture made by hand for one scene
+   is a whiteboard sketch (`Project#image_look`).
    **Shorts** (`Project#short?`, picked as the video format, stored as `settings["format"]` with
    `target_length_minutes` 1; project cards and step headers say "Short" instead of the minutes): the script
    decides its length, up to 170 seconds of words (`Project::SHORT_MAX_SECONDS`, under YouTube's 3 minutes;

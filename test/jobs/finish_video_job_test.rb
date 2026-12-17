@@ -56,6 +56,7 @@ class FinishVideoJobTest < ActiveJob::TestCase
 
     assert_equal [ "george" ], @voiced
     assert @project.voice_track.confirmed?
+    assert_equal BigDecimal("1.1"), @project.voice_track.speed, "a long video's narration starts at 1.1x"
     assert_equal Media::MusicPicks.for(@project.tone).first.title, @project.music_track.title
     assert @project.music_track.ready?
     assert @project.rendered?

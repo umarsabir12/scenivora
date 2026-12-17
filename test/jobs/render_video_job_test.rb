@@ -89,6 +89,39 @@ class RenderVideoJobTest < ActiveJob::TestCase
     assert_equal [ true, false ], ffmpeg.clips.map { |clip| clip[:zoom_in] }, "zoom alternates in and out"
   end
 
+  # Stands in for Board::Clips, keeping the scenes it drew.
+  class FakeBoard
+    attr_reader :drawn
+
+    def initialize
+      @drawn = []
+    end
+
+    def clip(index, frames, fps, path)
+      @drawn << [ index, frames, fps ]
+      File.binwrite(path, "board")
+      path
+    end
+  end
+
+  test "a teaching board's scenes are drawn as they're narrated, with no photo shading" do
+    @project.update!(settings: @project.settings.merge("ai_look" => Project::BOARD_LOOK))
+    scene = @project.scenes.first
+    board = scene.images.build(provider: SceneImage::BOARD_PROVIDER, credit: "Teaching board", license: "Drawn by Scenivora")
+    board.file.attach(io: StringIO.new("\x89PNG".b), filename: "board.png", content_type: "image/png")
+    board.save!
+    board.select!
+    ffmpeg = FakeFfmpeg.new
+    drawer = FakeBoard.new
+
+    with_stubbed_new(Board::Clips, drawer) { render_with(ffmpeg) }
+
+    assert @project.reload.rendered?
+    assert_equal [ [ 0, 300, 30 ] ], drawer.drawn
+    assert_equal [ "\x89PNG".b ], ffmpeg.clips.map { |clip| clip[:image] }, "the other scene keeps its picture"
+    assert_equal false, ffmpeg.finish_args[:shade]
+  end
+
   test "mixes the music at its volume" do
     ready_music_track(@project, volume: 25)
     ffmpeg = FakeFfmpeg.new

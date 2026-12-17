@@ -112,6 +112,14 @@ module Media
     # The motion samples the image at fractional pixel positions every frame (ffmpeg's perspective
     # filter with cubic interpolation), so it glides instead of stepping. Measured on the same photo:
     # 0.043 unevenness against 0.121 for zoompan at 4x and 0.478 for zoompan at 2x.
+    # A clip from numbered frames (a teaching board, Board::Animator), encoded like the other scene clips
+    # so they join without re-encoding.
+    def frames_clip(pattern, frames, output_path, fps:)
+      ffmpeg!("-framerate", fps.to_s, "-i", pattern, "-vf", "scale=#{@width}:#{@height},setsar=1,format=yuv420p",
+              "-frames:v", frames.to_s, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-an", output_path)
+      output_path
+    end
+
     def still_clip(image_path, frames, output_path, fps:, zoom_in: true)
       base_path = File.join(File.dirname(output_path), "#{File.basename(output_path, ".*")}-base.png")
       upscale, fill = prepare_still(image_path, base_path)
