@@ -1,0 +1,156 @@
+<%# Video studio's Film Agent tab: the user describes the film and picks how long, the engine, the
+    look, shape, quality and sound, whether test clips come first and which characters may appear;
+    the estimate (film-agent, Film.agent_estimate) shows the credits it will spend before Start.
+    Start plans the film (FilmAgentsController, DirectFilmJob) and opens it. The user's planned films follow.
+    engines: Video studio's engine data (rates, qualities, shapes, sound). chip: the studio's chip style. %>
+<% models = CreationModels.for("video") %>
+<% model = models.find { |entry| entry.key == Film::DEFAULT_MODEL_KEY } || models.first %>
+<% draft = CreationModels.find("video", FilmShot::DRAFT_MODEL_KEY) %>
+<% speech = CreationModels.for("speech").first %>
+<% estimate = Film.agent_estimate(model: model, resolution: Film::DEFAULT_OPTIONS["resolution"], sound: true, seconds: Film::AGENT_DEFAULT_LENGTH, test_first: true) %>
+<% lengths = { 30 => "30 s", 60 => "1 min", 120 => "2 min", 300 => "5 min" } %>
+<% card = "flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-4 py-3 transition hover:border-white/25 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10" %>
+<% field = "w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-sm text-zinc-100 focus:border-[#f4b545]/60 focus:outline-none" %>
+
+<div class="space-y-8">
+  <%= form_with scope: :film_agent, url: film_agents_path, method: :post, class: "grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]",
+        data: { controller: "film-agent", action: "change->film-agent#update input->film-agent#update",
+                film_agent_engines_value: engines.to_json, film_agent_balance_value: current_user.credits_balance,
+                film_agent_draft_rate_value: draft&.credits_per_second.to_h.fetch(FilmShot::DRAFT_QUALITY, 0),
+                film_agent_picture_value: CreditPricing.ai_image, film_agent_speech_value: speech&.credits_per_1000_characters.to_i,
+                film_agent_words_per_second_value: Ai::FilmPlanner::WORDS_PER_SECOND } do |form| %>
+    <div class="studio-grid space-y-7 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 sm:p-7">
+      <section class="space-y-3">
+        <%= studio_step("01", "Your idea", "the agent writes the narration and every shot") %>
+        <%= form.text_area :brief, rows: 5, maxlength: Film::MAX_BRIEF, required: true, class: field,
+              placeholder: "A lighthouse keeper on a stormy night sees a ship that sank a hundred years ago…" %>
+      </section>
+
+      <section class="space-y-3">
+        <%= studio_step("02", "Length") %>
+        <div class="flex gap-2">
+          <% lengths.each do |seconds, label| %>
+            <label class="<%= chip %> studio-mono py-3 text-xs">
+              <%= form.radio_button :seconds, seconds, checked: seconds == Film::AGENT_DEFAULT_LENGTH, class: "sr-only" %><%= label %>
+            </label>
+          <% end %>
+        </div>
+      </section>
+
+      <section class="space-y-3">
+        <%= studio_step("03", "Engine", "every shot uses it, so the cuts match") %>
+        <div class="grid gap-2 sm:grid-cols-2">
+          <% models.each do |entry| %>
+            <label class="<%= card %>">
+              <span class="min-w-0">
+                <%= form.radio_button :model_key, entry.key, checked: entry.key == model.key, class: "sr-only" %>
+                <span class="block text-sm font-semibold text-zinc-100"><%= entry.name %> · <%= entry.product %></span>
+                <span class="block truncate text-xs text-zinc-500"><%= entry.tagline %></span>
+              </span>
+              <span class="studio-mono shrink-0 text-right text-[11px] text-zinc-400"><%= entry.credit_label %></span>
+            </label>
+          <% end %>
+        </div>
+      </section>
+
+      <section class="grid gap-4 sm:grid-cols-3">
+        <div class="space-y-2">
+          <%= studio_step("04", "Look") %>
+          <%= form.select :style, Creation::IMAGE_STYLES.invert, { selected: Film::DEFAULT_OPTIONS["style"] }, class: field %>
+        </div>
+        <div class="space-y-2">
+          <%= studio_step("05", "Shape") %>
+          <%= form.select :shape, Creation::VIDEO_SHAPES.invert, { selected: Film::DEFAULT_OPTIONS["shape"] }, class: field,
+                data: { film_agent_target: "shape" } %>
+        </div>
+        <div class="space-y-2">
+          <%= studio_step("06", "Quality") %>
+          <%= form.select :resolution, model.qualities, { selected: Film::DEFAULT_OPTIONS["resolution"] }, class: field,
+                data: { film_agent_target: "quality" } %>
+        </div>
+      </section>
+
+      <section class="space-y-2">
+        <%= studio_step("07", "Options") %>
+        <label class="flex items-center gap-3 text-sm text-zinc-300">
+          <%= form.check_box :sound, { checked: model.audio == true, disabled: model.audio != true, data: { film_agent_target: "sound" } }, "1", "0" %>
+          Clip sound (effects and ambience under the voice)
+        </label>
+        <label class="flex items-center gap-3 text-sm text-zinc-300">
+          <%= form.check_box :test_first, { checked: true }, "1", "0" %>
+          Cheap test clips of every shot first, to check the motion before the final takes
+        </label>
+      </section>
+
+      <% if @characters.any? %>
+        <section class="space-y-3">
+          <%= studio_step("08", "Characters", "optional: up to #{Film::AGENT_MAX_CHARACTERS}, the same face in every shot") %>
+          <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
+            <% @characters.each do |character| %>
+              <label class="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-white/10 bg-black/20 p-2 transition hover:border-white/25 has-[:checked]:border-[#f4b545]/70 has-[:checked]:bg-[#f4b545]/10">
+                <%= check_box_tag "film_agent[character_ids][]", character.id, false, id: "film_agent_character_#{character.id}", class: "sr-only",
+                      data: { film_agent_target: "character", action: "film-agent#limitCharacters" } %>
+                <% if character.picture.attached? %>
+                  <%= image_tag rails_blob_path(character.picture, disposition: "inline"), alt: "", class: "aspect-square w-full rounded-lg object-cover" %>
+                <% end %>
+                <span class="w-full truncate text-center text-xs text-zinc-300"><%= character.name %></span>
+              </label>
+            <% end %>
+          </div>
+        </section>
+      <% end %>
+    </div>
+
+    <aside class="space-y-4 self-start rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-5 lg:sticky lg:top-6">
+      <p class="studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500">Estimate</p>
+      <dl class="space-y-1.5 text-sm">
+        <% [ [ "Final clips", :clips ], [ "Test clips", :tests ], [ "Start pictures", :pictures ], [ "Voice", :voice ] ].each do |label, key| %>
+          <div class="flex justify-between gap-3 text-zinc-400">
+            <dt><%= label %></dt>
+            <dd class="studio-mono text-zinc-200" data-film-agent-target="<%= key %>"><%= estimate[key] %></dd>
+          </div>
+        <% end %>
+        <div class="flex justify-between gap-3 border-t border-white/10 pt-2 font-semibold text-white">
+          <dt>About</dt>
+          <dd class="studio-mono"><span data-film-agent-target="total"><%= estimate[:total] %></span> credits</dd>
+        </div>
+      </dl>
+      <p class="text-xs text-zinc-500">You have <%= current_user.credits_balance %> credits. Planning is free; each clip is charged when it's made, and refunded if it fails. Shots are rounded up to lengths the engine offers, so it may come to a little more.</p>
+      <p class="hidden rounded-lg border border-red-400/30 bg-red-400/10 px-3 py-2 text-xs text-red-200" data-film-agent-target="short">
+        Not enough credits for this. Pick a shorter length or a cheaper engine.
+      </p>
+      <%= form.button type: :submit, class: "studio-generate w-full rounded-xl px-4 py-3 text-sm font-bold uppercase tracking-[.14em] text-zinc-950 disabled:cursor-not-allowed disabled:opacity-40",
+            disabled: estimate[:total] > current_user.credits_balance, data: { film_agent_target: "start" } do %>
+        Start planning
+      <% end %>
+      <p class="rounded-lg border border-amber-400/20 bg-amber-400/[.06] px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
+        Realistic AI footage: when a video uses it, set YouTube's "altered or synthetic content" to Yes.
+      </p>
+    </aside>
+  <% end %>
+
+  <section class="space-y-3" aria-labelledby="agent-films-heading">
+    <h2 id="agent-films-heading" class="studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500">Planned films</h2>
+    <% if @agent_films.any? %>
+      <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="list">
+        <% @agent_films.each do |film| %>
+          <% shots = film.shots %>
+          <li>
+            <%= link_to film_path(film), class: "flex h-full flex-col gap-2 rounded-xl border border-white/10 bg-black/20 p-4 transition hover:border-[#f4b545]/50" do %>
+              <span class="flex items-start justify-between gap-3">
+                <span class="min-w-0 truncate font-semibold text-zinc-100"><%= film.title %></span>
+                <span class="studio-mono shrink-0 text-[10px] uppercase tracking-wider <%= film.agent_step == "failed" ? "text-red-300" : "text-zinc-500" %>">
+                  <%= { "planning" => "Planning", "planned" => "Planned", "failed" => "Plan failed" }[film.agent_step] %>
+                </span>
+              </span>
+              <span class="studio-mono text-[11px] text-zinc-400"><%= pluralize(shots.size, "shot") %> · <%= shots.sum(&:duration) %> s</span>
+              <span class="text-xs text-zinc-500">Started <%= time_ago_in_words(film.created_at) %> ago</span>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="rounded-xl border border-dashed border-white/10 p-4 text-sm text-zinc-500">No planned films yet. Describe one above and press Start planning.</p>
+    <% end %>
+  </section>
+</div>

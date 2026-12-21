@@ -1,8 +1,9 @@
-<%# Video studio: two tabs (studio-tabs). Single clip: a console on the left, in the order people think
+<%# Video studio: three tabs (studio-tabs). Single clip: a console on the left, in the order people think
     (the shot and its optional start picture, the look, the format, then the engine), and a monitor
     on the right that previews the frame's shape and look, reads back the settings and shows the cost;
     the user's clips follow. Look and engine are one row each, showing the choice, that open their
-    cards. Film: several shots joined into one video (creations/films). video-studio keeps the rows,
+    cards. Film: several shots joined into one video (creations/films). Film Agent: a film planned
+    from the user's idea (creations/film_agent). video-studio keeps the rows,
     cards and monitor in step with the form; prompt-enhance runs AI Enhance. %>
 <% engines = @models.to_h { |entry| [ entry.key, { rates: entry.credits_per_second.to_h, sound_rates: entry.credits_per_second_with_sound.to_h, durations: entry.durations, qualities: entry.qualities, shapes: entry.sizes.to_h.values.flat_map(&:keys).uniq, audio: entry.audio == true } ] } %>
 <% all_qualities = @models.flat_map(&:qualities).uniq.sort_by(&:to_i) %>
@@ -44,6 +45,8 @@
               data-studio-tabs-target="tab" data-action="studio-tabs#show">Single clip <span class="normal-case tracking-normal opacity-70">· one shot, 5–30 s</span></button>
       <button type="button" role="tab" id="tab-films" aria-controls="films" aria-selected="false" class="<%= tab %>"
               data-studio-tabs-target="tab" data-action="studio-tabs#show">Film <span class="normal-case tracking-normal opacity-70">· several shots joined</span></button>
+      <button type="button" role="tab" id="tab-agent" aria-controls="agent" aria-selected="false" class="<%= tab %>"
+              data-studio-tabs-target="tab" data-action="studio-tabs#show">Film Agent <span class="normal-case tracking-normal opacity-70">· planned from your idea</span></button>
     </div>
   </header>
 
@@ -303,5 +306,9 @@
 
   <div id="films" role="tabpanel" aria-labelledby="tab-films" hidden data-studio-tabs-target="panel">
     <%= render "creations/films" %>
+  </div>
+
+  <div id="agent" role="tabpanel" aria-labelledby="tab-agent" hidden data-studio-tabs-target="panel">
+    <%= render "creations/film_agent", engines: engines, chip: chip %>
   </div>
 </div>

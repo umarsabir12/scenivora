@@ -937,8 +937,8 @@ step headings are in `StudioHelper`.
     The four new engines are not yet tested with a real call. A shot
     description (up to 1,000 characters), an optional starting picture (upload, or **Animate** on
     an image result), one of the five looks, shape, length, quality and sound where the engine has
-    a switch. The page has two tabs (`studio_tabs_controller.js`; `#films` opens the second): **Single
-    clip** and **Film**. The Single clip form follows the order people think: **01 Describe the shot**
+    a switch. The page has three tabs (`studio_tabs_controller.js`; `#films` and `#agent` open the
+    second and third): **Single clip**, **Film** and **Film Agent**. The Single clip form follows the order people think: **01 Describe the shot**
     (with AI Enhance, and "Start from a picture" under it), **02 Look** and **04 Engine**, each one row
     showing the choice (the look's sample; the engine and its price) that opens its cards and closes
     once one is picked, and **03 Format** (shape and quality, then length on its own row, as Balanced
@@ -1019,6 +1019,27 @@ step headings are in `StudioHelper`.
     for a take without sound) and joins them into one MP4 to watch and download. Changing a take
     or the settings doesn't touch takes already made; join again to update the film. Takes are
     listed on the film page, not in Video studio's "Your clips".
+
+    The **Film Agent** tab (`creations/_film_agent`, `film_agent_controller.js`, since 2026-12-17)
+    plans a whole film from an idea. The user writes the idea and picks the **length** (30 s, 1, 2 or
+    5 minutes; 1 minute to start, `Film::AGENT_LENGTHS`), the **engine**, look, shape, quality, clip
+    sound, **test clips first** and up to four of their **characters**. The **estimate**
+    (`Film.agent_estimate`: final clips, test clips, one start picture per 30 s assumed and the
+    voice) updates as they change, and **Start planning** is off when the balance doesn't cover it.
+    Start (`FilmAgentsController#create`, `Film.direct!`) charges nothing: it saves a film with
+    `brief` and `agent` (length, choices, `step`) and no shots, and `DirectFilmJob` asks
+    `Ai::FilmPlanner` (one gpt-6.1-terra call) for a title and the shots: narration, scene, length,
+    character and whether each carries on from the shot before (start: End of shot N) or opens
+    somewhere new (start: its own picture). A shot where a character appears for the first time
+    always gets its own picture, drawn with their pictures: it's the only way their face gets into the
+    film. In code each shot is made at least as long as its line
+    takes to say and snapped to the engine's lengths, unknown characters are dropped and texts are
+    capped. Every shot gets the film's engine, look, quality and sound. While it plans, the film
+    page shows **Planning your film** (`films/directing`), or why the plan failed; then it opens as
+    an ordinary film (with a Film Agent note and the idea) whose takes are made with Test clip,
+    Final take or Finals for all, then joined. Planned films are listed on the tab, not under Film;
+    they may have up to 60 shots (`Film#max_shots`). Not built yet: the agent making the start
+    pictures, takes, voice and music itself.
 - **Looks** (`Ai::ImageGenerator::LOOKS`): Documentary photo, Cinematic film still, Vintage archive
   photo, Oil painting, Ink & watercolour, and the drawn looks (Stickman, Whiteboard sketch, 2D
   cartoon, Anime style, Comic book, 3D animated, Clay animation, Pixel art), which ask for one

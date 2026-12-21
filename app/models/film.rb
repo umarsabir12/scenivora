@@ -11,6 +11,18 @@ class Film < ApplicationRecord
   # fast (6 shots of 5 s: about 1,020 credits). Any engine can still be picked.
   DEFAULT_MODEL_KEY = "runware-wan-3".freeze
   DEFAULT_OPTIONS = { "style" => "cinematic", "shape" => "landscape", "resolution" => "720p", "sound" => true }.freeze
+  # Film Agent (Video studio's third tab): the lengths a planned film can be, in seconds, and the one
+  # the form starts on (a film of AI clips costs per second: 5 minutes is thousands of credits).
+  AGENT_LENGTHS = [ 30, 60, 120, 300 ].freeze
+  AGENT_DEFAULT_LENGTH = 60
+  # A planned film of 5 minutes in 5-10 s clips needs more shots than one directed by hand.
+  AGENT_MAX_SHOTS = 60
+  MAX_BRIEF = 2_000
+  # Characters the agent may cast in one film.
+  AGENT_MAX_CHARACTERS = 4
+  # The agent's steps, shown on the film's page. planned: the shots are written; their takes are made
+  # from the film's page (the agent making them itself comes next).
+  AGENT_STEPS = %w[planning planned failed].freeze
 
   belongs_to :user
   has_many :shots, -> { order(:position) }, class_name: "FilmShot", dependent: :destroy, inverse_of: :film
@@ -20,10 +32,13 @@ class Film < ApplicationRecord
   enum :status, { draft: "draft", joining: "joining", ready: "ready", failed: "failed" }, validate: true
 
   validates :title, presence: true, length: { maximum: MAX_TITLE }
+  validates :brief, length: { maximum: MAX_BRIEF }
   validate :known_settings
   before_validation :normalize_options
 
   scope :recent, -> { order(updated_at: :desc) }
+  scope :by_hand, -> { where(agent: nil) }
+  scope :directed, -> { where.not(agent: nil) }
 
   def self.start!(user)
     model = CreationModels.find("video", DEFAULT_MODEL_KEY) || CreationModels.for("video").first
@@ -36,6 +51,46 @@ class Film < ApplicationRecord
   # don't pile up empty "Untitled film"s; only when there's none is a new one made.
   def self.open_for(user)
     user.films.draft.where(title: UNTITLED).recent.includes(shots: [ :takes, :start_image_attachment ]).find(&:untouched?) || start!(user)
+  end
+
+  # Film Agent's Start: a film with the settings picked and no shots yet; DirectFilmJob plans them
+  # from the brief. Nothing is charged here: the plan is free to the user, the takes are charged as
+  # they're made.
+  def self.direct!(user, brief:, seconds:, model_key:, options:, test_first:, characters: [])
+    seconds = AGENT_LENGTHS.include?(seconds.to_i) ? seconds.to_i : AGENT_DEFAULT_LENGTH
+    film = user.films.create!(title: brief.to_s.squish.truncate(MAX_TITLE, separator: " ").presence || UNTITLED, brief: brief.to_s.strip,
+                              model_key: model_key, options: DEFAULT_OPTIONS.merge(options.to_h.slice(*DEFAULT_OPTIONS.keys)),
+                              agent: { "seconds" => seconds, "test_first" => test_first == true,
+                                       "character_ids" => characters.first(AGENT_MAX_CHARACTERS).map(&:id), "step" => "planning" })
+    DirectFilmJob.perform_later(film)
+    film
+  end
+
+  # About how many credits Film Agent spends on a film of `seconds` with these settings, as
+  # { clips:, tests:, pictures:, voice:, total: }. An estimate: each shot is rounded up to a length the
+  # engine offers, and the number of start pictures depends on the plan (one every 30 s assumed).
+  def self.agent_estimate(model:, resolution:, sound:, seconds:, test_first:)
+    quality = model.qualities.include?(resolution) ? resolution : (model.qualities.find { |q| q.to_i >= resolution.to_i } || model.qualities.last)
+    clips = CreationModels.credits_for(model, "", { "duration" => seconds, "resolution" => quality, "sound" => sound && model.audio == true })
+    draft = CreationModels.find("video", FilmShot::DRAFT_MODEL_KEY)
+    tests = test_first && draft ? CreationModels.credits_for(draft, "", { "duration" => seconds, "resolution" => FilmShot::DRAFT_QUALITY, "sound" => false }) : 0
+    pictures = (seconds / 30.0).ceil * CreditPricing.ai_image
+    speech = CreationModels.for("speech").first
+    characters = (seconds * Ai::FilmPlanner::WORDS_PER_SECOND * 6).round # about 6 characters a word, spaces included
+    voice = speech ? CreationModels.credits_for(speech, "x" * characters) : 0
+    { clips: clips, tests: tests, pictures: pictures, voice: voice, total: clips + tests + pictures + voice }
+  end
+
+  def directed? = agent.present?
+  def agent_step = agent.to_h["step"]
+  def planning? = agent_step == "planning"
+
+  # Hand-directed films keep the old cap; a planned film may have more, shorter shots.
+  def max_shots = directed? ? AGENT_MAX_SHOTS : MAX_SHOTS
+
+  # The characters the user picked for the agent to cast (ones since deleted are left out).
+  def agent_characters
+    user.characters.where(id: Array(agent.to_h["character_ids"])).to_a
   end
 
   # Nothing typed, picked or made: the untitled film it was when it was opened.

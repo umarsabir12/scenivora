@@ -8,8 +8,8 @@ class FilmShotsController < ApplicationController
   before_action :set_shot, except: %i[create reorder]
 
   def create
-    if @film.shots.size >= Film::MAX_SHOTS
-      return redirect_to(film_path(@film), alert: "A film has at most #{Film::MAX_SHOTS} shots.")
+    if @film.shots.size >= @film.max_shots
+      return redirect_to(film_path(@film), alert: "A film has at most #{@film.max_shots} shots.")
     end
 
     shot = @film.shots.create!(start_source: ("previous" if @film.shots.any?))

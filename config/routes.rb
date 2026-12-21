@@ -56,6 +56,8 @@ Rails.application.routes.draw do
 
   # Video studio's "Direct multiple clips": /create/video/films/1
   scope "create/video" do
+    # Film Agent: Video studio's third tab starts a film the agent plans from a brief.
+    resources :film_agents, only: :create, path: "agent"
     resources :films, only: %i[create show update] do
       member do
         post :join
