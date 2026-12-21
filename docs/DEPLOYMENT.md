@@ -14,8 +14,9 @@ Last updated: 2026-12-22
 - [x] Docker, 4 GB swap, automatic security updates
 - [x] Deployment files written, and tested on the server with a throwaway copy (a real render)
 - [x] Deployment files committed and on `main`
-- [ ] API keys copied to the server ([First deploy](#first-deploy), step 1)
-- [ ] First deploy
+- [x] API keys copied to the server ([First deploy](#first-deploy), step 1)
+- [x] First deploy (2026-12-22, `main` at 88be382), on a temporary address
+- [x] Status page (Beszel)
 - [ ] Accounts made for both partners
 - [ ] Partner's SSH key added
 - [ ] Automatic backups stored off the server
@@ -28,6 +29,7 @@ Last updated: 2026-12-22
 | --- | --- |
 | Docker Compose on one server, no Kamal | Fewest moving parts: no extra gem, no image registry, no Docker on the Mac |
 | Four containers: web, jobs, db, caddy | The app, its worker, PostgreSQL 17, and HTTPS |
+| Beszel for the status page (2 more small containers) | Shows the load like Railway does. Portainer would let anyone who got in control the server; Coolify is too heavy for it |
 | No firewall | Owner's choice, to keep it simple. Only ports 22, 80 and 443 listen, and the database has no public port. Don't add `ports:` to `db` |
 | SSH keys only | Without a firewall, a guessable password was the weakest point |
 | Sign-ups closed (`SIGNUPS=closed`) | Two users for now, and every video spends money on our API keys |
@@ -44,6 +46,7 @@ If renders feel too slow, move to a plan with more cores.
 | Path on the server | What it is |
 | --- | --- |
 | `/srv/scenivora/.env.production` | All settings and keys. Not in git and not backed up: keep the values in a password manager |
+| `/srv/scenivora/.env.beszel` | The status page's first login (`USER_EMAIL`, `USER_PASSWORD`) and its agent's `KEY` |
 | `/srv/scenivora/app` | The deployed code. Replaced on each deploy, so never edit it there |
 | `/srv/scenivora/app.old` | The code before the last deploy |
 | Docker volume `scenivora_postgres` | The databases |
@@ -123,6 +126,20 @@ alias dc='docker compose --env-file ../.env.production'
 Passwords are shown once. "Forgot password?" on the site doesn't work yet, because no email service is
 set up.
 
+## Status page
+
+`https://status.<APP_HOST>` shows CPU, memory, disk and network for the server and each container, with
+history. Its accounts are its own, separate from the app's. The first login is in `.env.beszel`:
+
+```
+ssh scenivora 'grep USER_ /srv/scenivora/.env.beszel'
+```
+
+Change that password after signing in, and add the partner as a user there. Logs aren't shown on the
+page; use `dc logs`. On a new server, `KEY` is the public half of the hub's own SSH key
+(`id_ed25519` in the `scenivora_beszel` volume), and the system is added with the host
+`/beszel_socket/beszel.sock`.
+
 ## Backups
 
 **Nothing is backed up automatically yet.** Until it is, run this on the Mac now and then. It copies the
@@ -138,9 +155,13 @@ ssh scenivora 'docker exec scenivora-web-1 tar -c -C /rails storage' > ~/scenivo
 
 ## Connecting a domain
 
+Until there's a domain, `APP_HOST` is the server's IP with dashes, followed by `.sslip.io`: a free
+service that points such names at the IP. netcup's own hostname couldn't get an HTTPS certificate,
+because its customers share one Let's Encrypt weekly limit.
+
 1. At the domain seller, add an `A` record pointing to the server's IP address.
 2. On the server, change `APP_HOST` in `/srv/scenivora/.env.production`, then run `dc up -d`.
-   Caddy gets the HTTPS certificate by itself.
+   Caddy gets the HTTPS certificate by itself. The status page needs a second `A` record, for `status`.
 3. In Google Cloud, add `https://<domain>/youtube/callback` to the OAuth client's redirect addresses.
 
 ## Before opening to the public

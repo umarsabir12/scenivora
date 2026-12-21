@@ -2,3 +2,7 @@
 {$APP_HOST} {
 	reverse_proxy web:80
 }
+
+status.{$APP_HOST} {
+	reverse_proxy beszel:8090
+}

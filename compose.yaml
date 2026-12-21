@@ -74,8 +74,41 @@ services:
     depends_on:
       - web
 
+  # The status page: load, memory, disk and each container, at status.<APP_HOST>.
+  # CONTAINER_DETAILS stays off: it can show a container's settings, API keys included.
+  beszel:
+    image: henrygd/beszel:0.21.2
+    restart: unless-stopped
+    logging: *logging
+    env_file:
+      - path: ../.env.beszel
+        format: raw
+    environment:
+      APP_URL: https://status.${APP_HOST}
+      CONTAINER_DETAILS: "false"
+    volumes:
+      - beszel:/beszel_data
+      - beszel_socket:/beszel_socket
+
+  # Measures the server for beszel, over a socket file, so it opens no port.
+  beszel-agent:
+    image: henrygd/beszel-agent:0.21.2
+    restart: unless-stopped
+    logging: *logging
+    network_mode: host
+    env_file:
+      - path: ../.env.beszel
+        format: raw
+    environment:
+      LISTEN: /beszel_socket/beszel.sock
+    volumes:
+      - beszel_socket:/beszel_socket
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
 # Everything worth keeping. "docker compose down -v" deletes these: never use -v.
 volumes:
   postgres:
   storage:
   caddy:
+  beszel:
+  beszel_socket:
