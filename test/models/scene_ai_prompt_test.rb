@@ -68,12 +68,47 @@ class SceneAiPromptTest < ActiveSupport::TestCase
     both = scene({ "visual_intent" => "Medium shot of a woman cooking" }, text: "Thanh cooked with Lan.")
     unnamed = scene({ "visual_intent" => "Medium shot of a woman cooking" }, text: "She cooked.")
 
-    assert_equal "Close-up of a worried woman's face The woman is Thanh (a 30-year-old Vietnamese woman, fair skin).",
+    assert_equal "Close-up of a worried woman's face. The woman is Thanh (a 30-year-old Vietnamese woman, fair skin).",
                  worried.suggested_ai_prompt
     assert_equal [ "Thanh" ], worried.cast_in(worried.suggested_ai_prompt).pluck("name")
     assert_includes couple.suggested_ai_prompt, "The couple are Thanh (a 30-year-old Vietnamese woman, fair skin) and " \
                                                 "Thanh's husband (a 32-year-old Vietnamese man, fair skin)."
     [ researcher, both, unnamed ].each { |shot| assert_empty shot.cast_in(shot.suggested_ai_prompt), shot.text }
+  end
+
+  test "two people in the shot are the two cast members the narration names, and Bruce Lee's Lee isn't James Yimm Lee (project 69)" do
+    @project.merge_settings!({ "cast" => [
+      { "name" => "Bruce Lee", "also_called" => [ "Lee", "Bruce" ], "looks" => "a 24-year-old Chinese American man" },
+      { "name" => "Wong Jack-man", "also_called" => [ "Wong" ], "looks" => "a 24-year-old Chinese man" },
+      { "name" => "James Yimm Lee", "also_called" => [ "Lee", "James" ], "looks" => "a 44-year-old Chinese American man" }
+    ] })
+    fight = scene({ "visual_intent" => "Medium shot of two martial artists sparring in a closed space" },
+                  text: "Bruce Lee and Wong Jack-man met privately in Oakland's Chinatown.")
+    three = scene({ "visual_intent" => "Medium shot of two men talking" }, text: "Bruce Lee, Wong and James Yimm Lee met.")
+    cups = scene({ "visual_intent" => "Close-up of two cups of tea" }, text: "Bruce Lee and Wong Jack-man met.")
+
+    prompt = fight.suggested_ai_prompt
+    assert_includes prompt, "in a closed space. The two are Bruce Lee (a 24-year-old Chinese American man) and " \
+                            "Wong Jack-man (a 24-year-old Chinese man)."
+    assert_equal [ "Bruce Lee", "Wong Jack-man" ], fight.cast_in(prompt).pluck("name")
+    assert_not_includes prompt, "Chinatown"
+    assert_empty three.cast_in(three.suggested_ai_prompt), "three named people are not the two"
+    assert_empty cups.cast_in(cups.suggested_ai_prompt)
+    assert_equal "Bruce Lee (a 24-year-old Chinese American man) and James Yimm Lee (a 44-year-old Chinese American man) trained.",
+                 fight.with_looks("Bruce Lee and James Yimm Lee trained.")
+    assert_equal "Lee's (a 24-year-old Chinese American man) studio", fight.with_looks("Lee's studio")
+    assert_not_includes scene({ "visual_intent" => "Medium shot of a martial artist on the ground" }, text: "He conceded.")
+      .suggested_ai_prompt, "No people in view"
+  end
+
+  test "a closed book is a plain book, and a place that is a book cover isn't drawn (project 69)" do
+    book = scene({ "visual_intent" => "Medium shot of a book cover with martial arts imagery", "place" => "a book cover, 1975" })
+    office = scene({ "visual_intent" => "Medium shot of a newspaper with martial arts headlines", "place" => "a newspaper office, 1964" })
+
+    assert book.suggested_ai_prompt.start_with?(*Scene::BOOK_VIEWS.map(&:upcase_first))
+    assert_not_includes book.suggested_ai_prompt, "cover,"
+    assert office.suggested_ai_prompt.start_with?("Wide shot of a newspaper office, 1964")
+    assert_not scene({ "visual_intent" => "Close-up of a book cover", "place" => "a book cover, 1975" }).send(:place_shot)
   end
 
   test "violence, wounds and the dead show the calm around the moment instead (project 42)" do

@@ -31,7 +31,9 @@ module Ai
       topic, the research facts and the scenes, list every real, named person the scenes name (at most
       #{MAX_PEOPLE}), including people off screen whom the scenes name, and for each give only:
       - sex: "man" or "woman";
-      - age: their age in years at the time of the story, from their birth year and the story's year;
+      - born: the year they were born;
+      - year: the year of the story's main events, when the scenes happen;
+      - age: their age in years in that year;
       - ethnicity: a short adjective ("African American", "Pakistani", "white American");
       - skin: their skin colour in two or three words ("dark brown", "fair").
       Nothing else: no hair, glasses, beard, build, clothes, mood or manner.
@@ -42,7 +44,7 @@ module Ai
 
       Return only JSON:
       {"people": [{"name": "<full name as the scenes write it>", "also_called": ["<other names>"],
-                   "sex": "man", "age": 38, "ethnicity": "<adjective>", "skin": "<colour>"}]}
+                   "sex": "man", "born": 1929, "year": 1967, "age": 38, "ethnicity": "<adjective>", "skin": "<colour>"}]}
     PROMPT
 
     def initialize(generator: Ai::TextGenerator.new)
@@ -90,10 +92,21 @@ module Ai
         ethnicity = person["ethnicity"].to_s.squish.first(40).presence
         return "" unless sex && ethnicity
 
-        age = person["age"].to_i
+        age = age_from(person)
         skin = person["skin"].to_s.squish.downcase.delete_suffix(" skin").first(30).presence
         who = [ ("#{age}-year-old" if age.between?(1, 110)), ethnicity, sex ].compact.join(" ")
         [ "#{who.match?(/\A(?:[aeiou]|8|11-|18-)/i) ? "an" : "a"} #{who}", ("#{skin} skin" if skin) ].compact.join(", ").first(MAX_LOOKS)
+      end
+
+      # The age worked out here from the birth year and the story's year when the model gives both: asked
+      # for the age alone, gpt-4o-mini made Bruce Lee 32 and James Yimm Lee 34 in 1964 (project 69); they
+      # were 24 and 44.
+      def age_from(person)
+        born = person["born"].to_i
+        year = person["year"].to_i
+        return year - born if born.between?(1, year - 1) && year <= Date.current.year
+
+        person["age"].to_i
       end
 
       # The name, or its surname, as whole words in the source.

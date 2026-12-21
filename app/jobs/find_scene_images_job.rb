@@ -517,8 +517,10 @@ class FindSceneImagesJob < ApplicationJob
       image.filler? ? "filler" : image.provider
     end
 
+    # Not one with people in it: project 69's "a martial arts studio with students training" and "a group
+    # of martial artists discussing" were planned as generic scenes and got clouds and a misty river.
     def mood_scene?(scene)
-      MOOD_SUBJECTS.include?(scene.plan["subject_type"])
+      MOOD_SUBJECTS.include?(scene.plan["subject_type"]) && !scene.plan["visual_intent"].to_s.match?(Ai::ImageGenerator::PEOPLE_WORDS)
     end
 
     # Selects filler footage for the scene. With a note, the filler is the scene's picture (a mood

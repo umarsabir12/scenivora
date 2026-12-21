@@ -128,7 +128,9 @@ module Ai
                        officers?|lieutenants?|captains?|candidates?|recruits?|students?|teachers?|leaders?|speakers?|
                        guests?|delegates?|politicians?|ministers?|priests?|monks?|merchants?|farmers?|villagers?|
                        passengers?|astronauts?|engineers?|volunteers?|staff|employees?|officials?|researchers?|colleagues?|
-                       professionals?|clinicians?|participants?|interviewers?|experts?|individuals?)\b/ix
+                       professionals?|clinicians?|participants?|interviewers?|experts?|individuals?|
+                       martial\s+artists?|opponents?|rivals?|witnesses?|instructors?|challengers?|competitors?|wrestlers?|
+                       dancers?|sparring\s+partners?)\b/ix
     FACE_RULE_STYLES = [ *LOOKS.keys, CUSTOM_LOOK ].freeze
     MAX_CUSTOM_STYLE = 200
 
