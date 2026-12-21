@@ -4,12 +4,19 @@ require "tmpdir"
 # paragraph (NarrationParts), each as WAV with its words' timings, a pause after each paragraph,
 # the parts joined as WAV and encoded to MP3 once. Joining MP3s left padding at every join.
 class Narration
-  # Silence before the first word, after a paragraph, after a short line or question, and at the end.
+  # Silence before the first word, after a paragraph, after a short line or question, and at the end:
+  # from one word to the next, as heard.
   LEAD_MS = 150
   PAUSE_MS = 450
   BEAT_MS = 600
   END_MS = 800
   SHORT_WORDS = 8
+  # Kokoro starts each part with about 175 ms of silence and ends it with about 125 ms, which the
+  # pauses came on top of: project 59's paragraphs were 650-825 ms apart, not 450-600 (2026-12-17).
+  # Each part is cut to its words (from Kokoro's word timings) with these margins, so a consonant's
+  # tail isn't clipped, and the pauses are shortened by them.
+  EDGE_BEFORE_MS = 50
+  EDGE_AFTER_MS = 100
   # Kokoro's voices measured -25 to -21 LUFS (2026-12-17). Each narration is brought to -25 first,
   # the level Media::Ffmpeg::VOICE_CHAIN was tuned on, so every voice goes through it the same way.
   TARGET_LUFS = -25.0
@@ -50,10 +57,27 @@ class Narration
       result = @generator.call(text: Pronunciations.apply(text, @pronounce), voice: @voice, speed: @speed, format: "wav", timestamps: true)
       raw = File.join(dir, format("part-%03d.wav", index + 1))
       File.binwrite(raw, result.audio)
+      trim = speech_span(result)
       lead = index.zero? ? LEAD_MS : 0
+      tail = pause_after(text, index)
+      if trim
+        lead = [ lead - EDGE_BEFORE_MS, 0 ].max
+        # The next part starts EDGE_BEFORE_MS before its first word; the last has no next part.
+        tail = [ tail - EDGE_AFTER_MS - (index == @parts.size - 1 ? 0 : EDGE_BEFORE_MS), 0 ].max
+      end
       path = File.join(dir, format("padded-%03d.wav", index + 1))
-      @ffmpeg.pad_audio(raw, path, lead_ms: lead, tail_ms: pause_after(text, index))
-      { text: text, path: path, result: result, lead_ms: lead, ms: @ffmpeg.duration_ms(path) }
+      @ffmpeg.pad_audio(raw, path, lead_ms: lead, tail_ms: tail, trim: trim)
+      # offset_ms: where the voice's own 0 ms falls in the padded part, for its word timings.
+      { text: text, path: path, result: result, offset_ms: lead - (trim ? trim[0] : 0), ms: @ffmpeg.duration_ms(path) }
+    end
+
+    # [from_ms, to_ms] of the part's speech with its margins, or nil without word timings (the part
+    # is then kept whole).
+    def speech_span(result)
+      spoken = Array(result.words).select { |text, _, _| text.to_s.match?(/[\p{L}\p{N}]/) }
+      return if spoken.empty?
+
+      [ [ spoken.first[1] - EDGE_BEFORE_MS, 0 ].max, spoken.last[2] + EDGE_AFTER_MS ]
     end
 
     def pause_after(text, index)
@@ -89,7 +113,7 @@ class Narration
       return if spoken.empty? || spoken.size != written.size
 
       written.zip(spoken).map do |word, (_, from, to)|
-        [ word, start_ms + ((part[:lead_ms] + from) * scale).round, start_ms + ((part[:lead_ms] + to) * scale).round ]
+        [ word, start_ms + ((part[:offset_ms] + from) * scale).round, start_ms + ((part[:offset_ms] + to) * scale).round ]
       end
     end
 end
