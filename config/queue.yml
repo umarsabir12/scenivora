@@ -14,5 +14,14 @@ development:
 test:
   <<: *default
 
+# Renders run one at a time, so two at once can't use up the server's memory. Every queue must be
+# listed here: a job in an unlisted one never runs.
 production:
   <<: *default
+  workers:
+    - queues: [ default, solid_queue_recurring ]
+      threads: 2
+      polling_interval: 1
+    - queues: render
+      threads: 1
+      polling_interval: 1

@@ -1,0 +1,4 @@
+# Gets and renews the HTTPS certificate for APP_HOST by itself.
+{$APP_HOST} {
+	reverse_proxy web:80
+}

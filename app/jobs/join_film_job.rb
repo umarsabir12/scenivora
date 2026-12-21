@@ -4,7 +4,7 @@ require "tmpdir"
 # Each take is first brought to the film's size, frame rate and sound format, so the cuts join
 # without re-encoding and a take without sound doesn't drop the others' sound.
 class JoinFilmJob < ApplicationJob
-  queue_as :default
+  queue_as :render
 
   def perform(film)
     return unless film.joining?

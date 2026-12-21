@@ -4,7 +4,7 @@ require "tmpdir"
 # narrated), burned-in captions, the narration,
 # and background music ducked underneath. Also makes a thumbnail. Runs locally, so it costs no API money.
 class RenderVideoJob < ApplicationJob
-  queue_as :default
+  queue_as :render
 
   FPS = 30
   MAX_IMAGE_BYTES = 30.megabytes

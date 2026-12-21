@@ -30,6 +30,22 @@ class UsersRegistrationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[role='alert'] li", minimum: 2
   end
 
+  test "closed sign-ups send visitors to sign in and make no account" do
+    ENV["SIGNUPS"] = "closed"
+
+    get new_user_registration_url
+    assert_redirected_to new_user_session_url
+
+    assert_no_difference -> { User.count } do
+      post user_registration_url, params: {
+        user: { email: "new.creator@example.com", password: "password123", password_confirmation: "password123" }
+      }
+    end
+    assert_redirected_to new_user_session_url
+  ensure
+    ENV.delete("SIGNUPS")
+  end
+
   test "signed-in dashboard shows the credit balance placeholder" do
     sign_in users(:one)
 

@@ -1,0 +1,81 @@
+# Production on one server: web, job worker, PostgreSQL and Caddy (HTTPS). See docs/DEPLOYMENT.md.
+# Run through bin/deploy, or on the server: docker compose --env-file ../.env.production <command>
+name: scenivora
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: 20m
+    max-file: "5"
+
+x-app: &app
+  image: scenivora
+  restart: unless-stopped
+  logging: *logging
+  env_file:
+    - path: ../.env.production
+      format: raw
+  environment:
+    PGHOST: db
+  volumes:
+    - storage:/rails/storage
+
+services:
+  web:
+    <<: *app
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 90s
+
+  # Waits for web, which creates and migrates the databases when it starts.
+  jobs:
+    <<: *app
+    command: ["./bin/jobs"]
+    depends_on:
+      web:
+        condition: service_healthy
+
+  # No ports: only the other containers can reach the database.
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: scenivora
+      POSTGRES_PASSWORD: ${SCENIVORA_DATABASE_PASSWORD:?missing in .env.production}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scenivora -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_HOST: ${APP_HOST:?missing in .env.production}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on:
+      - web
+
+# Everything worth keeping. "docker compose down -v" deletes these: never use -v.
+volumes:
+  postgres:
+  storage:
+  caddy:

@@ -113,7 +113,8 @@ from the real environment. `.env.example` lists every setting.
 | `DEEPINFRA_API_KEY`  | For `deepinfra` engines | none | Authenticates DeepInfra (FastWan opening clips, `Ai::DeepInfraVideo`) |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | For YouTube | none | The Google OAuth client that connects YouTube channels (`Youtube::Oauth`). While the Google app is in Testing mode, a login expires after 7 days; publish the app to keep them |
 
-Production also needs `SCENIVORA_DATABASE_PASSWORD` (see `config/database.yml`).
+Production also needs `SCENIVORA_DATABASE_PASSWORD`, `RAILS_MASTER_KEY` and `APP_HOST` (the site's host
+name). `SIGNUPS=closed` turns off sign-up. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 `.env` holds secrets and is git-ignored. Only `.env.example` (no values) is committed.
 Changes to `.env` take effect when `bin/dev` is restarted.
@@ -1211,8 +1212,8 @@ expense log. In short: a 5-minute script costs well under a cent, and its voice-
 - **Still images only:** scenes don't use video clips yet.
 - **Worker restarts:** after a migration, restart `bin/dev`. A worker that started before the
   migration doesn't see the new columns and its jobs fail.
-- **Production:** not set up. Storage uses local disk, and production needs its own database
-  password and deployment config.
+- **Production:** one server with Docker Compose, deployed with `bin/deploy`. Status, steps and
+  commands are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Storage uses the server's disk.
 
 ## Troubleshooting
 

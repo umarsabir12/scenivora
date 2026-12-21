@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Deploys a committed branch or commit to the server: bin/deploy [ref] (default main).
+# Uncommitted changes are never deployed. See docs/DEPLOYMENT.md.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+ref="${1:-main}"
+sha="$(git rev-parse --short "$ref^{commit}")"
+remote() { ssh "${DEPLOY_SSH:-scenivora}" "$@"; } # the "scenivora" entry in ~/.ssh/config
+
+git cat-file -e "$sha:compose.yaml" 2>/dev/null || { echo "$ref has no compose.yaml: merge the deployment setup into it first."; exit 1; }
+remote 'test -s /srv/scenivora/.env.production' || { echo "/srv/scenivora/.env.production is missing on the server."; exit 1; }
+
+# Restarting the worker kills a running job, which leaves its project stuck.
+running="$(remote 'docker exec scenivora-db-1 psql -U scenivora -d scenivora_production_queue -tAc "select count(*) from solid_queue_claimed_executions" 2>/dev/null || echo 0')"
+if [ "$running" != "0" ] && [ -z "${FORCE:-}" ]; then
+  echo "$running job(s) are running. Wait for them, or run FORCE=1 bin/deploy $ref to stop them."
+  exit 1
+fi
+
+echo "Deploying $ref ($sha)"
+git archive "$sha" | remote 'rm -rf /srv/scenivora/app.new && mkdir -p /srv/scenivora/app.new && tar -x -C /srv/scenivora/app.new'
+remote "set -e
+  cd /srv/scenivora
+  rm -rf app.old
+  if [ -d app ]; then mv app app.old; fi
+  mv app.new app
+  echo $sha > app/REVISION
+  cd app
+  docker compose --env-file ../.env.production build
+  docker compose --env-file ../.env.production up -d --wait
+  docker compose --env-file ../.env.production restart caddy
+  docker image prune -f >/dev/null
+  docker compose --env-file ../.env.production ps"
+echo "Deployed $sha"
