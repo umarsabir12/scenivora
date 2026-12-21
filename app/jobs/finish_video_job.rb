@@ -4,7 +4,7 @@
 # and Render, one after another; every step is free. Progress is kept in settings["finish"] and shown
 # on the storyboard page.
 class FinishVideoJob < ApplicationJob
-  queue_as :default
+  queue_as :render
 
   # A step that didn't work, in words the user can act on.
   class StepFailed < StandardError; end
