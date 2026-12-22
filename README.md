@@ -364,6 +364,10 @@ the providers, downloads and ffmpeg are replaced with fakes.
 
 ### Create video
 
+Before anything runs, a new topic must have at least one real-looking word (`TopicText`, in code, no
+AI call): keyboard mashing like "asdkjhqwe" is refused on the form, while names, acronyms, years and
+topics in other scripts go through.
+
 `ProjectsController#create` (and **Rewrite storyboard**, `ScenesController#rewrite`) call
 `Project#start_production!`, which enqueues `ProduceVideoJob`. It runs, saving each step in
 `settings["production"]["step"]` (`writing → pictures → ai_images → done`, or `failed`) and

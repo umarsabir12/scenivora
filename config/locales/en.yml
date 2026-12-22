@@ -29,3 +29,8 @@
 
 en:
   hello: "Hello world"
+  activerecord:
+    attributes:
+      project:
+        # The new-video form asks "What's your video about?": errors call it the topic, not the prompt.
+        prompt: "Topic"

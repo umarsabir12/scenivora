@@ -157,6 +157,18 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "li", text: /Mystery · Short/
   end
 
+  test "create refuses a topic of random letters and starts nothing" do
+    sign_in @user
+
+    assert_no_difference -> { Project.count } do
+      assert_no_enqueued_jobs only: ProduceVideoJob do
+        post projects_url, params: { project: { prompt: "asdkjhqwe", target_length_minutes: 4, video_type: "explainer" } }
+      end
+    end
+    assert_response :unprocessable_entity
+    assert_includes response.body, "Topic needs real words"
+  end
+
   test "create keeps the narrator picked, and an unknown one means the type's" do
     sign_in @user
 

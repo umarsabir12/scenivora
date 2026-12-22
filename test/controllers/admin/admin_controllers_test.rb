@@ -83,7 +83,7 @@ class Admin::AdminControllersTest < ActionDispatch::IntegrationTest
   end
 
   test "analytics shows the last 30 days day by day, how far projects get, and who costs the most" do
-    project = @user.projects.create!(title: "A Short", prompt: "x", tone: "documentary", target_length_minutes: 3)
+    project = @user.projects.create!(title: "A Short", prompt: "The Spartans at Thermopylae", tone: "documentary", target_length_minutes: 3)
     project.update!(status: :rendered)
     ApiUsage.create!(provider: "openai", operation: "script", cost_usd: BigDecimal("0.40"), project: project)
     @user.charge_credits!(25, reason: "ai_image") if @user.credits_balance >= 25
@@ -100,7 +100,7 @@ class Admin::AdminControllersTest < ActionDispatch::IntegrationTest
   end
 
   test "a user's AI cost counts costs on their projects and studio results, not just their own" do
-    project = @user.projects.create!(title: "A Short", prompt: "x", tone: "documentary", target_length_minutes: 3)
+    project = @user.projects.create!(title: "A Short", prompt: "The Spartans at Thermopylae", tone: "documentary", target_length_minutes: 3)
     ApiUsage.create!(provider: "openai", operation: "script", cost_usd: BigDecimal("0.40"), project: project)
     ApiUsage.create!(provider: "openai", operation: "enhance_prompt", cost_usd: BigDecimal("0.05"), user: @user)
     ApiUsage.create!(provider: "openai", operation: "script", cost_usd: BigDecimal("9"), user: users(:one))
@@ -113,7 +113,7 @@ class Admin::AdminControllersTest < ActionDispatch::IntegrationTest
   end
 
   test "users and projects are listed for every user, and projects filter by status" do
-    mine = users(:one).projects.create!(title: "Someone else's", prompt: "x", tone: "documentary", target_length_minutes: 3)
+    mine = users(:one).projects.create!(title: "Someone else's", prompt: "The Spartans at Thermopylae", tone: "documentary", target_length_minutes: 3)
     theirs = @user.projects.create!(title: "Someone's draft", prompt: "y", tone: "documentary", target_length_minutes: 3)
     theirs.update!(status: :rendered, settings: theirs.settings.merge("timings" => { "to_storyboard" => 95.4, "research" => 12.2, "scene_plan" => 61 }))
     sign_in @admin

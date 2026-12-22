@@ -64,6 +64,7 @@ class Project < ApplicationRecord
   validates :yt_description, length: { maximum: 5_000 }
   validates :yt_category, inclusion: { in: Ai::MetadataGenerator::CATEGORIES }, allow_blank: true
   validate :yt_tags_fit_youtube
+  validate :prompt_has_real_words, if: :will_save_change_to_prompt?
 
   def latest_script
     scripts.last
@@ -705,6 +706,11 @@ class Project < ApplicationRecord
       tags = Array(yt_tags)
       errors.add(:yt_tags, "can't contain < or >") if tags.any? { |tag| tag.to_s.match?(/[<>]/) }
       errors.add(:yt_tags, "must be #{Youtube::Uploader::MAX_TAGS_TOTAL} characters or fewer in all") if tags.sum { |tag| tag.to_s.length } > Youtube::Uploader::MAX_TAGS_TOTAL
+    end
+
+    # Random letters as a topic started a whole paid run about nothing (TopicText).
+    def prompt_has_real_words
+      errors.add(:prompt, TopicText::MESSAGE) if prompt.present? && !TopicText.real?(prompt)
     end
 
     def default_title_from_prompt
