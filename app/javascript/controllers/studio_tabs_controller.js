@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Video studio's Single clip / Film tabs. The address keeps the tab (#films), so a link or a reload
+// Video studio's Single clip / Film / Film Agent tabs. The address keeps the tab (#films), so a link or a reload
 // opens the same one, and the film page's "Your films" link lands on it.
 export default class extends Controller {
   static targets = ["tab", "panel"]

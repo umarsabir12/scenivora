@@ -77,6 +77,17 @@
     <p class="studio-mono shrink-0 text-sm text-zinc-400"><%= pluralize(shots.size, "shot") %> · <%= shots.sum(&:duration) %> s</p>
   <% end %>
 
+  <% if @film.directed? %>
+    <%# What the Film Agent wrote this film from, and what comes next. %>
+    <details class="rounded-xl border border-[#c9a7ff]/25 bg-[#c9a7ff]/[.05] px-4 py-3 text-sm text-zinc-300">
+      <summary class="cursor-pointer">
+        <span class="studio-mono text-[11px] uppercase tracking-[.18em] text-[#c9a7ff]">Film Agent</span>
+        · Planned <%= pluralize(shots.size, "shot") %> from your idea. Next: make a test clip or a final take of each shot, then Join.
+      </summary>
+      <p class="mt-2 whitespace-pre-line text-zinc-400"><%= @film.brief %></p>
+    </details>
+  <% end %>
+
   <%# The filmstrip: every shot with its picture and state; drag to reorder (filmstrip), click to open. %>
   <section class="rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-4" aria-label="Shots"
            data-controller="filmstrip" data-filmstrip-url-value="<%= reorder_film_shots_path(@film, format: :json) %>">
@@ -105,7 +116,7 @@
           <% end %>
         </li>
       <% end %>
-      <% if shots.size < Film::MAX_SHOTS %>
+      <% if shots.size < @film.max_shots %>
         <li class="<%= tile_width %> shrink-0">
           <%= button_to film_shots_path(@film), form: { class: "block" },
                 class: "flex #{aspect} w-full items-center justify-center rounded-xl border-2 border-dashed border-white/15 text-sm text-zinc-400 transition hover:border-[#f4b545]/50 hover:text-white" do %>

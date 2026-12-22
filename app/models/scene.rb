@@ -68,9 +68,26 @@ class Scene < ApplicationRecord
 
   # The real people of the video's cast (Project#cast) a prompt names, by name or another name.
   def cast_in(prompt)
+    named = cast_mentions(prompt).map(&:first)
+    project.cast.select { |person| named.include?(person) }
+  end
+
+  # Each cast member's first mention in the prompt: [person, start, length], in the prompt's order.
+  # Longer names are matched first and a matched name isn't read again, so the "Lee" of "Bruce Lee"
+  # isn't also James Yimm Lee, whose short name is "Lee" too (project 69: his face went into Bruce's
+  # fight). Two people sharing a short name used alone ("Lee said") give it to the first of the cast.
+  def cast_mentions(prompt)
     return [] unless depiction == "normal"
 
-    project.cast.select { |person| prompt.to_s.match?(name_pattern(person)) }
+    text = prompt.to_s.dup
+    names = project.cast.flat_map { |person| [ person["name"], *Array(person["also_called"]) ].compact_blank.map { |name| [ name, person ] } }
+    names.sort_by.with_index { |(name, _), index| [ -name.length, index ] }.each_with_object({}) do |(name, person), first|
+      text.gsub!(/(?<![[:alnum:]])#{Regexp.escape(name)}(?![[:alnum:]])/i) do |match|
+        start = Regexp.last_match.begin(0)
+        first[person] = [ start, match.length ] if !first[person] || start < first[person][0]
+        "\0" * match.length
+      end
+    end.map { |person, (start, length)| [ person, start, length ] }.sort_by { |_, start, _| start }
   end
 
   # The shot with each cast member's looks in brackets after the name it first calls them by:
@@ -80,9 +97,13 @@ class Scene < ApplicationRecord
   # ("Jackie Robinson's (a 26-year-old...) hands", not "Jackie Robinson (...)'s hands"). A shot already
   # carrying them is left as is.
   def with_looks(prompt)
-    cast_in(prompt).reduce(prompt) do |text, person|
+    cast_mentions(prompt).reverse.reduce(prompt.to_s) do |text, (person, start, length)|
       looks = person["looks"].to_s.squish.chomp(".")
-      text.include?("(#{looks})") ? text : text.sub(/#{name_pattern(person)}(?:['’]s(?![[:alnum:]]))?/) { |name| "#{name} (#{looks})" }
+      next text if text.include?("(#{looks})")
+
+      finish = start + length
+      finish += text[finish, 2].length if text[finish..].to_s.match?(/\A['’]s(?![[:alnum:]])/)
+      "#{text[0...finish]} (#{looks})#{text[finish..]}"
     end
   end
 
@@ -135,7 +156,11 @@ class Scene < ApplicationRecord
     return with_context(place_shot || without_quotes(text)) if intent.blank?
     return with_context("#{CALM_MOMENT} #{without_quotes(text)}") if intent.match?(VIOLENT_SUBJECT)
     return "#{DRAWN_MOMENT} #{drawable(intent)}" if drawn_look? && intent.match?(DRAWN_CANNOT_SHOW)
-    return with_context(place_shot || "#{TEXT_FREE_MOMENT} #{without_quotes(text)}") if intent.match?(TEXT_SUBJECT)
+    if intent.match?(TEXT_SUBJECT)
+      return with_context(book_view(intent)) if book_shot?(intent)
+
+      return with_context(place_shot || "#{TEXT_FREE_MOMENT} #{without_quotes(text)}")
+    end
     return without_writing(intent) if drawn_look?
     # A drawn look turns a diagram into a simple drawing (without_writing); a painted or photo look drew
     # it as labels in scribbles (project 66's insulin pathway), so it shows the place instead.
@@ -152,13 +177,21 @@ class Scene < ApplicationRecord
   # she looks and the image job sends her reference picture (GenerateSceneImageJob). Project 66's
   # Thanh was found only through the narration pasted after the shot, which the image model drew as
   # scribbles. Only a plain woman, man, girl, boy or couple counts: "a researcher" in a scene whose
-  # narration names Thanh is someone else.
+  # narration names Thanh is someone else. "Two" people of any kind ("two martial artists sparring")
+  # are the two the narration names, when it names exactly two: project 69's fight between Bruce Lee
+  # and Wong Jack-man was drawn with a stranger.
   CAST_NOUNS = { "woman" => /\b(?:woman|lady)\b/i, "man" => /\b(?:man|gentleman)\b/i, "girl" => /\bgirl\b/i,
                  "boy" => /\bboy\b/i }.freeze
   SHOT_PERSON = /\b(?:an?|the)\s+(?:[a-z-]+\s+){0,2}?(woman|man|girl|boy|couple)\b/i
+  SHOT_PAIR = /\btwo\s+((?:[a-z-]+\s+){0,2}[a-z-]+)/i
 
   def with_cast_named(intent)
     return intent if cast_in(intent).any?
+
+    if intent[SHOT_PAIR, 1]&.match?(Ai::ImageGenerator::PEOPLE_WORDS)
+      named = cast_in(text)
+      return named.size == 2 ? "#{sentence(intent)} The two are #{named.map { |person| person["name"] }.to_sentence}." : intent
+    end
 
     noun = intent[SHOT_PERSON, 1]&.downcase or return intent
     named = cast_in(text)
@@ -166,7 +199,12 @@ class Scene < ApplicationRecord
       matches = named.select { |person| person["looks"].to_s.match?(CAST_NOUNS.fetch(wanted)) }
       matches.one? ? matches.first : (return intent)
     end
-    "#{intent} The #{noun} #{noun == "couple" ? "are" : "is"} #{people.map { |person| person["name"] }.to_sentence}."
+    "#{sentence(intent)} The #{noun} #{noun == "couple" ? "are" : "is"} #{people.map { |person| person["name"] }.to_sentence}."
+  end
+
+  # The shot ending in a full stop, so a sentence can follow it.
+  def sentence(shot)
+    shot.to_s.strip.match?(/[.!?]\z/) ? shot.to_s.strip : "#{shot.to_s.strip}."
   end
 
   # A team's uniform by name ("a Kansas City Monarchs uniform") is drawn with the name on the chest, in
@@ -408,8 +446,25 @@ class Scene < ApplicationRecord
     # people posing in a row (project 58, scenes 15 and 18).
     PLACE_SHOT = "Wide shot of %<place>s, as it was then, with no papers, signs or writing in view.".freeze
 
+    # Not when the planner's place is itself a thing with writing on it: project 69's "a book cover,
+    # 1975" became "Wide shot of a book cover... United States, 1964", drawn as a cover reading
+    # "UNITED SIATES, 1964".
     def place_shot
-      format(PLACE_SHOT, place: plan["place"].to_s.squish.sub(/\.\z/, "")) if plan["place"].present?
+      place = plan["place"].to_s.squish.sub(/\.\z/, "")
+      format(PLACE_SHOT, place: place) if place.present? && !place.match?(WRITTEN_THING)
+    end
+
+    WRITTEN_THING = /\b(?:books?|covers?|pages?|letters?|documents?|newspapers?\s+pages?|front\s+pages?|posters?|signs?)\b/i
+
+    # A shot of a closed book itself, nobody in it ("a book cover with martial arts imagery"): a closed book
+    # with a plain cover (BOOK_VIEWS), as drawn looks already get, instead of the place.
+    def book_shot?(intent)
+      intent.match?(/\bbooks?\b/i) && !intent.match?(/\b(?:open|pages?|notes|handwrit\w*)\b/i) &&
+        !intent.match?(Ai::ImageGenerator::PEOPLE_WORDS) && cast_in(intent).none?
+    end
+
+    def book_view(intent)
+      "#{BOOK_VIEWS[Zlib.crc32(intent.to_s) % BOOK_VIEWS.size].upcase_first}."
     end
 
     # The era tag after the shot for a story set in the past; for one set today, the planner's place

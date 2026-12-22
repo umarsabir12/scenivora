@@ -42,6 +42,16 @@ class Ai::CastNotesTest < ActiveSupport::TestCase
     assert_equal true, generator.args[:json]
   end
 
+  test "the age is the story's year less the birth year, when the model gives both (project 69)" do
+    result, generator = notes({ people: [ man("Bruce Lee", born: 1940, year: 1964, age: 32), man("Imran Khan", age: 40),
+                                          man("Wasim Akram", born: 1966, year: 3000, age: 25) ] })
+
+    assert_match "a 24-year-old", result.people[0]["looks"]
+    assert_match "a 40-year-old", result.people[1]["looks"], "without a birth year the model's age stays"
+    assert_match "a 25-year-old", result.people[2]["looks"], "a year in the future isn't believed"
+    assert_includes generator.args[:system_prompt], "born"
+  end
+
   test "an age out of range or a missing skin colour is left out, and the article fits the first word" do
     result, = notes({ people: [ man("Yuri Gagarin", age: 0, ethnicity: "Russian"), man("Imran Khan", age: 18, skin: "light brown"),
                                 { name: "Indira Gandhi", sex: "woman", age: 50, ethnicity: "Indian" } ] })

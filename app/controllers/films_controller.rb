@@ -7,8 +7,11 @@ class FilmsController < ApplicationController
     redirect_to film_path(Film.open_for(current_user))
   end
 
-  # The film's filmstrip and one shot open in the editor (?shot=id, else the first).
+  # The film's filmstrip and one shot open in the editor (?shot=id, else the first). A Film Agent
+  # film with no shots yet shows the agent planning it, or why the plan failed.
   def show
+    return render(:directing) if @film.shots.empty? && @film.directed?
+
     @models = CreationModels.for("video")
     @shot = @film.shots.find { |shot| shot.id == params[:shot].to_i } || @film.shots.first
     @films = current_user.films.recent.includes(shots: [ :takes, :start_image_attachment ]).limit(20).reject(&:untouched?)

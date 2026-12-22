@@ -1,0 +1,30 @@
+<%# A Film Agent film before it has shots: the agent planning it (DirectFilmJob refreshes the page
+    when it's done), or why the plan failed, with the idea it was given. %>
+<% content_for :title, "#{@film.title} · Film Agent · Scenivora" %>
+<% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
+<%= turbo_stream_from current_user, :creations %>
+
+<div class="studio mx-auto max-w-3xl space-y-6">
+  <%= link_to "← Video studio", creations_path("video", anchor: "agent"), class: "studio-mono text-[11px] uppercase tracking-wider text-zinc-500 hover:text-zinc-200" %>
+
+  <section class="space-y-4 rounded-2xl border border-white/[.07] bg-[#11131a]/90 p-6 sm:p-8">
+    <p class="studio-mono flex items-center gap-2 text-[11px] uppercase tracking-[.22em] text-[#c9a7ff]">
+      <% unless @film.agent_step == "failed" %><span class="studio-rec size-1.5 rounded-full bg-[#c9a7ff]"></span><% end %> Film Agent
+    </p>
+    <% if @film.agent_step == "failed" %>
+      <h1 class="studio-display text-4xl font-extrabold uppercase leading-none tracking-tight">The plan failed</h1>
+      <p class="text-sm text-red-200"><%= @film.agent["error"] %> No credits were charged.</p>
+      <%= link_to "Try again", creations_path("video", anchor: "agent"), class: "inline-block rounded-xl border border-[#f4b545]/60 px-4 py-2 text-sm font-semibold text-[#f4b545] hover:bg-[#f4b545]/10" %>
+    <% else %>
+      <h1 class="studio-display text-4xl font-extrabold uppercase leading-none tracking-tight">Planning your film</h1>
+      <p class="text-sm text-zinc-400">
+        Writing the narration and every shot of a <%= @film.agent["seconds"].to_i >= 60 ? pluralize(@film.agent["seconds"].to_i / 60, "minute") : "#{@film.agent["seconds"]}-second" %> film
+        on <%= @film.model&.name %>. It takes about a minute and costs no credits; this page opens the film when it's ready.
+      </p>
+    <% end %>
+    <div class="rounded-xl border border-white/10 bg-black/20 p-4">
+      <p class="studio-mono text-[11px] uppercase tracking-[.18em] text-zinc-500">Your idea</p>
+      <p class="mt-1 whitespace-pre-line text-sm text-zinc-300"><%= @film.brief %></p>
+    </div>
+  </section>
+</div>

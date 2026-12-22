@@ -229,9 +229,11 @@ module Media
     end
 
     # A narration part with silence before and after it (Narration), as 16-bit WAV so the parts join
-    # without gaps.
-    def pad_audio(input_path, output_path, lead_ms:, tail_ms:)
+    # without gaps. trim: [from_ms, to_ms] keeps only that stretch first, cutting the voice's own
+    # silence at the edges so the pauses added are the pauses heard.
+    def pad_audio(input_path, output_path, lead_ms:, tail_ms:, trim: nil)
       filters = []
+      filters << "atrim=start=#{trim[0] / 1000.0}:end=#{trim[1] / 1000.0},asetpts=PTS-STARTPTS" if trim
       filters << "adelay=#{lead_ms}:all=1" if lead_ms.positive?
       filters << "apad=pad_dur=#{tail_ms / 1000.0}" if tail_ms.positive?
       ffmpeg!("-i", input_path, *([ "-af", filters.join(",") ] if filters.any?), "-c:a", "pcm_s16le", output_path)

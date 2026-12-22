@@ -98,8 +98,9 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
     attr_reader :calls, :received
 
     def initialize(error: nil, plans: nil, queries: nil, topic_depiction: "normal", articles: [], beat_articles: {},
-                   subject_type: "real_person")
+                   subject_type: "real_person", intent: nil)
       @error = error
+      @intent = intent
       @subject_type = subject_type
       @plans = plans
       @queries = queries
@@ -115,7 +116,7 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
       raise @error if @error
 
       plans = @plans || scenes.to_h do |scene|
-        [ scene.position, Ai::ScenePlanner::Plan.new(position: scene.position, visual_intent: "Scene #{scene.position}",
+        [ scene.position, Ai::ScenePlanner::Plan.new(position: scene.position, visual_intent: @intent || "Scene #{scene.position}",
           subject_type: @subject_type, search_queries: @queries || [ "Tesla #{scene.position}" ], ai_fallback_allowed: true,
           articles: @beat_articles.fetch(scene.position, [])) ]
       end
@@ -686,6 +687,15 @@ class FindSceneImagesJobTest < ActiveJob::TestCase
     assert_equal FindSceneImagesJob::FILLER_NOTE, scenes.first.media_note
     assert_empty scout.calls
     assert_equal 0, verifier.calls
+  end
+
+  test "a generic scene with people in it gets an AI suggestion, not landscape filler (project 69)" do
+    run_job(commons: FixedSearch.new([]),
+            planner: FakePlanner.new(subject_type: "generic_scene", intent: "Medium shot of a martial arts studio with students training"))
+
+    scene = @project.reload.scenes.first
+    assert scene.ai_suggested?
+    assert_not_equal "filler", scene.media_check
   end
 
   test "a historical video's filler footage is never modern" do

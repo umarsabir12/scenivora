@@ -1,7 +1,8 @@
 require "test_helper"
 
 class NarrationTest < ActiveSupport::TestCase
-  # Fake speech: WAV stand-ins, and word timings (seconds into the part, as ms) for each word sent.
+  # Fake speech: WAV stand-ins, and word timings (ms into the part) for each word sent, after 200 ms of
+  # the voice's own silence, as Kokoro leaves.
   class FakeSpeech
     attr_reader :calls
 
@@ -12,25 +13,28 @@ class NarrationTest < ActiveSupport::TestCase
 
     def call(text:, voice:, speed:, format:, timestamps:)
       @calls << { text: text, voice: voice, speed: speed, format: format, timestamps: timestamps }
-      words = @words == :match ? text.split.each_with_index.map { |word, index| [ word, index * 300, index * 300 + 250 ] } : @words
+      words = @words == :match ? text.split.each_with_index.map { |word, index| [ word, 200 + index * 300, 200 + index * 300 + 250 ] } : @words
       Ai::SpeechGenerator::Result.new(audio: "WAV-#{@calls.size}", provider: "deepinfra", model: "hexgrad/Kokoro-82M",
                                       characters: text.length, cost_usd: BigDecimal("0.0001"), words: words)
     end
   end
 
-  # Fake ffmpeg: each padded part lasts 2 s plus its pauses; the MP3 is as long as the parts.
+  # Fake ffmpeg: each part lasts its trimmed span (2 s untrimmed) plus its pauses; the MP3 is as long
+  # as the parts.
   class FakeFfmpeg
-    attr_reader :pads, :gain
+    attr_reader :pads, :trims, :gain
 
     def initialize(loudness: -21.0)
       @pads = []
+      @trims = []
       @loudness = loudness
       @lengths = {}
     end
 
-    def pad_audio(input_path, output_path, lead_ms:, tail_ms:)
+    def pad_audio(input_path, output_path, lead_ms:, tail_ms:, trim: nil)
       @pads << [ lead_ms, tail_ms ]
-      @lengths[output_path] = 2_000 + lead_ms + tail_ms
+      @trims << trim
+      @lengths[output_path] = (trim ? trim[1] - trim[0] : 2_000) + lead_ms + tail_ms
       File.binwrite(output_path, File.binread(input_path))
       output_path
     end
@@ -76,19 +80,31 @@ class NarrationTest < ActiveSupport::TestCase
 
     build(text, ffmpeg: ffmpeg)
 
-    assert_equal [ [ 150, 450 ], [ 0, 600 ], [ 0, 450 ], [ 0, 800 ] ], ffmpeg.pads
+    # Each part is cut to its words, 50 ms before and 100 ms after, so the pauses lose those margins.
+    assert_equal [ [ 100, 300 ], [ 0, 450 ], [ 0, 300 ], [ 0, 700 ] ], ffmpeg.pads
+    assert_equal [ 150, 4_150 ], ffmpeg.trims.first
+  end
+
+  test "keeps a part whole, with its full pauses, when the voice gave no word timings" do
+    ffmpeg = FakeFfmpeg.new
+
+    build("A line with no timings.", speech: FakeSpeech.new(words: []), ffmpeg: ffmpeg)
+
+    assert_equal [ [ 150, 800 ] ], ffmpeg.pads
+    assert_equal [ nil ], ffmpeg.trims
   end
 
   test "parts are timed with their pauses, and words land on the voice's own timings" do
     result = build("One two three.\n\nFour five.", ffmpeg: FakeFfmpeg.new)
 
     first, second = result.timings
-    # 150 ms lead, 2 s of speech, 600 ms after a short line; the last part ends on 800 ms.
-    assert_equal [ 0, 2_750 ], [ first["start_ms"], first["end_ms"] ]
-    assert_equal [ 2_750, 5_550 ], [ second["start_ms"], second["end_ms"] ]
+    # The first word 150 ms in; 600 ms from "three." to "Four" after a short line; 800 ms after the last.
     assert_equal [ [ "One", 150, 400 ], [ "two", 450, 700 ], [ "three.", 750, 1_000 ] ], first["words"]
-    assert_equal [ "Four", 2_750, 3_000 ], second["words"].first
-    assert_equal 5_550, result.duration_ms
+    assert_equal [ "Four", 1_600, 1_850 ], second["words"].first
+    assert_equal [ 0, 1_550 ], [ first["start_ms"], first["end_ms"] ]
+    assert_equal [ 1_550, 2_950 ], [ second["start_ms"], second["end_ms"] ]
+    assert_equal 2_950 - 800, second["words"].last[2]
+    assert_equal 2_950, result.duration_ms
   end
 
   test "brings the narration to -25 LUFS before the voice chain" do
