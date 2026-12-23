@@ -19,7 +19,8 @@ Last updated: 2026-12-22
 - [x] Status page (Beszel)
 - [ ] Accounts made for both partners
 - [ ] Partner's SSH key added
-- [ ] Automatic backups stored off the server
+- [ ] Automatic backups stored off the server. Postponed on 2026-12-23: not even in testing yet.
+      Set them up before real projects go on the server
 - [ ] Domain bought and connected
 - [ ] YouTube callback address added in Google Cloud
 
@@ -91,19 +92,91 @@ console in netcup's SCP.
 
 ## Deploying a change
 
-1. Merge it into `main`, with tests passing.
-2. Run `bin/deploy`.
+1. `git checkout main && git pull`
+2. Merge the change into `main`, with `bin/rails test` passing.
+3. `git push`
+4. `bin/deploy`, from the project folder on the Mac.
 
 It deploys the last commit of your local `main`, so pull first. Uncommitted work is never deployed.
 It builds on the server (about 2 minutes the first time), migrates the databases and restarts the app
 and the worker. It refuses while a job is running, because a restart would leave that project stuck;
 `FORCE=1 bin/deploy` does it anyway.
 
-**Going back:** `bin/deploy <older commit>`. This doesn't undo database migrations.
+| Task | Command (on the Mac) |
+| --- | --- |
+| Deploy the latest `main` | `bin/deploy` |
+| Go back to an older version | `bin/deploy <commit>`, e.g. `bin/deploy 88be382`. Doesn't undo database migrations |
+| Which version is live? | `ssh scenivora 'cat /srv/scenivora/app/REVISION'` |
+| Is everything running? | `ssh scenivora 'docker ps'` |
+| Restart the worker | `ssh scenivora 'docker restart scenivora-jobs-1'` |
+| Restart the website | `ssh scenivora 'docker restart scenivora-web-1'` |
 
-## Everyday commands
+The containers are `scenivora-web-1` (website), `scenivora-jobs-1` (worker), `scenivora-db-1`
+(database), `scenivora-caddy-1` (HTTPS), and `scenivora-beszel-1` and `scenivora-beszel-agent-1`
+(status page).
 
-Log in and go to the app first:
+## Records in the database
+
+The built-in tasks, from the Mac. Passwords are shown once:
+
+```
+ssh scenivora 'docker exec scenivora-web-1 bin/rails "users:password[EMAIL]"'      # make a user, or reset their password
+ssh scenivora 'docker exec scenivora-web-1 bin/rails "admin:create[EMAIL]"'        # make an admin (/admin/sign_in)
+ssh scenivora 'docker exec scenivora-web-1 bin/rails "credits:grant[EMAIL,500]"'   # give credits
+```
+
+Anything else, in the Rails console:
+
+```
+ssh -t scenivora 'docker exec -it scenivora-web-1 bin/rails console'
+```
+
+```ruby
+User.count                                  # how many users
+User.pluck(:email)                          # their emails
+Project.last                                # the newest project
+u = User.find_by(email: "EMAIL")
+u.update!(credits_balance: 100)             # change a record
+exit
+```
+
+**This is the live data.** `update!`, `destroy` and `delete` take effect at once, with no undo. Look
+before you change anything, and take a backup first ([Backups](#backups)).
+
+To look without changing anything, use the database itself (`\dt` lists the tables, `\q` leaves):
+
+```
+ssh -t scenivora 'docker exec -it scenivora-db-1 psql -U scenivora scenivora_production'
+```
+
+## Logs and failed jobs
+
+**Easiest:** the Admin dashboard's **Jobs** page (`https://<APP_HOST>/admin/jobs`) lists failed jobs
+with their error, and has a **Retry** button. A project that failed also shows why on its own page.
+
+Live logs, from the Mac (`Ctrl + C` stops):
+
+```
+ssh -t scenivora 'docker logs -f --tail 100 scenivora-jobs-1'   # worker: research, voices, pictures, renders
+ssh -t scenivora 'docker logs -f --tail 100 scenivora-web-1'    # website: requests and page errors
+```
+
+Only the errors of the last day:
+
+```
+ssh scenivora 'docker logs --since 24h scenivora-jobs-1 2>&1 | grep -iE "error|fail" | tail -30'
+```
+
+In the Rails console:
+
+```ruby
+SolidQueue::FailedExecution.count
+SolidQueue::FailedExecution.last.error      # the last error
+```
+
+## Everyday commands on the server
+
+The same, logged in to the server. Log in and go to the app first:
 
 ```
 ssh scenivora
