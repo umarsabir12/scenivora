@@ -21,7 +21,7 @@ Last updated: 2026-12-22
 - [ ] Partner's SSH key added
 - [ ] Automatic backups stored off the server. Postponed on 2026-12-23: not even in testing yet.
       Set them up before real projects go on the server
-- [ ] Domain bought and connected
+- [x] Domain connected: `scenivora.com` and `status.scenivora.com` (2026-12-24)
 - [ ] YouTube callback address added in Google Cloud
 
 ## Decisions
@@ -228,9 +228,15 @@ ssh scenivora 'docker exec scenivora-web-1 tar -c -C /rails storage' > ~/scenivo
 
 ## Connecting a domain
 
-Until there's a domain, `APP_HOST` is the server's IP with dashes, followed by `.sslip.io`: a free
-service that points such names at the IP. netcup's own hostname couldn't get an HTTPS certificate,
-because its customers share one Let's Encrypt weekly limit.
+The site is `scenivora.com`, bought at Cloudflare, whose DNS has two `A` records, `@` and `status`,
+both pointing to the server and set to **DNS only** (grey cloud). With Cloudflare's proxy (orange
+cloud) on, Caddy can fail to get its certificate, and the SSL mode would have to be "Full (strict)".
+
+Before the domain, the site was at the server's IP with dashes followed by `.sslip.io`, a free service
+that points such names at the IP. netcup's own hostname couldn't get an HTTPS certificate, because its
+customers share one Let's Encrypt weekly limit.
+
+To change the domain:
 
 1. At the domain seller, add an `A` record pointing to the server's IP address.
 2. On the server, change `APP_HOST` in `/srv/scenivora/.env.production`, then run `dc up -d`.
