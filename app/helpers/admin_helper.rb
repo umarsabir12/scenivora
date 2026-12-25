@@ -1,4 +1,10 @@
 module AdminHelper
+  # The server status page (Beszel) runs at status.<APP_HOST> beside the app; STATUS_URL overrides it. Nil where
+  # there is none (development), so the top bar shows no "Server" link.
+  def server_status_url
+    ENV["STATUS_URL"].presence || ("https://status.#{ENV["APP_HOST"]}" if ENV["APP_HOST"].present?)
+  end
+
   # A provider cost: cents show to a tenth ($0.374), dollars to the cent ($12.40).
   def usd(amount)
     number_to_currency(amount.to_d, precision: amount.to_d.abs < 1 ? 3 : 2)

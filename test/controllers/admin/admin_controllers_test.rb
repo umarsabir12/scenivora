@@ -63,6 +63,21 @@ class Admin::AdminControllersTest < ActionDispatch::IntegrationTest
     assert_select "p", text: "The job queue isn't available here."
   end
 
+  test "the top bar links to the server status page beside the app, and shows none where there is none" do
+    sign_in @admin
+
+    get admin_root_path
+    assert_select "a", text: /Server/, count: 0
+
+    begin
+      ENV["APP_HOST"] = "scenivora.test"
+      get admin_root_path
+    ensure
+      ENV.delete("APP_HOST")
+    end
+    assert_select "a[href=?][target=_blank]", "https://status.scenivora.test", text: /Server/
+  end
+
   test "an admin adds and removes a user's credits, never below zero, and it shows in their history" do
     sign_in @admin
     start = @user.credits_balance

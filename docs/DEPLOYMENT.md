@@ -202,7 +202,7 @@ set up.
 ## Status page
 
 `https://status.<APP_HOST>` shows CPU, memory, disk and network for the server and each container, with
-history. Its accounts are its own, separate from the app's. The first login is in `.env.beszel`:
+history. The Admin site's top bar has a **Server ↗** button that opens it. Its accounts are its own, separate from the app's. The first login is in `.env.beszel`:
 
 ```
 ssh scenivora 'grep USER_ /srv/scenivora/.env.beszel'

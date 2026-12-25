@@ -39,6 +39,12 @@
             <% end %>
           </nav>
           <div class="ml-auto flex items-center gap-3">
+            <% if server_status_url %>
+              <%= link_to server_status_url, target: "_blank", rel: "noopener", title: "Server status: load, memory, disk and containers (Beszel)",
+                    class: "rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-400 hover:text-zinc-900" do %>
+                Server <span aria-hidden="true">↗</span>
+              <% end %>
+            <% end %>
             <span class="hidden truncate text-xs text-zinc-500 sm:inline"><%= current_admin.email %></span>
             <%= button_to "Sign out", destroy_admin_session_path, method: :delete,
                   class: "rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-400 hover:text-zinc-900" %>
